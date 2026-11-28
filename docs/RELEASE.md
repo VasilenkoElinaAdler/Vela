@@ -1,2 +1,5 @@
 # Release procedure
+
+> **Decision 023 — Development System 1.0 (2026-11-28).** Read the [mandatory development protocol](../DEVELOPMENT_PROTOCOL.md), [canonical project contract](PROJECT_CONTRACT.md), [acceptance matrix](ACCEPTANCE_MATRIX.csv), [current status](STATUS.md) and [decision log](DECISIONS.md). Older prototype plans and numbers below are retained for history; the contract's A requirements and explicitly approved decisions govern current behavior. P proposals and D deferred items are not implementation authorization. No new missions until navigation foundation defects are addressed and gates approved.
+
 First build debug APK only (applicationId suffix .debug); GitHub Actions artifact. Fresh debug keys on different runners can prevent upgrades; configure stable test signing before requiring in-place upgrades. Keep signing keys/passwords out of public repository. Later approve final app ID, set increasing versionCode, sign upload AAB, use Play App Signing, verify current policy, Families, privacy and Data Safety, age rating, listing and applicable closed-test gates. Never publish without owner approval.

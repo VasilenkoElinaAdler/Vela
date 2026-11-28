@@ -1,4 +1,7 @@
 # Vela Elina — single game system
+
+> **Decision 023 — Development System 1.0 (2026-11-28).** Read the [mandatory development protocol](../DEVELOPMENT_PROTOCOL.md), [canonical project contract](PROJECT_CONTRACT.md), [acceptance matrix](ACCEPTANCE_MATRIX.csv), [current status](STATUS.md) and [decision log](DECISIONS.md). Older prototype plans and numbers below are retained for history; the contract's A requirements and explicitly approved decisions govern current behavior. P proposals and D deferred items are not implementation authorization. No new missions until navigation foundation defects are addressed and gates approved.
+
 ## Status
 Decision 014: mandatory architectural rule from the owner, 2026-11-28. All modules inherit one system. Prior owner requirements (Nov 6): new game starts with 10 hearts and 0 stars; errors reduce health; stars accrue for completed tasks; no approved global star maximum; zero hearts presents Restart or Exit. Equal visual width of heart/star rows, actual progress only, Inicio always accessible, success text only after real success. Four-language architecture, offline, one Bubble Gum theme, one replaceable typography family.
 ## Unified model

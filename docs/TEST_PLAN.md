@@ -1,4 +1,7 @@
 # Verification gates
+
+> **Decision 023 — Development System 1.0 (2026-11-28).** Read the [mandatory development protocol](../DEVELOPMENT_PROTOCOL.md), [canonical project contract](PROJECT_CONTRACT.md), [acceptance matrix](ACCEPTANCE_MATRIX.csv), [current status](STATUS.md) and [decision log](DECISIONS.md). Older prototype plans and numbers below are retained for history; the contract's A requirements and explicitly approved decisions govern current behavior. P proposals and D deferred items are not implementation authorization. No new missions until navigation foundation defects are addressed and gates approved.
+
 Baseline: validate JSON, unique IDs, options, correct answer indexes, category balance and status; parse resource XML; run JVM unit tests; assemble debug APK; verify APK artifact. On real Android: launch, play every category, right/wrong answers, double tap protection, loss of last life, last card, return Inicio, rotate/relaunch, airplane mode, small screen and large font. Record failures. Baseline known limitations: unfinished round resets, no stable option IDs, no difficulty filter, one locale, provisional palette. Next stage adds persistence and tests; release requires approval and all mandatory checks passing.
 
 ## Package size and mobile efficiency — permanent gate

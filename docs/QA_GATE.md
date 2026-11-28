@@ -1,4 +1,7 @@
 # Quality gate for every test APK
+
+> **Decision 023 — Development System 1.0 (2026-11-28).** Read the [mandatory development protocol](../DEVELOPMENT_PROTOCOL.md), [canonical project contract](PROJECT_CONTRACT.md), [acceptance matrix](ACCEPTANCE_MATRIX.csv), [current status](STATUS.md) and [decision log](DECISIONS.md). Older prototype plans and numbers below are retained for history; the contract's A requirements and explicitly approved decisions govern current behavior. P proposals and D deferred items are not implementation authorization. No new missions until navigation foundation defects are addressed and gates approved.
+
 Owner direction: make basic functional/UX regressions a developer responsibility, not a repeated manual burden on the coach.
 - Unit tests: stable IDs, initial health, correct/wrong events, all terms can start, all permutations possible in sampled seeds, no duplicate adjacent round order, no extra stars from repeated practice, exhaustion, save/resume model.
 - Android emulator: install and launch application, title/art/Jugar/disabled Regata order, centred visible Jugar, real touch on diagram, wrong answer reduces one heart, correct answer advances, all four tasks complete, replay varies order and does not increase stars, return home and recreation preserve training state. Test-only dependencies and cloud emulator, no new runtime library or size overhead intended. 

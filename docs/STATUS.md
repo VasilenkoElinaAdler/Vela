@@ -1,3 +1,22 @@
+# Status — 2026-11-28
+
+## Current verified baseline
+
+- Application version 0.3.5-parts-preview-debug, versionCode 8; source/assets commit [2c34e9203e72dabc3e7cc5be4d8a51a91b308380](https://github.com/VasilenkoElinaAdler/Vela/tree/2c34e9203e72dabc3e7cc5be4d8a51a91b308380).
+- [Build #11](https://github.com/VasilenkoElinaAdler/Vela/actions/runs/46161276018) completed successfully; card and asset validation, JVM tests and one Android emulator journey passed. APK size 10,082,622 bytes; artifact ZIP 9,635,017 bytes. R8 off. Artifact ID 15269543099. No new build requested by Decision 023.
+- Two missions: TOP 7, SIDE 6, maximum 13 permanent stars. Three hearts per attempt, no repeated permanent awards; approved Tropical Bubble side illustration. Regata disabled; 30 Spanish cards, all draft. No other locale or production release verified.
+- Owner's real-device report: after accessing SIDE, no way to choose/replay TOP via Jugar. Code confirms activeMission selection without an accessible mission catalogue. This is a known navigation defect; successful previous CI did not cover it.
+
+## Decision 023 — approved development system
+
+[Protocol](../DEVELOPMENT_PROTOCOL.md), [agent instructions](../AGENTS.md), [contract](PROJECT_CONTRACT.md), [matrix](ACCEPTANCE_MATRIX.csv), [audit](AUDIT_0.3.5.md) now govern development documentation. Audit records 26 findings; matrix records 38 expected scenarios and baseline evidence, not newly executed tests. Current baseline is not compliant with the new full quality gate. Proposed navigation rules (P), deferred features (D), CI/branch policies and signing are not yet authorized for implementation.
+
+## Next gate
+
+Freeze mission expansion. Prepare a scoped navigation correction candidate (proposed 0.3.6), independent regression and acceptance plan, data-preserving update strategy and exact changes for owner approval. Do not implement or build until explicitly authorized. Other audit risks require prioritization and separate decisions. No claim that every issue is reproduced or fixed.
+
+## Historical status (retained for evidence)
+
 # Status — 2026-11-27
 Owner-approved plan recorded in commit 465e754. Android source baseline 0.1.0 and project documentation imported in commit 1e6a0c0. GitHub accepted automatic push/manual dispatch Android test workflow in commit fd7aa91.
 

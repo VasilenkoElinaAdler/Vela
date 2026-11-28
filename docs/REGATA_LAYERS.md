@@ -1,4 +1,7 @@
 # Regata / ¡UPS! — approved implementation layers
+
+> **Decision 023 — Development System 1.0 (2026-11-28).** Read the [mandatory development protocol](../DEVELOPMENT_PROTOCOL.md), [canonical project contract](PROJECT_CONTRACT.md), [acceptance matrix](ACCEPTANCE_MATRIX.csv), [current status](STATUS.md) and [decision log](DECISIONS.md). Older prototype plans and numbers below are retained for history; the contract's A requirements and explicitly approved decisions govern current behavior. P proposals and D deferred items are not implementation authorization. No new missions until navigation foundation defects are addressed and gates approved.
+
 Owner confirmed 2026-11-27. Decision 011 supersedes the rejected vector scene. Keep existing Bubble Gum palette, game rules, card data, and offline architecture.
 ## REGATA
 1. Base: near-black background, purple UI panels, pink/cyan accents.

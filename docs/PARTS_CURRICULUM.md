@@ -1,4 +1,7 @@
 # First lesson — approved current diagram (Decision 019)
+
+> **Decision 023 — Development System 1.0 (2026-11-28).** Read the [mandatory development protocol](../DEVELOPMENT_PROTOCOL.md), [canonical project contract](PROJECT_CONTRACT.md), [acceptance matrix](ACCEPTANCE_MATRIX.csv), [current status](STATUS.md) and [decision log](DECISIONS.md). Older prototype plans and numbers below are retained for history; the contract's A requirements and explicitly approved decisions govern current behavior. P proposals and D deferred items are not implementation authorization. No new missions until navigation foundation defects are addressed and gates approved.
+
 Exactly seven required terms: PROA, POPA, BABOR, ESTRIBOR, TIMÓN, FOQUE, VELA MAYOR. Timón is the cyan stern element; Foque is the upper red element; Vela mayor is the lower red element, as specified by the owner for this stylized diagram. No separate Caña. Do not add Casco, Regala, Mástil, Botavara, Orza or other terms to this diagram. Other original curriculum terms remain historical in Decision 018 and may be revisited for later drawings only after owner approval. Independent machine-readable catalogue: parts_curriculum.json. Test all seven and all 14 asset entries. No other curriculum edits.
 
 ## Decision 021 — second mission (side view)

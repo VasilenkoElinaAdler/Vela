@@ -1,4 +1,7 @@
 # Partes del barco — first playable prototype
+
+> **Decision 023 — Development System 1.0 (2026-11-28).** Read the [mandatory development protocol](../DEVELOPMENT_PROTOCOL.md), [canonical project contract](PROJECT_CONTRACT.md), [acceptance matrix](ACCEPTANCE_MATRIX.csv), [current status](STATUS.md) and [decision log](DECISIONS.md). Older prototype plans and numbers below are retained for history; the contract's A requirements and explicitly approved decisions govern current behavior. P proposals and D deferred items are not implementation authorization. No new missions until navigation foundation defects are addressed and gates approved.
+
 - The owner-supplied PROA screen (1010 × 1536) is the visual source. Original artwork field crop x=66..945, y=589..1488; unaltered field, compressed WebP. UI is separate and dynamic. Preserve aspect ratio. No replacement artwork.
 - Prototype targets: PROA, POPA, BABOR, ESTRIBOR. Left/right defined looking toward bow. Other shapes are deliberately unlabelled because this schematic does not identify every rigging detail unambiguously. Coach must validate hit zones before extending the topic.
 - Ten questions with at least two occurrences per part; initial PROA, randomized order without adjacent duplicates. Ten hearts and ten stars match reference; actual counts only. No timer, no false success. Retry same term on wrong tap, short feedback, no Continuar interruption. Leaving lesson resets its provisional round; existing collection remains untouched.

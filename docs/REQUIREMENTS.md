@@ -1,4 +1,7 @@
 # Requirements
+
+> **Decision 023 — Development System 1.0 (2026-11-28).** Read the [mandatory development protocol](../DEVELOPMENT_PROTOCOL.md), [canonical project contract](PROJECT_CONTRACT.md), [acceptance matrix](ACCEPTANCE_MATRIX.csv), [current status](STATUS.md) and [decision log](DECISIONS.md). Older prototype plans and numbers below are retained for history; the contract's A requirements and explicitly approved decisions govern current behavior. P proposals and D deferred items are not implementation authorization. No new missions until navigation foundation defects are addressed and gates approved.
+
 See MASTER_PLAN.md for approved scope and gates. Native Android, single Bubble Gum identity, offline six-category card game. No advertising, login, telemetry or network permissions. Initial 30 Spanish reference cards with stable IDs; all require coach approval. Four-language architecture, with only Spanish implemented at baseline. UI text resources independent from card data. No production release until review, testing and signing are complete.
 
 ## Mandatory size and efficiency requirement — 2026-11-27
