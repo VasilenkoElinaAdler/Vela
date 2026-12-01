@@ -35,13 +35,11 @@ internal fun MissionNavigation(onHome:()->Unit,onMissions:(()->Unit)?=null) {
 }
 
 @Composable
-internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(PartsMission)->Unit) {
+internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(PartsMission)->Unit,onRestart:(PartsMission)->Unit) {
     var reset by remember { mutableStateOf<PartsMission?>(null) }
-    var failed by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(10.dp),
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
         MissionNavigation(onHome)
-        if(failed)Text(stringResource(R.string.save_error),color=VelaPalette.Lilac)
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.missions),color=VelaPalette.Gold,fontSize=30.sp,fontWeight=FontWeight.ExtraBold)
             Text(stringResource(R.string.progress_permanent_stars,store.load().permanentStars),color=VelaPalette.Gold,fontSize=18.sp)
@@ -62,6 +60,7 @@ internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(
                     Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         Text(stringResource(mission.titleRes),color=VelaPalette.Gold,fontSize=23.sp,fontWeight=FontWeight.Bold)
                         Text(stringResource(status),color=VelaPalette.Lilac)
+                        if(mastered&&active)Text(stringResource(R.string.mission_mastered),color=VelaPalette.Mint)
                         Text(stringResource(R.string.mission_permanent,p.earned.intersect(mission.required).size,mission.required.size),color=VelaPalette.Gold)
                         if(!unlocked) {
                             val names=mutableListOf<String>()
@@ -77,7 +76,7 @@ internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(
                                 else->R.string.home_play
                             }),fontSize=20.sp,fontWeight=FontWeight.Bold)
                         }
-                        if(unlocked&&active) OutlinedButton(onClick={reset=mission},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
+                        if(unlocked&&active) OutlinedButton(onClick={reset=mission},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("restart_"+mission.storageKey)) {
                             Text(stringResource(R.string.parts_restart))
                         }
                     }
@@ -88,7 +87,7 @@ internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(
     reset?.let { mission ->
         AlertDialog(onDismissRequest={reset=null},title={Text(stringResource(R.string.parts_restart))},
             text={Text(stringResource(R.string.mission_restart_confirm))},
-            confirmButton={TextButton(onClick={reset=null;runCatching{store.newAttempt(mission)}.onSuccess{onSelect(mission)}.onFailure{failed=true}}){Text(stringResource(R.string.parts_restart))}},
+            confirmButton={TextButton(onClick={reset=null;onRestart(mission)},modifier=Modifier.testTag("confirm_restart")){Text(stringResource(R.string.parts_restart))}},
             dismissButton={TextButton(onClick={reset=null}){Text(stringResource(R.string.cancel))}})
     }
 }

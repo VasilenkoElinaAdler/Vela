@@ -175,15 +175,16 @@ private fun GameScreen(cards:List<CardData>) {
     var session by remember{mutableStateOf(decodeSession(prefs.getString("session_v1",null),cards))}
     var routeName by rememberSaveable { mutableStateOf(AppRoute.HOME.name) }
     var selectedMissionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var restartMissionId by rememberSaveable { mutableStateOf<String?>(null) }
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
     val screen=AppRoute.restore(routeName)
     val detail=cards.firstOrNull{it.id==detailId}
     val trainingStore=remember { GameProgressStore(context.applicationContext) }
     fun go(route:AppRoute) { routeName=route.name }
-    fun home(){detailId=null;selectedMissionId=null;go(AppRoute.HOME)}
-    fun catalogue(){selectedMissionId=null;go(AppRoute.CATALOGUE)}
-    fun openMission(mission:PartsMission) {
-        if(trainingStore.select(mission)){selectedMissionId=mission.storageKey;go(AppRoute.MISSION)}
+    fun home(){detailId=null;selectedMissionId=null;restartMissionId=null;go(AppRoute.HOME)}
+    fun catalogue(){selectedMissionId=null;restartMissionId=null;go(AppRoute.CATALOGUE)}
+    fun openMission(mission:PartsMission,fresh:Boolean=false) {
+        if(trainingStore.select(mission)){selectedMissionId=mission.storageKey;restartMissionId=if(fresh)mission.storageKey else null;go(AppRoute.MISSION)}
     }
     val art=remember{readArt(context)}
     val sound=remember(art){runCatching{art["ups.ogg"]?.let{bytes->
@@ -207,7 +208,7 @@ private fun GameScreen(cards:List<CardData>) {
         else home()
     }
     if(screen==AppRoute.CATALOGUE) {
-        MissionCatalogue(trainingStore,onHome=::home,onSelect=::openMission)
+        MissionCatalogue(trainingStore,onHome=::home,onSelect={openMission(it)},onRestart={openMission(it,true)})
         return
     }
     if(screen==AppRoute.MISSION) {
@@ -220,7 +221,8 @@ private fun GameScreen(cards:List<CardData>) {
         LaunchedEffect(mission){trainingStore.select(mission)}
         key(mission) {
             PartsLesson(mission,trainingStore,onHome=::home,onMissions=::catalogue,
-                onNext={trainingStore.nextMission(mission)?.let(::openMission)})
+                onNext={trainingStore.nextMission(mission)?.let{openMission(it)}},
+                fresh=restartMissionId==mission.storageKey,onFreshStarted={restartMissionId=null})
         }
         return
     }

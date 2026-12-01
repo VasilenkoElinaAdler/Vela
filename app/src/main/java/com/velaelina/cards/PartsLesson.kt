@@ -52,27 +52,32 @@ private val PartsPink = VelaPalette.Pink
 private val PartsGold = VelaPalette.Gold
 private val PartsMint = VelaPalette.Mint
 private val PartsMuted = VelaPalette.Muted
-private val SharedFeedbackFiles=setOf("correct.ogg","ups.ogg","finish.ogg","reaction_error.webp","reaction_streak.webp","reaction_finish.webp")
+internal val SharedFeedbackFiles=setOf("correct.ogg","ups.ogg","finish.ogg","reaction_error.webp","reaction_streak.webp","reaction_finish.webp")
+/** Pure scoped archive reader: only current mission's dependencies are opened. */
+internal fun readMissionAssets(mission:PartsMission,openArchive:(String)->java.io.InputStream):Map<String,ByteArray> {
+    val files=mission.parts.map{it.audio}.toSet()+SharedFeedbackFiles+mission.art
+    val data=mutableMapOf<String,ByteArray>()
+    for(archive in mission.archives) {
+        ZipInputStream(openArchive(archive)).use { zip ->
+            while(true) {
+                val entry=zip.nextEntry?:break
+                if(entry.name in files) {
+                    val bytes=zip.readBytes()
+                    require(bytes.size in 1..1_000_000)
+                    require(data.put(entry.name,bytes)==null)
+                }
+                zip.closeEntry()
+            }
+        }
+    }
+    require(data.keys==files)
+    return data
+}
 private class PartAssets(context:Context,mission:PartsMission) {
     private val cache=File(context.cacheDir,"vela_parts_v1").apply{mkdirs()}
     private var player:MediaPlayer?=null
-    private val files=mission.parts.map{it.audio}.toSet()+SharedFeedbackFiles+mission.art
     private val bitmaps=runCatching {
-        val data=mutableMapOf<String,ByteArray>()
-        for(archive in mission.archives) {
-            ZipInputStream(context.assets.open(archive)).use { zip ->
-                while(true) {
-                    val entry=zip.nextEntry?:break
-                    if(entry.name in files) {
-                        val bytes=zip.readBytes()
-                        require(bytes.size in 1..1_000_000)
-                        require(data.put(entry.name,bytes)==null)
-                    }
-                    zip.closeEntry()
-                }
-            }
-        }
-        require(data.keys==files)
+        val data=readMissionAssets(mission){context.assets.open(it)}
         data.filterKeys{it.endsWith(".ogg")}.forEach { (name,bytes) ->
             require(bytes.size>=4 && bytes.copyOfRange(0,4).contentEquals("OggS".toByteArray()))
             File(cache,name).writeBytes(bytes)
@@ -97,7 +102,7 @@ private class PartAssets(context:Context,mission:PartsMission) {
 }
 
 @Composable
-internal fun PartsLesson(mission:PartsMission,store:GameProgressStore,onHome:()->Unit,onMissions:()->Unit,onNext:()->Unit) {
+internal fun PartsLesson(mission:PartsMission,store:GameProgressStore,onHome:()->Unit,onMissions:()->Unit,onNext:()->Unit,fresh:Boolean=false,onFreshStarted:()->Unit={}) {
     val context=LocalContext.current
     var reload by remember { mutableIntStateOf(0) }
     val assets=remember(mission,reload){PartAssets(context.applicationContext,mission)}
@@ -108,8 +113,9 @@ internal fun PartsLesson(mission:PartsMission,store:GameProgressStore,onHome:()-
         onDispose { activity?.lifecycle?.removeObserver(observer);assets.release() }
     }
     val initial=remember(mission,reload,assets) {
-        if(assets.bitmap(mission)==null)null else runCatching{store.resumeAttempt(mission)}.getOrNull()
+        if(assets.bitmap(mission)==null)null else runCatching{if(fresh)store.newAttempt(mission) else store.resumeAttempt(mission)}.getOrNull()
     }
+    LaunchedEffect(initial){if(initial!=null&&fresh)onFreshStarted()}
     if(initial==null) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().background(PartsNight).padding(10.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -178,7 +184,7 @@ private fun MissionLesson(mission:PartsMission,store:GameProgressStore,assets:Pa
                         }
                     }
                     Button(onClick={assets.release();runCatching{store.newAttempt(mission)}.onSuccess{state=it}.onFailure{saveFailed=true}},modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)) {Text(stringResource(if(state.won) R.string.parts_practice else R.string.parts_restart),fontSize=22.sp)}
-                    OutlinedButton(onClick=onHome,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(stringResource(R.string.parts_exit),fontSize=20.sp)}
+                    OutlinedButton(onClick=onMissions,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("terminal_missions")){Text(stringResource(R.string.missions),fontSize=20.sp)}
                 }
             } else {
                 val word=state.current

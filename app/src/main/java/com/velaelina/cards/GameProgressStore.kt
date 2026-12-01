@@ -72,17 +72,18 @@ internal class GameProgressStore(context: Context) {
             else completed+old.filter{it in remaining}.distinct().let{known->known+remaining.filterNot{it in known}.shuffled()}
         val state=PartsState(questions=order,progress=progress,index=completed.size,mission=mission,
             attemptId=string(key("training_attempt_id_v4",mission))?:UUID.randomUUID().toString(),revision=int(key("training_revision_v4",mission),0).coerceIn(0,1000000))
-        check(saveAttempt(state,mission,false)){"Unable to persist attempt"}
+        check(saveAttempt(state,mission)){"Unable to persist attempt"}
         return state
     }
     fun newAttempt(mission:PartsMission):PartsState {
         require(isUnlocked(mission))
         val state=PartsState.practice(load(mission),previousPartsOrder(mission),mission).copy(attemptId=UUID.randomUUID().toString())
-        check(saveAttempt(state,mission,true)){"Unable to persist attempt"}
+        check(saveAttempt(state,mission)){"Unable to persist attempt"}
         return state
     }
-    fun saveAttempt(state:PartsState,mission:PartsMission,new:Boolean=false):Boolean {
+    private fun saveAttempt(state:PartsState,mission:PartsMission):Boolean {
         require(state.mission==mission && validOrder(state.questions,mission))
+        require(state.questions.take(state.progress.completed.size).map{mission.taskId(it)}.toSet()==state.progress.completed)
         val id=requireNotNull(state.attemptId)
         val cursor=state.progress.completed.size
         return editor(state.progress,mission)
