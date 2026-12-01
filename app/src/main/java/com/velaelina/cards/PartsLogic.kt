@@ -1,13 +1,14 @@
 package com.velaelina.cards
 
-internal enum class BoatPart(val word: String, val audio: String) {
-    PROA("PROA","proa.ogg"), POPA("POPA","popa.ogg"),
-    BABOR("BABOR","babor.ogg"), ESTRIBOR("ESTRIBOR","estribor.ogg"),
-    TIMON("TIMÓN","timon.ogg"), FOQUE("FOQUE","foque.ogg"),
-    VELA_MAYOR("VELA MAYOR","vela_mayor.ogg"),
-    CASCO("CASCO","casco.ogg"), ORZA("ORZA","orza.ogg"),
-    BOTAVARA("BOTAVARA","botavara.ogg"), MASTIL("MÁSTIL","mastil.ogg");
-    val taskId: String get() = "parts." + name.lowercase(java.util.Locale.ROOT)
+internal enum class BoatPart(val word: String) {
+    PROA("PROA"), POPA("POPA"),
+    BABOR("BABOR"), ESTRIBOR("ESTRIBOR"),
+    TIMON("TIMÓN"), FOQUE("FOQUE"),
+    VELA_MAYOR("VELA MAYOR"),
+    CASCO("CASCO"), ORZA("ORZA"),
+    BOTAVARA("BOTAVARA"), MASTIL("MÁSTIL");
+    val voiceId: String get() = name.lowercase(java.util.Locale.ROOT)
+    val taskId: String get() = "parts." + voiceId
 }
 internal data class BoatHit(val part: BoatPart?)
 internal data class PartsFeedback(val correct: Boolean, val x: Float, val y: Float, val reaction: GameReaction? = null)

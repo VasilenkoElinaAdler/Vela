@@ -54,12 +54,13 @@ def validate_ogg(data, name):
 
 def read_clip(clip, name, library, assets):
     source = clip["source"]
-    if set(source) == {"archive", "entry"}:
+    if set(source) == {"archive", "entry", "sha256"}:
         require(source["archive"] in ART_PACKS, f"Unexpected source archive: {name}")
         require(re.fullmatch(r"[a-z0-9_]+\.ogg", source["entry"]), f"Invalid source entry: {name}")
         with zipfile.ZipFile(assets / source["archive"]) as z:
             require(z.getinfo(source["entry"]).file_size <= MAX_CLIP_BYTES, f"Oversize entry: {name}")
             data = z.read(source["entry"])
+        require(sha(data) == source["sha256"], f"Legacy checksum mismatch: {name}")
     elif set(source) == {"file", "sha256"}:
         p = (library / source["file"]).resolve()
         require(library.resolve() in p.parents and p.suffix.lower() == ".ogg" and p.is_file(), f"Missing/unsafe source: {name}")

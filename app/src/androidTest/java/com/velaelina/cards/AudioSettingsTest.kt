@@ -1,0 +1,50 @@
+package com.velaelina.cards
+import android.content.Context
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+class AudioSettingsTest {
+    @get:Rule val rule=createAndroidComposeRule<MainActivity>()
+    private val context get()=InstrumentationRegistry.getInstrumentation().targetContext
+    @Test fun AUD04_independentSwitchesPersistAndGameplayRemainsAvailable() {
+        rule.runOnIdle{context.getSharedPreferences("vela_audio",Context.MODE_PRIVATE).edit().clear().commit()}
+        rule.activityRule.scenario.recreate()
+        rule.onNodeWithTag("audio_settings").performScrollTo().performClick()
+        rule.onNodeWithTag("audio_voice").assertIsOn().performClick().assertIsOff()
+        rule.onNodeWithTag("audio_effects").assertIsOn()
+        rule.onNodeWithText("Cerrar").performClick()
+        rule.activityRule.scenario.recreate()
+        rule.onNodeWithTag("audio_settings").performScrollTo().performClick()
+        rule.onNodeWithTag("audio_voice").assertIsOff()
+        rule.onNodeWithTag("audio_effects").assertIsOn().performClick().assertIsOff()
+        rule.onNodeWithTag("audio_voice").performClick().assertIsOn()
+        rule.onNodeWithText("Cerrar").performClick()
+        rule.activityRule.scenario.recreate()
+        rule.onNodeWithTag("audio_settings").performScrollTo().performClick()
+        rule.onNodeWithTag("audio_voice").assertIsOn()
+        rule.onNodeWithTag("audio_effects").assertIsOff().performClick().assertIsOn()
+        rule.onNodeWithText("Cerrar").performClick()
+        rule.onNodeWithTag("home_play").performScrollTo().performClick()
+        rule.onNodeWithTag("mission_top").assertIsEnabled()
+        rule.onNodeWithText("← Inicio").performClick()
+    }
+    @Test fun AUD05_disabledChannelsDoNotCreatePlayback() {
+        rule.runOnIdle{
+            val audio=AudioController(context)
+            val original=audio.settings
+            try {
+                audio.setSettings(SoundPreferences(false,false))
+                assertFalse(audio.playVoice("proa","es"))
+                assertFalse(audio.playEffect(AudioEvents.CORRECT))
+                audio.setSettings(SoundPreferences(true,true))
+                assertFalse(audio.playVoice("missing","es"))
+                assertFalse(audio.playVoice("proa","en"))
+                assertFalse(audio.playEffect("reward.captain"))
+            } finally { audio.stop();audio.setSettings(original) }
+        }
+    }
+}

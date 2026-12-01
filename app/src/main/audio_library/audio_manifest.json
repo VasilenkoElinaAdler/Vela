@@ -37,7 +37,8 @@
     "voice.es.proa": {
       "source": {
         "archive": "vela_parts_assets_v2.zip",
-        "entry": "proa.ogg"
+        "entry": "proa.ogg",
+        "sha256": "32a39ea2754565853a728fac1de7319b10a03edc97284a3a95e325bc37f7759d"
       },
       "category": "voice",
       "license": {
@@ -51,7 +52,8 @@
     "voice.es.popa": {
       "source": {
         "archive": "vela_parts_assets_v2.zip",
-        "entry": "popa.ogg"
+        "entry": "popa.ogg",
+        "sha256": "ae58c7c7a61424c19718b095e00bfbf1a7dabaa664717b951ba8e9c5d688c5b1"
       },
       "category": "voice",
       "license": {
@@ -65,7 +67,8 @@
     "voice.es.babor": {
       "source": {
         "archive": "vela_parts_assets_v2.zip",
-        "entry": "babor.ogg"
+        "entry": "babor.ogg",
+        "sha256": "c84b8aee826af6861e11377f006e443e5557c413d781438341c4f999a9dc11a3"
       },
       "category": "voice",
       "license": {
@@ -79,7 +82,8 @@
     "voice.es.estribor": {
       "source": {
         "archive": "vela_parts_assets_v2.zip",
-        "entry": "estribor.ogg"
+        "entry": "estribor.ogg",
+        "sha256": "ee0a864cb7b670dc0a3b6557e3b646bbe30e1ccc10ee65ee7fd16a3af2807a60"
       },
       "category": "voice",
       "license": {
@@ -93,7 +97,8 @@
     "voice.es.timon": {
       "source": {
         "archive": "vela_parts_assets_v2.zip",
-        "entry": "timon.ogg"
+        "entry": "timon.ogg",
+        "sha256": "7ac341db65f90646ebcedc0b803a861314c1cca4b1568075b7eb6cd028465ae0"
       },
       "category": "voice",
       "license": {
@@ -107,7 +112,8 @@
     "voice.es.foque": {
       "source": {
         "archive": "vela_parts_assets_v2.zip",
-        "entry": "foque.ogg"
+        "entry": "foque.ogg",
+        "sha256": "772b81bfaf96fd3bd45a08c8eaa4a15c9bb85b9f16665b5485a9132e4fae29d9"
       },
       "category": "voice",
       "license": {
@@ -121,7 +127,8 @@
     "voice.es.vela_mayor": {
       "source": {
         "archive": "vela_parts_assets_v2.zip",
-        "entry": "vela_mayor.ogg"
+        "entry": "vela_mayor.ogg",
+        "sha256": "1b27ea65a95fa29d32c739d91e0df560690398f5e86bfc8c2c120a101d8b735b"
       },
       "category": "voice",
       "license": {
@@ -135,7 +142,8 @@
     "voice.es.casco": {
       "source": {
         "archive": "vela_parts_side_assets.zip",
-        "entry": "casco.ogg"
+        "entry": "casco.ogg",
+        "sha256": "48467c17d673148eb3c12a8d88d27f2015cdea7396762581a7aeda2786f20899"
       },
       "category": "voice",
       "license": {
@@ -149,7 +157,8 @@
     "voice.es.orza": {
       "source": {
         "archive": "vela_parts_side_assets.zip",
-        "entry": "orza.ogg"
+        "entry": "orza.ogg",
+        "sha256": "9994113726764ff4245502c01ceed4e0b9b3ec3991bfd9cc0e8d90f6778fcf51"
       },
       "category": "voice",
       "license": {
@@ -163,7 +172,8 @@
     "voice.es.botavara": {
       "source": {
         "archive": "vela_parts_side_assets.zip",
-        "entry": "botavara.ogg"
+        "entry": "botavara.ogg",
+        "sha256": "a0aca1962a9ded5d8a407ceebe318ffb2e249990082dcaf7176f1eba5263f075"
       },
       "category": "voice",
       "license": {
@@ -177,7 +187,8 @@
     "voice.es.mastil": {
       "source": {
         "archive": "vela_parts_side_assets.zip",
-        "entry": "mastil.ogg"
+        "entry": "mastil.ogg",
+        "sha256": "56cb7e0138b5b05fc14f73c1641e1d8f8b1608981486e75a1357d1ee961a1a5d"
       },
       "category": "voice",
       "license": {
@@ -191,7 +202,8 @@
     "feedback.correct": {
       "source": {
         "archive": "vela_parts_assets_v2.zip",
-        "entry": "correct.ogg"
+        "entry": "correct.ogg",
+        "sha256": "1863a60b91b2c5ff558fa81b1d3a0b2f1e6a946bf7b71dc91f95aa3875aa0e02"
       },
       "category": "feedback",
       "license": {
@@ -205,7 +217,8 @@
     "feedback.wrong": {
       "source": {
         "archive": "vela_parts_assets_v2.zip",
-        "entry": "ups.ogg"
+        "entry": "ups.ogg",
+        "sha256": "73800f76fc051ceeae79448a234da595c61c6fb93c6ba3c8fe9c57b466299bf5"
       },
       "category": "feedback",
       "license": {
@@ -219,7 +232,8 @@
     "rewards.complete": {
       "source": {
         "archive": "vela_parts_assets_v2.zip",
-        "entry": "finish.ogg"
+        "entry": "finish.ogg",
+        "sha256": "543164afc3c9d7fee65e9acb4a1bf070109128c1012ed106d3f515718c26a0bf"
       },
       "category": "rewards",
       "license": {
@@ -233,7 +247,8 @@
     "legacy.race.wrong": {
       "source": {
         "archive": "vela_regata_assets.zip",
-        "entry": "ups.ogg"
+        "entry": "ups.ogg",
+        "sha256": "73800f76fc051ceeae79448a234da595c61c6fb93c6ba3c8fe9c57b466299bf5"
       },
       "category": "feedback",
       "license": {
