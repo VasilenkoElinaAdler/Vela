@@ -25,15 +25,15 @@ class AdaptiveNavigationTest {
             rule.onNodeWithTag("missions_back").assertIsDisplayed()
             val heartBounds=rule.onNodeWithTag("progress_hearts").getUnclippedBoundsInRoot()
             val starBounds=rule.onNodeWithTag("progress_stars").getUnclippedBoundsInRoot()
-            assertTrue(abs(heartBounds.width.value-starBounds.width.value)<1f)
+            assertTrue(abs((heartBounds.right-heartBounds.left).value-(starBounds.right-starBounds.left).value)<1f)
             val field=rule.onNodeWithTag("parts_field")
             if(rule.activity.resources.configuration.screenHeightDp<700 || rule.activity.resources.configuration.fontScale>1.2f) {
                 runCatching{field.performScrollTo()}
             }
             if(runCatching{field.assertIsDisplayed()}.isFailure)field.performScrollTo()
             val bounds=field.assertIsDisplayed().getUnclippedBoundsInRoot()
-            assertTrue(bounds.width.value>100f&&bounds.height.value>100f)
-            assertTrue(abs(bounds.width.value/bounds.height.value-ratio)<.025f)
+            assertTrue((bounds.right-bounds.left).value>100f&&(bounds.bottom-bounds.top).value>100f)
+            assertTrue(abs((bounds.right-bounds.left).value/(bounds.bottom-bounds.top).value-ratio)<.025f)
             val word=rule.onNodeWithTag("parts_word").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text
             val point=if(id=="top")when(word){
                 "PROA"->505f to 700f;"POPA"->435f to 1306f;"BABOR"->363f to 1090f;"ESTRIBOR"->648f to 1090f
