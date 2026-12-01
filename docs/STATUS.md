@@ -1,3 +1,7 @@
+# Lint triage — Decision 026
+
+Run #14 report: 31 JVM tests passed, 3 audio Python tests passed; all 27 warnings reviewed. API compatibility correction in run #15; explicit Android 12+ backup/transfer exclusions added to candidate with existing allowBackup=false. See STABILIZATION_0.3.6.md. D1 not yet passed.
+
 # VE-036 — technical verification continuation
 
 Run #14 failed Android Lint NewApi: windowLightNavigationBar in unqualified theme requires API 27, minSdk 24. Audio manifest and source-byte checks passed; JVM and Android-test compilation reached, emulator and certificate gates not run. Candidate fixes resource qualifier, retains existing theme colors/behavior on API 27+, minSdk, keys and rules. New CI pending; no APK delivery.

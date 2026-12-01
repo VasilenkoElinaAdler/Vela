@@ -61,3 +61,6 @@ Approved audio architecture points 35–44 integrated; see AUDIO_SYSTEM.md. Buil
 
 ## Technical correction after #14
 Run 46643611772: audio source validation passed; Lint blocked at NewApi, 27 warnings. Move only windowLightNavigationBar to values-v27, inherit shared theme. No minSdk or design change. Add full Lint diagnostic logging, without suppressions. Full regression, signing and D1/D2 gates remain pending. Owner authorized technical corrections and APK preparation, not new features or key changes.
+
+## Lint triage (run #14 report)
+31 JVM tests, 0 failed/ignored; audio Python 3 tests passed. Lint: NewApi error fixed via qualified theme in 305d1de024b86fd7ab64689de6cacde8976dae8f. All 27 warnings inspected: 4 GradleDependency (pinned compatible dependencies; no upgrade during stabilization), 1 PluralsCandidate (inactive legacy race result text), 17 UnusedResources (preserve historical/future content; no deletion), 4 UseKtx (style suggestions; no functional change), 1 DataExtractionRules (explicitly exclude cloud backup/device transfers for all supported data domains on Android 12+; allowBackup=false retained). The last warning is addressed in the candidate; no suppressions. No progress reset, no signing changes. Remaining advisory warnings are documented, not declared security certification. D1/D2 and full emulator regression still required.
