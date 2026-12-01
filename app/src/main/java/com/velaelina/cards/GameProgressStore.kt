@@ -70,27 +70,38 @@ internal class GameProgressStore(context: Context) {
         val remaining=mission.parts.filterNot{mission.taskId(it) in progress.completed}
         val order=if(validOrder(old,mission)&&old.take(completed.size).toSet()==completed.toSet())old
             else completed+old.filter{it in remaining}.distinct().let{known->known+remaining.filterNot{it in known}.shuffled()}
-        val state=PartsState(questions=order,progress=progress,index=completed.size,mission=mission)
+        val state=PartsState(questions=order,progress=progress,index=completed.size,mission=mission,
+            attemptId=string(key("training_attempt_id_v4",mission))?:UUID.randomUUID().toString(),revision=int(key("training_revision_v4",mission),0).coerceIn(0,1000000))
         check(saveAttempt(state,mission,false)){"Unable to persist attempt"}
         return state
     }
     fun newAttempt(mission:PartsMission):PartsState {
         require(isUnlocked(mission))
-        val state=PartsState.practice(load(mission),previousPartsOrder(mission),mission)
+        val state=PartsState.practice(load(mission),previousPartsOrder(mission),mission).copy(attemptId=UUID.randomUUID().toString())
         check(saveAttempt(state,mission,true)){"Unable to persist attempt"}
         return state
     }
     fun saveAttempt(state:PartsState,mission:PartsMission,new:Boolean=false):Boolean {
         require(state.mission==mission && validOrder(state.questions,mission))
-        val id=if(new)null else string(key("training_attempt_id_v4",mission))
+        val id=requireNotNull(state.attemptId)
         val cursor=state.progress.completed.size
         return editor(state.progress,mission)
             .putInt(key("training_schema",mission),4)
-            .putString(key("training_attempt_id_v4",mission),id?:UUID.randomUUID().toString())
+            .putString(key("training_attempt_id_v4",mission),id)
+            .putInt(key("training_revision_v4",mission),state.revision)
             .putString(key("training_order_v4",mission),state.questions.joinToString(","){it.name})
             .putInt(key("training_cursor_v4",mission),cursor)
             .putString(key("parts_order_v1",mission),state.questions.joinToString(","){it.name})
             .commit()
+    }
+    @Synchronized
+    fun saveAccepted(previous:PartsState,next:PartsState,mission:PartsMission):Boolean {
+        if(previous.attemptId==null||next.attemptId!=previous.attemptId||next.revision!=previous.revision+1)return false
+        if(string(key("training_attempt_id_v4",mission))!=previous.attemptId||
+            int(key("training_revision_v4",mission),0)!=previous.revision)return false
+        val persisted=load(mission)
+        if(persisted.lives!=previous.progress.lives||persisted.completed!=previous.progress.completed)return false
+        return saveAttempt(next,mission)
     }
     fun restart(mission:PartsMission=activeMission()):GameProgress=newAttempt(mission).progress
 }

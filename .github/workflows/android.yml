@@ -44,7 +44,7 @@ jobs:
       - name: Validate first lesson assets and independent curriculum
         run: python3 scripts/validate_parts.py
       - name: Unit tests and build
-        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+        run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Report APK size
         run: |
           python3 - <<'PY'
@@ -61,6 +61,16 @@ jobs:
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: f.write('\n'.join(lines)+'\n')
           print('\n'.join(lines))
           PY
+      - name: Verify APK manifest, certificate and checksum
+        shell: bash
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$TOOLS/apksigner" verify --print-certs "$APK" | tee apk-certificate.txt
+          sha256sum "$APK" | tee apk-sha256.txt
+          "$TOOLS/aapt" dump permissions "$APK" | tee apk-permissions.txt
+          if grep -F 'android.permission.INTERNET' apk-permissions.txt; then exit 1; fi
+          cat apk-certificate.txt apk-sha256.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Enable KVM for Android emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -74,7 +84,10 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: gradle --no-daemon :app:connectedDebugAndroidTest
+          script: |
+            adb shell svc wifi disable
+            adb shell svc data disable
+            gradle --no-daemon :app:connectedDebugAndroidTest
       - name: Upload Android test reports
         if: always()
         uses: actions/upload-artifact@v6
@@ -83,8 +96,13 @@ jobs:
           path: |
             app/build/reports/androidTests/connected/
             app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/lint-results-debug.html
+            apk-certificate.txt
+            apk-sha256.txt
+            apk-permissions.txt
           if-no-files-found: warn
       - name: Upload APK
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v6
         with:
           name: vela-elina-cards-debug

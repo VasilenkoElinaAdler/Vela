@@ -202,7 +202,7 @@ private fun MissionLesson(mission:PartsMission,store:GameProgressStore,assets:Pa
                                 val x=p.x/size.width; val y=p.y/size.height
                                 val next=state.answer(mission.hit(x,y),x,y)
                                 if(next!=state) {
-                                    if(store.saveAttempt(next,mission)) {
+                                    if(store.saveAccepted(state,next,mission)) {
                                         state=next
                                         assets.play(when { next.feedback?.reaction==GameReaction.COMPLETE -> "finish.ogg"; next.feedback?.correct==true -> "correct.ogg"; else -> "ups.ogg" })
                                     } else {assets.release();saveFailed=true}

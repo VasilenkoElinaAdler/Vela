@@ -83,7 +83,9 @@ internal data class PartsState(
     val index: Int = 0,
     val feedback: PartsFeedback? = null,
     val series: AnswerSeries = AnswerSeries(),
-    val mission:PartsMission = PartsMission.TOP
+    val mission:PartsMission = PartsMission.TOP,
+    val attemptId:String? = null,
+    val revision:Int = 0
 ) {
     val current get() = questions.getOrNull(index)
     val lives get() = progress.lives
@@ -97,7 +99,7 @@ internal data class PartsState(
         val nextProgress = GameRules.answer(progress,mission.taskId(task),correct,mission.required)
         val completed = correct && index == questions.lastIndex && nextProgress.mastered(mission.required)
         val (nextSeries,reaction) = series.accept(correct,completed)
-        return copy(progress = nextProgress,series=nextSeries,
+        return copy(progress = nextProgress,series=nextSeries,revision=revision+1,
             feedback = PartsFeedback(correct,x,y,reaction))
     }
     fun advance(): PartsState {

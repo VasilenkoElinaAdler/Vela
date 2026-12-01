@@ -37,9 +37,11 @@ internal fun MissionNavigation(onHome:()->Unit,onMissions:(()->Unit)?=null) {
 @Composable
 internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(PartsMission)->Unit) {
     var reset by remember { mutableStateOf<PartsMission?>(null) }
+    var failed by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(10.dp),
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
         MissionNavigation(onHome)
+        if(failed)Text(stringResource(R.string.save_error),color=VelaPalette.Lilac)
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.missions),color=VelaPalette.Gold,fontSize=30.sp,fontWeight=FontWeight.ExtraBold)
             Text(stringResource(R.string.progress_permanent_stars,store.load().permanentStars),color=VelaPalette.Gold,fontSize=18.sp)
@@ -86,7 +88,7 @@ internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(
     reset?.let { mission ->
         AlertDialog(onDismissRequest={reset=null},title={Text(stringResource(R.string.parts_restart))},
             text={Text(stringResource(R.string.mission_restart_confirm))},
-            confirmButton={TextButton(onClick={reset=null;store.newAttempt(mission);onSelect(mission)}){Text(stringResource(R.string.parts_restart))}},
+            confirmButton={TextButton(onClick={reset=null;runCatching{store.newAttempt(mission)}.onSuccess{onSelect(mission)}.onFailure{failed=true}}){Text(stringResource(R.string.parts_restart))}},
             dismissButton={TextButton(onClick={reset=null}){Text(stringResource(R.string.cancel))}})
     }
 }
