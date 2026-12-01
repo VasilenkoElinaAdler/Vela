@@ -2,10 +2,6 @@ package com.velaelina.cards
 
 import android.os.Bundle
 import android.graphics.BitmapFactory
-import android.media.AudioManager
-import android.media.MediaPlayer
-import android.media.ToneGenerator
-import android.net.Uri
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -18,7 +14,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import org.json.JSONObject
-import java.io.File
 import java.util.zip.ZipInputStream
 import kotlin.math.PI
 import kotlin.math.sin
@@ -28,6 +23,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -113,7 +110,7 @@ private fun readArt(context:Context):Map<String,ByteArray> = runCatching {
     ZipInputStream(context.assets.open("vela_regata_assets.zip")).use{zip->
         while(true){
             val entry=zip.nextEntry?:break
-            if(entry.name in setOf("regata.webp","ups.webp","ups.ogg")) {
+            if(entry.name in setOf("regata.webp","ups.webp")) {
                 val bytes=zip.readBytes(); require(bytes.size<=1_000_000); result[entry.name]=bytes
             }; zip.closeEntry()
         }
@@ -187,12 +184,19 @@ private fun GameScreen(cards:List<CardData>) {
         if(trainingStore.select(mission)){selectedMissionId=mission.storageKey;restartMissionId=if(fresh)mission.storageKey else null;go(AppRoute.MISSION)}
     }
     val art=remember{readArt(context)}
-    val sound=remember(art){runCatching{art["ups.ogg"]?.let{bytes->
-        val file=File(context.cacheDir,"vela_ups.ogg");file.writeBytes(bytes);MediaPlayer.create(context,Uri.fromFile(file))
-    }}.getOrNull()}
-    val fallback=remember{runCatching{ToneGenerator(AudioManager.STREAM_MUSIC,60)}.getOrNull()}
-    DisposableEffect(sound,fallback){onDispose{sound?.release();fallback?.release()}}
-    fun playUps(){if(sound!=null)runCatching{sound.seekTo(0);sound.start()} else fallback?.startTone(ToneGenerator.TONE_PROP_NACK,240)}
+    val audio=remember{AudioController(context)}
+    var showAudioSettings by rememberSaveable{mutableStateOf(false)}
+    var audioSettings by remember{mutableStateOf(audio.settings)}
+    val activity=context as? ComponentActivity
+    DisposableEffect(audio,activity){
+        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_PAUSE||event==Lifecycle.Event.ON_STOP)audio.stop()}
+        activity?.lifecycle?.addObserver(observer)
+        onDispose{activity?.lifecycle?.removeObserver(observer);audio.stop()}
+    }
+    LaunchedEffect(screen,selectedMissionId){audio.stop()}
+    fun playUps(){audio.playEffect(AudioEvents.LEGACY_WRONG)}
+    if(showAudioSettings) SoundSettingsDialog(audioSettings,
+        onChange={audioSettings=it;audio.setSettings(it)},onClose={showAudioSettings=false})
     fun save(s:Session){
         session=s
         prefs.edit().putString("session_v1",s.encode()).putStringSet("discovered_v1",knowledge.discovered.toSet())
@@ -220,7 +224,7 @@ private fun GameScreen(cards:List<CardData>) {
         // Keep old activeMission compatibility for installed preferences; explicit route wins.
         LaunchedEffect(mission){trainingStore.select(mission)}
         key(mission) {
-            PartsLesson(mission,trainingStore,onHome=::home,onMissions=::catalogue,
+            PartsLesson(mission,trainingStore,audio,onHome=::home,onMissions=::catalogue,
                 onNext={trainingStore.nextMission(mission)?.let{openMission(it)}},
                 fresh=restartMissionId==mission.storageKey,onFreshStarted={restartMissionId=null})
         }
@@ -249,6 +253,7 @@ private fun GameScreen(cards:List<CardData>) {
                     OutlinedButton(onClick={detailId=null;go(AppRoute.ALBUM)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(stringResource(R.string.collection,knowledge.collected.size,cards.size),fontSize=18.sp)}
                     val training=GameProgressStore(context).load()
                     Text(stringResource(R.string.progress_permanent_stars,training.permanentStars),color=Gold,fontSize=18.sp,fontWeight=FontWeight.Bold)
+                    OutlinedButton(onClick={showAudioSettings=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("audio_settings")){Text(stringResource(R.string.audio_settings),fontSize=18.sp)}
                 }
                 AppRoute.LEGACY_RACE->session?.let{s->
                     val r=s.race;val c=s.deck[r.index]

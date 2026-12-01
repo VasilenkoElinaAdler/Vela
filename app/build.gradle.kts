@@ -3,6 +3,20 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+val generatedVelaAssets = layout.buildDirectory.dir("generated/velaAssets")
+val prepareVelaAssets by tasks.registering(Exec::class) {
+    val script = rootProject.file("scripts/prepare_audio_assets.py")
+    inputs.file(script)
+    inputs.dir("src/main/assets")
+    inputs.dir("src/main/audio_library")
+    outputs.dir(generatedVelaAssets)
+    workingDir(rootProject.projectDir)
+    commandLine("python3", script.absolutePath, "--output", generatedVelaAssets.get().asFile.absolutePath)
+}
+val verifyLicensedAudio by tasks.registering(Exec::class) {
+    workingDir(rootProject.projectDir)
+    commandLine("python3", rootProject.file("scripts/prepare_audio_assets.py").absolutePath, "--require-licensed")
+}
 android {
     namespace = "com.velaelina.cards"
     compileSdk = 36
@@ -21,7 +35,10 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    sourceSets.getByName("main").assets.setSrcDirs(listOf(generatedVelaAssets.get().asFile))
 }
+tasks.named("preBuild").configure { dependsOn(prepareVelaAssets) }
+tasks.matching { it.name == "preReleaseBuild" || it.name == "assembleRelease" || it.name == "bundleRelease" }.configureEach { dependsOn(verifyLicensedAudio) }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.05.01"))
     implementation("androidx.activity:activity-compose:1.10.1")

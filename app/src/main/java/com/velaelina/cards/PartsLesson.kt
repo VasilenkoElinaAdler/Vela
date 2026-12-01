@@ -2,8 +2,6 @@ package com.velaelina.cards
 
 import android.content.Context
 import android.graphics.BitmapFactory
-import android.media.MediaPlayer
-import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,9 +11,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.activity.ComponentActivity
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -40,7 +35,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import java.io.File
 import java.util.zip.ZipInputStream
 import kotlin.math.PI
 import kotlin.math.cos
@@ -52,10 +46,10 @@ private val PartsPink = VelaPalette.Pink
 private val PartsGold = VelaPalette.Gold
 private val PartsMint = VelaPalette.Mint
 private val PartsMuted = VelaPalette.Muted
-internal val SharedFeedbackFiles=setOf("correct.ogg","ups.ogg","finish.ogg","reaction_error.webp","reaction_streak.webp","reaction_finish.webp")
+internal val SharedReactionArt=setOf("reaction_error.webp","reaction_streak.webp","reaction_finish.webp")
 /** Pure scoped archive reader: only current mission's dependencies are opened. */
 internal fun readMissionAssets(mission:PartsMission,openArchive:(String)->java.io.InputStream):Map<String,ByteArray> {
-    val files=mission.parts.map{it.audio}.toSet()+SharedFeedbackFiles+mission.art
+    val files=SharedReactionArt+mission.art
     val data=mutableMapOf<String,ByteArray>()
     for(archive in mission.archives) {
         ZipInputStream(openArchive(archive)).use { zip ->
@@ -74,15 +68,8 @@ internal fun readMissionAssets(mission:PartsMission,openArchive:(String)->java.i
     return data
 }
 private class PartAssets(context:Context,mission:PartsMission) {
-    private val cache=File(context.cacheDir,"vela_parts_v1").apply{mkdirs()}
-    private var player:MediaPlayer?=null
     private val bitmaps=runCatching {
-        val data=readMissionAssets(mission){context.assets.open(it)}
-        data.filterKeys{it.endsWith(".ogg")}.forEach { (name,bytes) ->
-            require(bytes.size>=4 && bytes.copyOfRange(0,4).contentEquals("OggS".toByteArray()))
-            File(cache,name).writeBytes(bytes)
-        }
-        data.filterKeys{it.endsWith(".webp")}.mapValues{(_,bytes)->
+        readMissionAssets(mission){context.assets.open(it)}.mapValues{(_,bytes)->
             requireNotNull(BitmapFactory.decodeByteArray(bytes,0,bytes.size)).asImageBitmap()
         }
     }.getOrNull().orEmpty()
@@ -92,26 +79,15 @@ private class PartAssets(context:Context,mission:PartsMission) {
         GameReaction.STREAK->"reaction_streak.webp"
         GameReaction.COMPLETE->"reaction_finish.webp"
     }]
-    private val ctx=context
-    fun play(name:String) {
-        release()
-        player=runCatching{MediaPlayer.create(ctx,Uri.fromFile(File(cache,name)))}.getOrNull()
-        runCatching{player?.start()}
-    }
-    fun release(){runCatching{player?.release()};player=null}
+
 }
 
 @Composable
-internal fun PartsLesson(mission:PartsMission,store:GameProgressStore,onHome:()->Unit,onMissions:()->Unit,onNext:()->Unit,fresh:Boolean=false,onFreshStarted:()->Unit={}) {
+internal fun PartsLesson(mission:PartsMission,store:GameProgressStore,audio:AudioController,onHome:()->Unit,onMissions:()->Unit,onNext:()->Unit,fresh:Boolean=false,onFreshStarted:()->Unit={}) {
     val context=LocalContext.current
     var reload by remember { mutableIntStateOf(0) }
     val assets=remember(mission,reload){PartAssets(context.applicationContext,mission)}
-    val activity=context as? ComponentActivity
-    DisposableEffect(assets,activity) {
-        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_PAUSE||event==Lifecycle.Event.ON_STOP)assets.release()}
-        activity?.lifecycle?.addObserver(observer)
-        onDispose { activity?.lifecycle?.removeObserver(observer);assets.release() }
-    }
+    DisposableEffect(mission,reload,audio) { onDispose { audio.stop() } }
     val initial=remember(mission,reload,assets) {
         if(assets.bitmap(mission)==null)null else runCatching{if(fresh)store.newAttempt(mission) else store.resumeAttempt(mission)}.getOrNull()
     }
@@ -125,12 +101,12 @@ internal fun PartsLesson(mission:PartsMission,store:GameProgressStore,onHome:()-
             Button(onClick={reload++},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(stringResource(R.string.retry_loading))}
         }
     } else key(mission,reload) {
-        MissionLesson(mission,store,assets,initial,onHome,onMissions,onNext,onReload={reload++})
+        MissionLesson(mission,store,assets,audio,initial,onHome,onMissions,onNext,onReload={reload++})
     }
 }
 
 @Composable
-private fun MissionLesson(mission:PartsMission,store:GameProgressStore,assets:PartAssets,initial:PartsState,
+private fun MissionLesson(mission:PartsMission,store:GameProgressStore,assets:PartAssets,audio:AudioController,initial:PartsState,
                           onHome:()->Unit,onMissions:()->Unit,onNext:()->Unit,onReload:()->Unit) {
     var state by remember { mutableStateOf(initial) }
     var saveFailed by remember { mutableStateOf(false) }
@@ -183,13 +159,13 @@ private fun MissionLesson(mission:PartsMission,store:GameProgressStore,assets:Pa
                             Text(stringResource(R.string.next_mission),fontSize=22.sp)
                         }
                     }
-                    Button(onClick={assets.release();runCatching{store.newAttempt(mission)}.onSuccess{state=it}.onFailure{saveFailed=true}},modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)) {Text(stringResource(if(state.won) R.string.parts_practice else R.string.parts_restart),fontSize=22.sp)}
+                    Button(onClick={audio.stop();runCatching{store.newAttempt(mission)}.onSuccess{state=it}.onFailure{saveFailed=true}},modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)) {Text(stringResource(if(state.won) R.string.parts_practice else R.string.parts_restart),fontSize=22.sp)}
                     OutlinedButton(onClick=onMissions,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("terminal_missions")){Text(stringResource(R.string.missions),fontSize=20.sp)}
                 }
             } else {
                 val word=state.current
                 Text(word?.word.orEmpty(),modifier=Modifier.testTag("parts_word"),color=PartsGold,fontSize=34.sp,fontWeight=FontWeight.ExtraBold,textAlign=TextAlign.Center)
-                Button(onClick={word?.let{assets.play(it.audio)}},enabled=state.feedback==null,
+                Button(onClick={word?.let{audio.playVoice(it.name.lowercase(java.util.Locale.ROOT),"es")}},enabled=state.feedback==null,
                     modifier=Modifier.heightIn(min=49.dp).border(2.dp,Color.White,RoundedCornerShape(18.dp)),
                     shape=RoundedCornerShape(18.dp),colors=ButtonDefaults.buttonColors(containerColor=PartsMint,contentColor=PartsNight)){
                     Text(stringResource(R.string.parts_listen),fontSize=22.sp,fontWeight=FontWeight.Bold)
@@ -210,8 +186,8 @@ private fun MissionLesson(mission:PartsMission,store:GameProgressStore,assets:Pa
                                 if(next!=state) {
                                     if(store.saveAccepted(state,next,mission)) {
                                         state=next
-                                        assets.play(when { next.feedback?.reaction==GameReaction.COMPLETE -> "finish.ogg"; next.feedback?.correct==true -> "correct.ogg"; else -> "ups.ogg" })
-                                    } else {assets.release();saveFailed=true}
+                                        audio.playEffect(AudioEvents.feedback(next.feedback?.correct==true,next.feedback?.reaction))
+                                    } else {audio.stop();saveFailed=true}
                                 }
                             }
                         }) {
