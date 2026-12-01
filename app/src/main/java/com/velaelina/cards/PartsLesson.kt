@@ -165,7 +165,7 @@ private fun MissionLesson(mission:PartsMission,store:GameProgressStore,assets:Pa
             } else {
                 val word=state.current
                 Text(word?.word.orEmpty(),modifier=Modifier.testTag("parts_word"),color=PartsGold,fontSize=34.sp,fontWeight=FontWeight.ExtraBold,textAlign=TextAlign.Center)
-                Button(onClick={word?.let{audio.playVoice(it.name.lowercase(java.util.Locale.ROOT),"es")}},enabled=state.feedback==null,
+                Button(onClick={word?.let{audio.playVoice(it.voiceId,"es")}},enabled=state.feedback==null,
                     modifier=Modifier.heightIn(min=49.dp).border(2.dp,Color.White,RoundedCornerShape(18.dp)),
                     shape=RoundedCornerShape(18.dp),colors=ButtonDefaults.buttonColors(containerColor=PartsMint,contentColor=PartsNight)){
                     Text(stringResource(R.string.parts_listen),fontSize=22.sp,fontWeight=FontWeight.Bold)

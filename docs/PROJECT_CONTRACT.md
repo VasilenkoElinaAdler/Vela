@@ -124,3 +124,6 @@ flowchart TD
 
 ## Decision 024 — scoped implementation authorization (2026-12-01)
 Owner explicitly approved all points 1–34 in the stabilization plan. The navigation/attempt/architecture proposals in scope (NAV-01…10, TRY-01…06, ARCH-01…06 and related QA) may be implemented in candidate branch; this does not authorize deferred features or a general rewrite. No changes to approved art, mechanics, content, signing keys, branch protection or Play release. See STABILIZATION_0.3.6.md for exact scope and validation status; implementation authorization is not acceptance.
+
+## Decision 025 — audio requirements approved (points 35–44)
+Single local audio controller, independent selected source manifest, four-language architecture (only Spanish enabled), separate persisted speech/effects settings, event priority and volume, replace via manifest without game code, selected audio only in APK, mandatory source/format/size/hash/rights checks, no paid or online service. No changes to current content, art or sound bytes. Audio requirements and acceptance extension AUD01–AUD08 in AUDIO_SYSTEM.md. No activation of other languages or new sounds without separate owner approval.

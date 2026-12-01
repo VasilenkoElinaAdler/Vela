@@ -55,3 +55,6 @@ Confirmed: в 0.3.5 MainActivity.kt Jugar -> parts; PartsLesson.kt открыв�
 
 No P0 marked closed before actual evidence. Preserve reports, record exact candidate SHA/run and outcome; never claim all 38 tests passed merely because CI is green. Physical sound, full process-death, all feedback states, accessibility and visual comparison are distinct proof gaps. Old debug signing key not changed. No branch protection changes. Main remains 0.3.5 until separately verified merge; do not advise uninstall of old app.  
 Next for Codex: read AGENTS.md and DEVELOPMENT_PROTOCOL.md, inspect this branch and actual Actions run, perform independent review and complete outstanding approved verification. No uncontrolled regeneration of files, no new content, no publication. If any gate fails, remain on candidate branch and report. 
+
+## Decision 025 addendum
+Approved audio architecture points 35–44 integrated; see AUDIO_SYSTEM.md. Build #13 completed failure: Android-test compile of AdaptiveNavigationTest DpRect width/height, fixed in 5300a0184764a67c0095a4fb9d7ee41933c21d95. Red N01/N02 evidence remains. New candidate CI results pending. No claim of green or merge.

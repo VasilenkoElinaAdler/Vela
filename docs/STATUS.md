@@ -1,3 +1,7 @@
+# Audio extension — Decision 025 (candidate)
+
+Points 35–44 authorized and implemented in stabilization candidate; see [Audio system](AUDIO_SYSTEM.md). Original recordings retained; no paid or network services. Build #13 failed at Android-test compile (DpRect bounds), corrected separately in commit 5300a0184764a67c0095a4fb9d7ee41933c21d95. Audio and stabilization validation pending, not accepted. Main and signing unchanged.
+
 # Candidate status — 2026-12-01 / VE-036
 
 Decision 024 authorizes 34 stabilization points. Candidate branch [stabilization/0.3.6](https://github.com/VasilenkoElinaAdler/Vela/tree/stabilization/0.3.6), version 0.3.6-stabilization-debug, versionCode 9. **Not accepted or merged.** Main remains the verified baseline 0.3.5 / known defect. Independent [red run #12](https://github.com/VasilenkoElinaAdler/Vela/actions/runs/46637635523) fails N01/N02 as expected on original runtime, no APK upload. See [handover and QA trace](STABILIZATION_0.3.6.md) for scope, implementation, blockers and next gate. Candidate CI outcome not yet recorded. Signing and protection settings unchanged; no destructive reinstall.

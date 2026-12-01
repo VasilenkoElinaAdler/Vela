@@ -9,3 +9,6 @@ Approved protocol, project contract, independent acceptance matrix, audit and de
 
 ## 0.3.6-stabilization — candidate (Decision 024, 2026-12-01)
 Navigation registry/catalogue, saved route, explicit reset/resume, ordered attempts + event revisions, scoped resources and lifecycle audio stop, independent regression/storage/asset/device checks. Existing artwork/terms/rules/cards unchanged. Candidate only, no verified distribution. See STABILIZATION_0.3.6.md and actual Actions results.
+
+### Decision 025 — audio architecture (candidate)
+Separated manifest-driven local audio from images, shared playback and mute settings, unchanged recordings, language slots, release rights gate, asset replacement tests. No paid service or new sound content.
