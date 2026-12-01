@@ -42,7 +42,7 @@ class AudioSettingsTest {
                 assertFalse(audio.playEffect(AudioEvents.CORRECT))
                 audio.setSettings(SoundPreferences(true,true))
                 assertFalse(audio.playVoice("missing","es"))
-                assertFalse(audio.playVoice("proa","en"))
+                assertFalse(audio.playVoice("proa","zz"))
                 assertFalse(audio.playEffect("reward.captain"))
             } finally { audio.stop();audio.setSettings(original) }
         }

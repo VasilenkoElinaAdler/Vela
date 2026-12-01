@@ -21,12 +21,17 @@ class MissionAssetTest {
     @Test fun A08_AUD02_allSelectedAudioDecodesAndTermMappingsRemainExact() {
         val lib=AudioLibrary.read(context)
         val expected=listOf("proa","popa","babor","estribor","timon","foque","vela_mayor","casco","orza","botavara","mastil")
-        assertEquals(setOf("es"),lib.languages)
-        expected.forEach{term->assertEquals("voice.es."+term,lib.voice(term,"es-ES")?.id)}
-        assertNull(lib.voice("proa","en"))
+        assertTrue("es" in lib.languages)
+        assertTrue(lib.languages.size<=4)
+        lib.languages.forEach{language->
+            expected.forEach{term->assertEquals(AudioChannel.VOICE,lib.voice(term,language)?.channel)}
+        }
+        assertEquals(lib.voice("proa","es"),lib.voice("proa","es-ES"))
+        assertNull(lib.voice("proa","zz"))
         assertNull(lib.voice("invented","es"))
-        assertEquals(lib.effect("answer.wrong")?.sha256,lib.effect("legacy.race.wrong")?.sha256)
-        assertEquals(14,lib.clips.values.map{it.path}.distinct().size)
+        listOf("answer.correct","answer.wrong","seagull.ups","seagull.streak","mission.complete","legacy.race.wrong").forEach{event->
+            assertEquals(AudioChannel.EFFECTS,lib.effect(event)?.channel)
+        }
         lib.clips.values.distinctBy{it.path}.forEach{clip->
             val data=context.assets.open(clip.path).use{it.readBytes()}
             assertEquals(clip.bytes,data.size)

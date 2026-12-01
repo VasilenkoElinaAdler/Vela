@@ -6,7 +6,6 @@ copied to runtime assets. No provider, network access, API key or transcoding.
 """
 import argparse
 import hashlib
-import io
 import json
 import re
 import shutil

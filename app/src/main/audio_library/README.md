@@ -1,0 +1,4 @@
+# Vela Elina — source audio library
+This directory is intentionally outside Android runtime assets. It contains original OGG files (voice/es, feedback, rewards), future candidates and the single audio_manifest.json mapping. No audio service is connected. See ../../../docs/AUDIO_SYSTEM.md.
+
+Available categories: voice, characters, interface, feedback, rewards, ambience. Create the folder when an approved clip is introduced. Only clips selected by the manifest are packaged. Existing original archives are retained in src/main/assets for provenance and are not repackaged with embedded sound. Change a clip path/hash/license or its event mapping; do not edit game rules. New clips and voice choices require owner approval. Do not mark license verified without evidence. Python 3 is required at build time; it is not part of the Android runtime.
