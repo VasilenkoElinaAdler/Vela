@@ -58,3 +58,6 @@ Next for Codex: read AGENTS.md and DEVELOPMENT_PROTOCOL.md, inspect this branch 
 
 ## Decision 025 addendum
 Approved audio architecture points 35–44 integrated; see AUDIO_SYSTEM.md. Build #13 completed failure: Android-test compile of AdaptiveNavigationTest DpRect width/height, fixed in 5300a0184764a67c0095a4fb9d7ee41933c21d95. Red N01/N02 evidence remains. New candidate CI results pending. No claim of green or merge.
+
+## Technical correction after #14
+Run 46643611772: audio source validation passed; Lint blocked at NewApi, 27 warnings. Move only windowLightNavigationBar to values-v27, inherit shared theme. No minSdk or design change. Add full Lint diagnostic logging, without suppressions. Full regression, signing and D1/D2 gates remain pending. Owner authorized technical corrections and APK preparation, not new features or key changes.

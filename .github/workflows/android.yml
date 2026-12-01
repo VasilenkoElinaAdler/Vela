@@ -50,6 +50,20 @@ jobs:
           python3 -m unittest discover -s scripts -p 'test_audio_assets.py'
       - name: Unit tests and build
         run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Record Lint diagnostics
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          path=Path('app/build/reports/lint-results-debug.xml')
+          if path.exists():
+              for issue in ET.parse(path).getroot().findall('issue'):
+                  loc=issue.find('location')
+                  print(issue.get('severity'),issue.get('id'),issue.get('message'),loc.attrib if loc is not None else '')
+          else:
+              print('Lint XML unavailable; inspect build logs')
+          PY
       - name: Report APK size
         run: |
           python3 - <<'PY'
@@ -144,6 +158,7 @@ jobs:
             app/build/reports/androidTests/connected/
             app/build/reports/tests/testDebugUnitTest/
             app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.xml
             apk-certificate.txt
             apk-sha256.txt
             apk-permissions.txt
