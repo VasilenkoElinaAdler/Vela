@@ -10,6 +10,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -46,65 +52,82 @@ private val PartsPink = VelaPalette.Pink
 private val PartsGold = VelaPalette.Gold
 private val PartsMint = VelaPalette.Mint
 private val PartsMuted = VelaPalette.Muted
-private val TopFiles = PartsMission.TOP.parts.map{it.audio}.toSet() + setOf("boat.webp","correct.ogg","ups.ogg","finish.ogg","reaction_error.webp","reaction_streak.webp","reaction_finish.webp")
-private val SideFiles = setOf("boat_side.webp","casco.ogg","orza.ogg","botavara.ogg","mastil.ogg")
-private val PartFiles = TopFiles + SideFiles
-private class PartAssets(context: Context) {
-    private val cache = File(context.cacheDir,"vela_parts_v1").apply { mkdirs() }
-    private var player: MediaPlayer? = null
-    private val bitmaps = runCatching {
-        val data = mutableMapOf<String,ByteArray>()
-        for(archive in listOf("vela_parts_assets_v2.zip","vela_parts_side_assets.zip")) {
-        ZipInputStream(context.assets.open(archive)).use { zip ->
-            while(true) {
-                val entry = zip.nextEntry ?: break
-                if(entry.name in PartFiles) {
-                    val bytes = zip.readBytes()
-                    require(bytes.size in 1..1_000_000)
-                    data[entry.name] = bytes
+private val SharedFeedbackFiles=setOf("correct.ogg","ups.ogg","finish.ogg","reaction_error.webp","reaction_streak.webp","reaction_finish.webp")
+private class PartAssets(context:Context,mission:PartsMission) {
+    private val cache=File(context.cacheDir,"vela_parts_v1").apply{mkdirs()}
+    private var player:MediaPlayer?=null
+    private val files=mission.parts.map{it.audio}.toSet()+SharedFeedbackFiles+mission.art
+    private val bitmaps=runCatching {
+        val data=mutableMapOf<String,ByteArray>()
+        for(archive in mission.archives) {
+            ZipInputStream(context.assets.open(archive)).use { zip ->
+                while(true) {
+                    val entry=zip.nextEntry?:break
+                    if(entry.name in files) {
+                        val bytes=zip.readBytes()
+                        require(bytes.size in 1..1_000_000)
+                        require(data.put(entry.name,bytes)==null)
+                    }
+                    zip.closeEntry()
                 }
-                zip.closeEntry()
             }
         }
+        require(data.keys==files)
+        data.filterKeys{it.endsWith(".ogg")}.forEach { (name,bytes) ->
+            require(bytes.size>=4 && bytes.copyOfRange(0,4).contentEquals("OggS".toByteArray()))
+            File(cache,name).writeBytes(bytes)
         }
-        require(data.keys == PartFiles)
-        data.filterKeys { it.endsWith(".ogg") }.forEach { (name, bytes) -> File(cache,name).writeBytes(bytes) }
-        data.filterKeys { it.endsWith(".webp") }.mapValues { (_,bytes) ->
+        data.filterKeys{it.endsWith(".webp")}.mapValues{(_,bytes)->
             requireNotNull(BitmapFactory.decodeByteArray(bytes,0,bytes.size)).asImageBitmap()
         }
     }.getOrNull().orEmpty()
     fun bitmap(mission:PartsMission)=bitmaps[mission.art]
-    fun reaction(kind:GameReaction):ImageBitmap? = bitmaps[when(kind){
-        GameReaction.ERROR -> "reaction_error.webp"
-        GameReaction.STREAK -> "reaction_streak.webp"
-        GameReaction.COMPLETE -> "reaction_finish.webp"
+    fun reaction(kind:GameReaction):ImageBitmap?=bitmaps[when(kind){
+        GameReaction.ERROR->"reaction_error.webp"
+        GameReaction.STREAK->"reaction_streak.webp"
+        GameReaction.COMPLETE->"reaction_finish.webp"
     }]
-    private val ctx = context
+    private val ctx=context
     fun play(name:String) {
         release()
-        player = runCatching { MediaPlayer.create(ctx, Uri.fromFile(File(cache,name))) }.getOrNull()
-        runCatching { player?.start() }
+        player=runCatching{MediaPlayer.create(ctx,Uri.fromFile(File(cache,name)))}.getOrNull()
+        runCatching{player?.start()}
     }
-    fun release() { runCatching { player?.release() }; player = null }
+    fun release(){runCatching{player?.release()};player=null}
 }
 
 @Composable
-internal fun PartsLesson(onHome:()->Unit) {
+internal fun PartsLesson(mission:PartsMission,store:GameProgressStore,onHome:()->Unit,onMissions:()->Unit,onNext:()->Unit) {
     val context=LocalContext.current
-    val store=remember { GameProgressStore(context.applicationContext) }
-    var mission by remember { mutableStateOf(store.activeMission()) }
-    val assets=remember { PartAssets(context.applicationContext) }
-    DisposableEffect(assets) { onDispose { assets.release() } }
-    key(mission) {
-        MissionLesson(mission,store,assets,onHome,onNext={
-            if(store.select(PartsMission.SIDE)) { assets.release();mission=PartsMission.SIDE }
-        })
+    var reload by remember { mutableIntStateOf(0) }
+    val assets=remember(mission,reload){PartAssets(context.applicationContext,mission)}
+    val activity=context as? ComponentActivity
+    DisposableEffect(assets,activity) {
+        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_PAUSE||event==Lifecycle.Event.ON_STOP)assets.release()}
+        activity?.lifecycle?.addObserver(observer)
+        onDispose { activity?.lifecycle?.removeObserver(observer);assets.release() }
+    }
+    val initial=remember(mission,reload,assets) {
+        if(assets.bitmap(mission)==null)null else runCatching{store.resumeAttempt(mission)}.getOrNull()
+    }
+    if(initial==null) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().background(PartsNight).padding(10.dp),
+            verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            MissionNavigation(onHome,onMissions)
+            Text(stringResource(mission.titleRes),color=PartsGold,fontSize=20.sp,fontWeight=FontWeight.Bold)
+            Text(stringResource(if(assets.bitmap(mission)==null)R.string.parts_asset_error else R.string.save_error))
+            Button(onClick={reload++},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(stringResource(R.string.retry_loading))}
+        }
+    } else key(mission,reload) {
+        MissionLesson(mission,store,assets,initial,onHome,onMissions,onNext,onReload={reload++})
     }
 }
 
 @Composable
-private fun MissionLesson(mission:PartsMission,store:GameProgressStore,assets:PartAssets,onHome:()->Unit,onNext:()->Unit) {
-    var state by remember { mutableStateOf(PartsState.resume(store.load(mission),store.previousPartsOrder(mission),mission).also { store.savePartsOrder(it.questions,mission) }) }
+private fun MissionLesson(mission:PartsMission,store:GameProgressStore,assets:PartAssets,initial:PartsState,
+                          onHome:()->Unit,onMissions:()->Unit,onNext:()->Unit,onReload:()->Unit) {
+    var state by remember { mutableStateOf(initial) }
+    var saveFailed by remember { mutableStateOf(false) }
     LaunchedEffect(state.feedback) {
         if(state.feedback != null) {
             delay(if(state.feedback?.reaction!=null) ReactionRules.DISPLAY_MS else if(state.feedback?.correct==true) 520L else 650L)
@@ -113,16 +136,21 @@ private fun MissionLesson(mission:PartsMission,store:GameProgressStore,assets:Pa
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().background(PartsNight).padding(8.dp),
         verticalArrangement=Arrangement.spacedBy(7.dp)) {
-        OutlinedButton(onClick=onHome,modifier=Modifier.heightIn(min=48.dp),
-            border=androidx.compose.foundation.BorderStroke(3.dp,PartsPink),
-            colors=ButtonDefaults.outlinedButtonColors(containerColor=PartsPurple,contentColor=Color.White)) {
-            Text(stringResource(R.string.home),fontSize=21.sp,fontWeight=FontWeight.Bold)
-        }
-        Column(Modifier.weight(1f).fillMaxWidth().border(3.dp,PartsPink).padding(horizontal=12.dp,vertical=10.dp),
+        MissionNavigation(onHome,onMissions)
+        Text(stringResource(mission.titleRes),fontSize=18.sp,color=PartsGold,fontWeight=FontWeight.Bold)
+        val fontScale=LocalDensity.current.fontScale
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        val minBody=(500f*maxOf(1f,fontScale)).dp
+        val available=maxHeight
+        Column(Modifier.fillMaxWidth().then(if(available<minBody)Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            .height(maxOf(available,minBody)).border(3.dp,PartsPink).padding(horizontal=12.dp,vertical=10.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)) {
             ProgressHeader(state.progress,mission.required)
             val bitmap=assets.bitmap(mission)
-            if(bitmap==null) {
+            if(saveFailed) {
+                Text(stringResource(R.string.save_error),textAlign=TextAlign.Center)
+                Button(onClick=onReload){Text(stringResource(R.string.retry_loading))}
+            } else if(bitmap==null) {
                 Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
                     Text(stringResource(R.string.parts_asset_error),textAlign=TextAlign.Center)
                 }
@@ -144,12 +172,12 @@ private fun MissionLesson(mission:PartsMission,store:GameProgressStore,assets:Pa
                             }
                         }
                     }
-                    if(state.won && mission==PartsMission.TOP) {
+                    if(state.won && store.nextMission(mission)!=null) {
                         Button(onClick=onNext,modifier=Modifier.fillMaxWidth().heightIn(min=54.dp).testTag("next_mission")) {
                             Text(stringResource(R.string.next_mission),fontSize=22.sp)
                         }
                     }
-                    Button(onClick={assets.release();state=PartsState.practice(state.progress,store.previousPartsOrder(mission),mission).also { store.save(it.progress,mission);store.savePartsOrder(it.questions,mission) }},modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)) {Text(stringResource(if(state.won) R.string.parts_practice else R.string.parts_restart),fontSize=22.sp)}
+                    Button(onClick={assets.release();runCatching{store.newAttempt(mission)}.onSuccess{state=it}.onFailure{saveFailed=true}},modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)) {Text(stringResource(if(state.won) R.string.parts_practice else R.string.parts_restart),fontSize=22.sp)}
                     OutlinedButton(onClick=onHome,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(stringResource(R.string.parts_exit),fontSize=20.sp)}
                 }
             } else {
@@ -168,19 +196,20 @@ private fun MissionLesson(mission:PartsMission,store:GameProgressStore,assets:Pa
                     val ratio=mission.aspectRatio
                     val width=minOf(maxWidth,maxHeight*ratio)
                     Box(Modifier.width(width).aspectRatio(ratio).clip(RoundedCornerShape(18.dp))
-                        .then(if(mission==PartsMission.SIDE) Modifier.background(VelaPalette.Purple).border(2.dp,VelaPalette.Muted,RoundedCornerShape(18.dp)) else Modifier)
+                        .then(if(mission.art!="boat.webp") Modifier.background(VelaPalette.Purple).border(2.dp,VelaPalette.Muted,RoundedCornerShape(18.dp)) else Modifier)
                         .testTag("parts_field").pointerInput(state.index,state.lives,state.feedback){
                             detectTapGestures{ p ->
                                 val x=p.x/size.width; val y=p.y/size.height
                                 val next=state.answer(mission.hit(x,y),x,y)
                                 if(next!=state) {
-                                    store.save(next.progress,mission)
-                                    state=next
-                                    assets.play(when { next.feedback?.reaction==GameReaction.COMPLETE -> "finish.ogg"; next.feedback?.correct==true -> "correct.ogg"; else -> "ups.ogg" })
+                                    if(store.saveAttempt(next,mission)) {
+                                        state=next
+                                        assets.play(when { next.feedback?.reaction==GameReaction.COMPLETE -> "finish.ogg"; next.feedback?.correct==true -> "correct.ogg"; else -> "ups.ogg" })
+                                    } else {assets.release();saveFailed=true}
                                 }
                             }
                         }) {
-                        Image(bitmap,stringResource(if(mission==PartsMission.TOP)R.string.parts_diagram else R.string.parts_side_diagram),Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
+                        Image(bitmap,stringResource(mission.diagramRes),Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
                         if(feedback!=null) Canvas(Modifier.fillMaxSize()) {
                             val center=Offset(feedback.x*size.width,feedback.y*size.height)
                             val color=if(feedback.correct)PartsGold else PartsPink
@@ -192,4 +221,5 @@ private fun MissionLesson(mission:PartsMission,store:GameProgressStore,assets:Pa
             }
         }
     }
+}
 }
