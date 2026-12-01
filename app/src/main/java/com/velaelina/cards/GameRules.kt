@@ -8,7 +8,7 @@ internal object GameRules {
 
     fun answer(progress: GameProgress, taskId: String, correct: Boolean, required: Set<String>): GameProgress {
         require(required.isNotEmpty() && taskId in required)
-        if (progress.exhausted || progress.mastered(required)) return progress
+        if (progress.exhausted || progress.mastered(required) || taskId in progress.completed) return progress
         if (!correct) {
             val lives = (progress.lives - ERROR_HEART_COST).coerceAtLeast(0)
             return if (lives == 0) progress.copy(lives=0,completed=emptySet(),awarded=emptySet())

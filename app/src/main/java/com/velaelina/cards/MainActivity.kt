@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -172,8 +173,18 @@ private fun GameScreen(cards:List<CardData>) {
     var wins by remember{mutableIntStateOf(prefs.getInt("wins_v1",0))}
     var totalStars by remember{mutableIntStateOf(prefs.getInt("stars_v1",0))}
     var session by remember{mutableStateOf(decodeSession(prefs.getString("session_v1",null),cards))}
-    var screen by remember{mutableStateOf("home")}
-    var detail by remember{mutableStateOf<CardData?>(null)}
+    var routeName by rememberSaveable { mutableStateOf(AppRoute.HOME.name) }
+    var selectedMissionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailId by rememberSaveable { mutableStateOf<String?>(null) }
+    val screen=AppRoute.restore(routeName)
+    val detail=cards.firstOrNull{it.id==detailId}
+    val trainingStore=remember { GameProgressStore(context.applicationContext) }
+    fun go(route:AppRoute) { routeName=route.name }
+    fun home(){detailId=null;selectedMissionId=null;go(AppRoute.HOME)}
+    fun catalogue(){selectedMissionId=null;go(AppRoute.CATALOGUE)}
+    fun openMission(mission:PartsMission) {
+        if(trainingStore.select(mission)){selectedMissionId=mission.storageKey;go(AppRoute.MISSION)}
+    }
     val art=remember{readArt(context)}
     val sound=remember(art){runCatching{art["ups.ogg"]?.let{bytes->
         val file=File(context.cacheDir,"vela_ups.ogg");file.writeBytes(bytes);MediaPlayer.create(context,Uri.fromFile(file))
@@ -186,35 +197,58 @@ private fun GameScreen(cards:List<CardData>) {
         prefs.edit().putString("session_v1",s.encode()).putStringSet("discovered_v1",knowledge.discovered.toSet())
             .putStringSet("collected_v1",knowledge.collected.toSet()).putInt("wins_v1",wins).putInt("stars_v1",totalStars).apply()
     }
-    fun start(){save(newSession(cards,knowledge));screen="play"}
+    fun start(){save(newSession(cards,knowledge));go(AppRoute.LEGACY_RACE)}
     val scroll=rememberScrollState()
+    val albumScroll=rememberScrollState()
     LaunchedEffect(screen,session?.race?.index,session?.race?.lastWrong,detail){scroll.scrollTo(0)}
-    BackHandler(enabled=screen!="home"){if(detail!=null)detail=null else screen="home"}
-    if(screen=="parts") { PartsLesson(onHome={screen="home"}); return }
+    BackHandler(enabled=screen!=AppRoute.HOME){
+        if(screen==AppRoute.ALBUM && detail!=null)detailId=null
+        else if(screen.back()==AppRoute.CATALOGUE)catalogue()
+        else home()
+    }
+    if(screen==AppRoute.CATALOGUE) {
+        MissionCatalogue(trainingStore,onHome=::home,onSelect=::openMission)
+        return
+    }
+    if(screen==AppRoute.MISSION) {
+        val mission=MissionRegistry.find(selectedMissionId)
+        if(mission==null||!trainingStore.isUnlocked(mission)) {
+            LaunchedEffect(selectedMissionId){catalogue()}
+            return
+        }
+        // Keep old activeMission compatibility for installed preferences; explicit route wins.
+        LaunchedEffect(mission){trainingStore.select(mission)}
+        key(mission) {
+            PartsLesson(mission,trainingStore,onHome=::home,onMissions=::catalogue,
+                onNext={trainingStore.nextMission(mission)?.let(::openMission)})
+        }
+        return
+    }
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=14.dp,vertical=8.dp)){
-        if(screen!="home"){
-            Button(onClick={detail=null;screen="home"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
+        if(screen!=AppRoute.HOME){
+            Button(onClick=::home,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
                 colors=ButtonDefaults.buttonColors(containerColor=Purple,contentColor=Color.White),
                 border=androidx.compose.foundation.BorderStroke(2.dp,Pink)){
                 Text(stringResource(R.string.home),fontSize=19.sp,fontWeight=FontWeight.Bold)
             }
             Spacer(Modifier.height(8.dp))
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(if(screen==AppRoute.ALBUM && detail==null)albumScroll else scroll),verticalArrangement=Arrangement.spacedBy(10.dp)){
             when(screen){
-                "home"->{
+                AppRoute.CATALOGUE,AppRoute.MISSION->Unit
+                AppRoute.HOME->{
                     Text(stringResource(R.string.title),fontSize=30.sp,fontWeight=FontWeight.ExtraBold,color=Gold,modifier=Modifier.fillMaxWidth().testTag("home_title"),textAlign=TextAlign.Center)
                     Box(Modifier.fillMaxWidth().testTag("home_art")) {
                         Artwork(art["regata.webp"],stringResource(R.string.regata_art),800f/516f)
                     }
-                    Button(onClick={screen="parts"},modifier=Modifier.fillMaxWidth(.86f).align(Alignment.CenterHorizontally).heightIn(min=68.dp).testTag("home_play"),shape=RoundedCornerShape(22.dp),colors=ButtonDefaults.buttonColors(containerColor=Pink,contentColor=Night)){Text(stringResource(R.string.home_play),fontSize=30.sp,fontWeight=FontWeight.ExtraBold)}
+                    Button(onClick=::catalogue,modifier=Modifier.fillMaxWidth(.86f).align(Alignment.CenterHorizontally).heightIn(min=68.dp).testTag("home_play"),shape=RoundedCornerShape(22.dp),colors=ButtonDefaults.buttonColors(containerColor=Pink,contentColor=Night)){Text(stringResource(R.string.home_play),fontSize=30.sp,fontWeight=FontWeight.ExtraBold)}
                     Button(onClick={},enabled=false,modifier=Modifier.fillMaxWidth(.86f).align(Alignment.CenterHorizontally).heightIn(min=56.dp).testTag("home_regata")){Text(stringResource(R.string.regata_locked),fontSize=20.sp,fontWeight=FontWeight.Bold)}
                     Text(stringResource(R.string.draft),color=Lilac,fontSize=13.sp)
-                    OutlinedButton(onClick={screen="album"},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(stringResource(R.string.collection,knowledge.collected.size,cards.size),fontSize=18.sp)}
+                    OutlinedButton(onClick={detailId=null;go(AppRoute.ALBUM)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(stringResource(R.string.collection,knowledge.collected.size,cards.size),fontSize=18.sp)}
                     val training=GameProgressStore(context).load()
                     Text(stringResource(R.string.progress_permanent_stars,training.permanentStars),color=Gold,fontSize=18.sp,fontWeight=FontWeight.Bold)
                 }
-                "play"->session?.let{s->
+                AppRoute.LEGACY_RACE->session?.let{s->
                     val r=s.race;val c=s.deck[r.index]
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
                         Text("♥ "+r.lives+"/"+INITIAL_LIVES,color=Pink,fontSize=24.sp,fontWeight=FontWeight.Bold)
@@ -248,12 +282,12 @@ private fun GameScreen(cards:List<CardData>) {
                             Text(stringResource(R.string.correct,c.options[c.correct]),color=Mint,fontWeight=FontWeight.Bold)
                         }else Text(stringResource(R.string.bravo),fontSize=27.sp,color=Gold,fontWeight=FontWeight.ExtraBold)
                         Text(c.explanation,fontSize=17.sp,lineHeight=23.sp)
-                        Button(onClick={if(r.outcome!=null)screen="result" else save(s.copy(race=r.next()))},modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)){
+                        Button(onClick={if(r.outcome!=null)go(AppRoute.LEGACY_RESULT) else save(s.copy(race=r.next()))},modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)){
                             Text(stringResource(R.string.continue_game),fontSize=20.sp,fontWeight=FontWeight.Bold)
                         }
                     }
                 }
-                "result"->session?.let{s->
+                AppRoute.LEGACY_RESULT->session?.let{s->
                     val r=s.race
                     Text(stringResource(when(r.outcome){RaceOutcome.WIN->R.string.race_won;RaceOutcome.TIE->R.string.race_tied;RaceOutcome.SECOND->R.string.race_second;else->R.string.race_lost}),fontSize=30.sp,color=Gold,fontWeight=FontWeight.ExtraBold)
                     Artwork(art["regata.webp"],stringResource(R.string.regata_art),800f/516f)
@@ -262,22 +296,22 @@ private fun GameScreen(cards:List<CardData>) {
                     Text(stringResource(R.string.collection,knowledge.collected.size,cards.size),color=Mint)
                     Text(stringResource(R.string.trophies_stars,wins,totalStars),color=Gold)
                     Button(onClick={start()},modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)){Text(stringResource(R.string.retry),fontSize=19.sp)}
-                    OutlinedButton(onClick={screen="album"},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.collection,knowledge.collected.size,cards.size))}
+                    OutlinedButton(onClick={detailId=null;go(AppRoute.ALBUM)},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.collection,knowledge.collected.size,cards.size))}
                 }
-                "album"->{
+                AppRoute.ALBUM->{
                     Text(stringResource(R.string.collection,knowledge.collected.size,cards.size),fontSize=25.sp,fontWeight=FontWeight.Bold,color=Gold)
                     val selected=detail
                     if(selected!=null){
                         Text(selected.question,fontSize=21.sp,fontWeight=FontWeight.Bold)
                         Text(selected.options[selected.correct],color=Mint,fontSize=19.sp)
                         Text(selected.explanation,fontSize=17.sp)
-                        OutlinedButton(onClick={detail=null}){Text(stringResource(R.string.back_album))}
+                        OutlinedButton(onClick={detailId=null}){Text(stringResource(R.string.back_album))}
                     }else categories.forEach{(key,label)->
                         val group=cards.filter{it.category==key}
                         Text(stringResource(label)+" · "+group.count{it.id in knowledge.collected}+"/"+group.size,color=Lilac,fontWeight=FontWeight.Bold)
                         group.forEach{c->
                             val collected=c.id in knowledge.collected;val found=c.id in knowledge.discovered
-                            OutlinedButton(onClick={detail=c},enabled=collected,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+                            OutlinedButton(onClick={detailId=c.id},enabled=collected,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
                                 Text(if(collected)"★ "+c.options[c.correct] else c.id+" · "+stringResource(if(found)R.string.discovered else R.string.locked),modifier=Modifier.fillMaxWidth())
                             }
                         }

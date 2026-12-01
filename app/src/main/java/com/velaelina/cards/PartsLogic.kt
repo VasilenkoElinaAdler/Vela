@@ -46,13 +46,17 @@ internal fun boatHit(x: Float, y: Float): BoatHit? {
 }
 
 /** The same lesson engine runs a new mission by changing only this catalogue. */
-internal enum class PartsMission(val storageKey:String, val art:String, val aspectRatio:Float, val parts:List<BoatPart>) {
-    TOP("top","boat.webp",879f/899f,listOf(BoatPart.PROA,BoatPart.POPA,BoatPart.BABOR,BoatPart.ESTRIBOR,BoatPart.TIMON,BoatPart.FOQUE,BoatPart.VELA_MAYOR)),
-    SIDE("side","boat_side.webp",1208f/1302f,listOf(BoatPart.FOQUE,BoatPart.VELA_MAYOR,BoatPart.CASCO,BoatPart.ORZA,BoatPart.BOTAVARA,BoatPart.MASTIL));
+internal enum class PartsMission(
+    val storageKey:String, val art:String, val aspectRatio:Float, val parts:List<BoatPart>,
+    val prerequisites:Set<String>, val taskPrefix:String, val titleRes:Int, val diagramRes:Int,
+    val archives:List<String>, val hitMap:(Float,Float)->BoatHit?
+) {
+    TOP("top","boat.webp",879f/899f,listOf(BoatPart.PROA,BoatPart.POPA,BoatPart.BABOR,BoatPart.ESTRIBOR,BoatPart.TIMON,BoatPart.FOQUE,BoatPart.VELA_MAYOR),emptySet(),"parts.",R.string.mission_top_title,R.string.parts_diagram,listOf("vela_parts_assets_v2.zip"),::boatHit),
+    SIDE("side","boat_side.webp",1208f/1302f,listOf(BoatPart.FOQUE,BoatPart.VELA_MAYOR,BoatPart.CASCO,BoatPart.ORZA,BoatPart.BOTAVARA,BoatPart.MASTIL),setOf("top"),"parts.side.",R.string.mission_side_title,R.string.parts_side_diagram,listOf("vela_parts_assets_v2.zip","vela_parts_side_assets.zip"),::sideBoatHit);
 
-    fun taskId(part:BoatPart):String = if(this==TOP) part.taskId else "parts.side."+part.name.lowercase(java.util.Locale.ROOT)
+    fun taskId(part:BoatPart):String = taskPrefix+part.name.lowercase(java.util.Locale.ROOT)
     val required:Set<String> get() = parts.map{taskId(it)}.toSet()
-    fun hit(x:Float,y:Float):BoatHit? = if(this==TOP) boatHit(x,y) else sideBoatHit(x,y)
+    fun hit(x:Float,y:Float):BoatHit? = hitMap(x,y)
 }
 internal val PARTS_TASK_IDS get() = PartsMission.TOP.required
 internal fun partsQuestions(
