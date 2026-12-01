@@ -1,0 +1,248 @@
+{
+  "schema": 1,
+  "planned_language_count": 4,
+  "active_languages": [
+    "es"
+  ],
+  "voices": {
+    "es": {
+      "proa": "voice.es.proa",
+      "popa": "voice.es.popa",
+      "babor": "voice.es.babor",
+      "estribor": "voice.es.estribor",
+      "timon": "voice.es.timon",
+      "foque": "voice.es.foque",
+      "vela_mayor": "voice.es.vela_mayor",
+      "casco": "voice.es.casco",
+      "orza": "voice.es.orza",
+      "botavara": "voice.es.botavara",
+      "mastil": "voice.es.mastil"
+    }
+  },
+  "events": {
+    "answer.correct": "feedback.correct",
+    "answer.wrong": "feedback.wrong",
+    "seagull.ups": "feedback.wrong",
+    "seagull.streak": "feedback.correct",
+    "mission.complete": "rewards.complete",
+    "legacy.race.wrong": "legacy.race.wrong",
+    "ui.click": null,
+    "reward.star": null,
+    "mission.unlock": null,
+    "reward.trophy": null,
+    "reward.captain": null,
+    "ambience.sea": null
+  },
+  "clips": {
+    "voice.es.proa": {
+      "source": {
+        "archive": "vela_parts_assets_v2.zip",
+        "entry": "proa.ogg"
+      },
+      "category": "voice",
+      "license": {
+        "status": "unverified",
+        "identifier": "UNKNOWN",
+        "source": "repository:vela_parts_assets_v2.zip#proa.ogg",
+        "notes": "Original preview pronunciation; provider, voice and redistribution rights not documented. Retain bytes for testing only."
+      },
+      "volume": 1
+    },
+    "voice.es.popa": {
+      "source": {
+        "archive": "vela_parts_assets_v2.zip",
+        "entry": "popa.ogg"
+      },
+      "category": "voice",
+      "license": {
+        "status": "unverified",
+        "identifier": "UNKNOWN",
+        "source": "repository:vela_parts_assets_v2.zip#popa.ogg",
+        "notes": "Original preview pronunciation; provider, voice and redistribution rights not documented. Retain bytes for testing only."
+      },
+      "volume": 1
+    },
+    "voice.es.babor": {
+      "source": {
+        "archive": "vela_parts_assets_v2.zip",
+        "entry": "babor.ogg"
+      },
+      "category": "voice",
+      "license": {
+        "status": "unverified",
+        "identifier": "UNKNOWN",
+        "source": "repository:vela_parts_assets_v2.zip#babor.ogg",
+        "notes": "Original preview pronunciation; provider, voice and redistribution rights not documented. Retain bytes for testing only."
+      },
+      "volume": 1
+    },
+    "voice.es.estribor": {
+      "source": {
+        "archive": "vela_parts_assets_v2.zip",
+        "entry": "estribor.ogg"
+      },
+      "category": "voice",
+      "license": {
+        "status": "unverified",
+        "identifier": "UNKNOWN",
+        "source": "repository:vela_parts_assets_v2.zip#estribor.ogg",
+        "notes": "Original preview pronunciation; provider, voice and redistribution rights not documented. Retain bytes for testing only."
+      },
+      "volume": 1
+    },
+    "voice.es.timon": {
+      "source": {
+        "archive": "vela_parts_assets_v2.zip",
+        "entry": "timon.ogg"
+      },
+      "category": "voice",
+      "license": {
+        "status": "unverified",
+        "identifier": "UNKNOWN",
+        "source": "repository:vela_parts_assets_v2.zip#timon.ogg",
+        "notes": "Original preview pronunciation; provider, voice and redistribution rights not documented. Retain bytes for testing only."
+      },
+      "volume": 1
+    },
+    "voice.es.foque": {
+      "source": {
+        "archive": "vela_parts_assets_v2.zip",
+        "entry": "foque.ogg"
+      },
+      "category": "voice",
+      "license": {
+        "status": "unverified",
+        "identifier": "UNKNOWN",
+        "source": "repository:vela_parts_assets_v2.zip#foque.ogg",
+        "notes": "Original preview pronunciation; provider, voice and redistribution rights not documented. Retain bytes for testing only."
+      },
+      "volume": 1
+    },
+    "voice.es.vela_mayor": {
+      "source": {
+        "archive": "vela_parts_assets_v2.zip",
+        "entry": "vela_mayor.ogg"
+      },
+      "category": "voice",
+      "license": {
+        "status": "unverified",
+        "identifier": "UNKNOWN",
+        "source": "repository:vela_parts_assets_v2.zip#vela_mayor.ogg",
+        "notes": "Original preview pronunciation; provider, voice and redistribution rights not documented. Retain bytes for testing only."
+      },
+      "volume": 1
+    },
+    "voice.es.casco": {
+      "source": {
+        "archive": "vela_parts_side_assets.zip",
+        "entry": "casco.ogg"
+      },
+      "category": "voice",
+      "license": {
+        "status": "unverified",
+        "identifier": "UNKNOWN",
+        "source": "repository:vela_parts_side_assets.zip#casco.ogg",
+        "notes": "Original preview pronunciation; provider, voice and redistribution rights not documented. Retain bytes for testing only."
+      },
+      "volume": 1
+    },
+    "voice.es.orza": {
+      "source": {
+        "archive": "vela_parts_side_assets.zip",
+        "entry": "orza.ogg"
+      },
+      "category": "voice",
+      "license": {
+        "status": "unverified",
+        "identifier": "UNKNOWN",
+        "source": "repository:vela_parts_side_assets.zip#orza.ogg",
+        "notes": "Original preview pronunciation; provider, voice and redistribution rights not documented. Retain bytes for testing only."
+      },
+      "volume": 1
+    },
+    "voice.es.botavara": {
+      "source": {
+        "archive": "vela_parts_side_assets.zip",
+        "entry": "botavara.ogg"
+      },
+      "category": "voice",
+      "license": {
+        "status": "unverified",
+        "identifier": "UNKNOWN",
+        "source": "repository:vela_parts_side_assets.zip#botavara.ogg",
+        "notes": "Original preview pronunciation; provider, voice and redistribution rights not documented. Retain bytes for testing only."
+      },
+      "volume": 1
+    },
+    "voice.es.mastil": {
+      "source": {
+        "archive": "vela_parts_side_assets.zip",
+        "entry": "mastil.ogg"
+      },
+      "category": "voice",
+      "license": {
+        "status": "unverified",
+        "identifier": "UNKNOWN",
+        "source": "repository:vela_parts_side_assets.zip#mastil.ogg",
+        "notes": "Original preview pronunciation; provider, voice and redistribution rights not documented. Retain bytes for testing only."
+      },
+      "volume": 1
+    },
+    "feedback.correct": {
+      "source": {
+        "archive": "vela_parts_assets_v2.zip",
+        "entry": "correct.ogg"
+      },
+      "category": "feedback",
+      "license": {
+        "status": "unverified",
+        "identifier": "UNKNOWN",
+        "source": "repository:vela_parts_assets_v2.zip#correct.ogg",
+        "notes": "Original synthesized notes reported in PARTS_PREVIEW.md; provenance and rights evidence pending."
+      },
+      "volume": 1
+    },
+    "feedback.wrong": {
+      "source": {
+        "archive": "vela_parts_assets_v2.zip",
+        "entry": "ups.ogg"
+      },
+      "category": "feedback",
+      "license": {
+        "status": "unverified",
+        "identifier": "UNKNOWN",
+        "source": "repository:vela_parts_assets_v2.zip#ups.ogg",
+        "notes": "Original preview effect; provenance and rights evidence pending."
+      },
+      "volume": 1
+    },
+    "rewards.complete": {
+      "source": {
+        "archive": "vela_parts_assets_v2.zip",
+        "entry": "finish.ogg"
+      },
+      "category": "rewards",
+      "license": {
+        "status": "unverified",
+        "identifier": "UNKNOWN",
+        "source": "repository:vela_parts_assets_v2.zip#finish.ogg",
+        "notes": "Original synthesized notes reported in PARTS_PREVIEW.md; provenance and rights evidence pending."
+      },
+      "volume": 1
+    },
+    "legacy.race.wrong": {
+      "source": {
+        "archive": "vela_regata_assets.zip",
+        "entry": "ups.ogg"
+      },
+      "category": "feedback",
+      "license": {
+        "status": "unverified",
+        "identifier": "UNKNOWN",
+        "source": "repository:vela_regata_assets.zip#ups.ogg",
+        "notes": "Original owner-provided race pack; provenance and rights evidence pending."
+      },
+      "volume": 1
+    }
+  }
+}
