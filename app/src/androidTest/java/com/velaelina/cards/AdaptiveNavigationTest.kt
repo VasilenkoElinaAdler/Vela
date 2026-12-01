@@ -23,7 +23,13 @@ class AdaptiveNavigationTest {
             rule.onNodeWithTag("mission_"+id).performScrollTo().performClick()
             rule.onNodeWithText("← Inicio").assertIsDisplayed()
             rule.onNodeWithTag("missions_back").assertIsDisplayed()
+            val heartBounds=rule.onNodeWithTag("progress_hearts").getUnclippedBoundsInRoot()
+            val starBounds=rule.onNodeWithTag("progress_stars").getUnclippedBoundsInRoot()
+            assertTrue(abs(heartBounds.width.value-starBounds.width.value)<1f)
             val field=rule.onNodeWithTag("parts_field")
+            if(rule.activity.resources.configuration.screenHeightDp<700 || rule.activity.resources.configuration.fontScale>1.2f) {
+                runCatching{field.performScrollTo()}
+            }
             if(runCatching{field.assertIsDisplayed()}.isFailure)field.performScrollTo()
             val bounds=field.assertIsDisplayed().getUnclippedBoundsInRoot()
             assertTrue(bounds.width.value>100f&&bounds.height.value>100f)

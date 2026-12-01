@@ -56,4 +56,12 @@ class AttemptStorageTest {
         assertTrue(store.newAttempt(PartsMission.TOP).progress.earned.containsAll(top))
         assertTrue(prefs.getStringSet("training_earned_tasks_v2",emptySet())!!.contains("obsolete.unknown"))
     }
+    @Test fun A03_invalidV4OrderIsNotSilentlyOverwritten() {
+        val store=GameProgressStore(context)
+        store.newAttempt(PartsMission.TOP)
+        prefs.edit().putString("training_order_v4","INVALID").commit()
+        assertTrue(runCatching{store.resumeAttempt(PartsMission.TOP)}.isFailure)
+        assertEquals("INVALID",prefs.getString("training_order_v4",null))
+        assertEquals(0,store.load(PartsMission.TOP).permanentStars)
+    }
 }
