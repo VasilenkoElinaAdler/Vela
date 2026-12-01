@@ -119,10 +119,14 @@ jobs:
               echo 'B01 blocked: prior certificate unavailable or incompatible; no destructive reinstall for user' >> update-compatibility.txt
             fi
             gradle --no-daemon :app:connectedDebugAndroidTest
+            mkdir -p qa-reports/default
+            cp -r app/build/reports/androidTests/connected/. qa-reports/default/
             adb shell wm size 720x1280
             adb shell wm density 320
             adb shell settings put system font_scale 1.3
             gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.velaelina.cards.AdaptiveNavigationTest
+            mkdir -p qa-reports/compact
+            cp -r app/build/reports/androidTests/connected/. qa-reports/compact/
             adb shell wm size reset
             adb shell wm density reset
             adb shell settings put system font_scale 1.0
@@ -140,6 +144,7 @@ jobs:
             apk-permissions.txt
             update-compatibility.txt
             baseline-cert.txt
+            qa-reports/
           if-no-files-found: warn
       - name: Upload APK
         if: github.ref == 'refs/heads/main' && steps.signing.outputs.status == 'compatible'

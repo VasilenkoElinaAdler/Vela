@@ -58,7 +58,7 @@ internal class GameProgressStore(context: Context) {
     }
     fun started(mission:PartsMission):Boolean {
         val p=load(mission)
-        return previousPartsOrder(mission).isNotEmpty()||p.lives!=GameRules.INITIAL_HEARTS||p.completed.isNotEmpty()
+        return prefs.contains(key("training_schema",mission))||previousPartsOrder(mission).isNotEmpty()||p.lives!=GameRules.INITIAL_HEARTS||p.completed.isNotEmpty()
     }
     /** Reconstruct only evidence available in 0.3.5; old remaining order was not always complete. */
     fun resumeAttempt(mission:PartsMission):PartsState {
@@ -66,6 +66,17 @@ internal class GameProgressStore(context: Context) {
         val progress=load(mission).copy(awarded=emptySet())
         if(!started(mission))return newAttempt(mission)
         val old=previousPartsOrder(mission)
+        if(prefs.contains(key("training_schema",mission))) {
+            // Do not silently overwrite an invalid v4 snapshot. An explicit restart is available from the catalogue.
+            require(int(key("training_schema",mission),-1)==4)
+            require(validOrder(readOrder("training_order_v4",mission),mission))
+            require(!string(key("training_attempt_id_v4",mission)).isNullOrBlank())
+            require(int(key("training_revision_v4",mission),-1)>=0)
+            require(int(key("training_lives_v2",mission),-1) in 0..GameRules.INITIAL_HEARTS)
+            require(ids(key("training_attempt_tasks_v2",mission)).all{it in mission.required})
+            require(int(key("training_cursor_v4",mission),-1)==progress.completed.size)
+            require(old.take(progress.completed.size).map{mission.taskId(it)}.toSet()==progress.completed)
+        }
         val completed=mission.parts.filter{mission.taskId(it) in progress.completed}
         val remaining=mission.parts.filterNot{mission.taskId(it) in progress.completed}
         val order=if(validOrder(old,mission)&&old.take(completed.size).toSet()==completed.toSet())old

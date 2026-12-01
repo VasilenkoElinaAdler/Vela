@@ -313,7 +313,7 @@ private fun GameScreen(cards:List<CardData>) {
                         Text(stringResource(label)+" · "+group.count{it.id in knowledge.collected}+"/"+group.size,color=Lilac,fontWeight=FontWeight.Bold)
                         group.forEach{c->
                             val collected=c.id in knowledge.collected;val found=c.id in knowledge.discovered
-                            OutlinedButton(onClick={detailId=c.id},enabled=collected,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+                            OutlinedButton(onClick={detailId=c.id},enabled=collected,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("card_"+c.id)){
                                 Text(if(collected)"★ "+c.options[c.correct] else c.id+" · "+stringResource(if(found)R.string.discovered else R.string.locked),modifier=Modifier.fillMaxWidth())
                             }
                         }
