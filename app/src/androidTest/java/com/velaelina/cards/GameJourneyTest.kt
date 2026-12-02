@@ -15,6 +15,8 @@ class GameJourneyTest {
     private fun word(): String =
         rule.onNodeWithTag("parts_word").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text
 
+    private var injectedPoint = Offset.Zero
+
     private fun tapPart(word:String) {
         val side=GameProgressStore(rule.activity.applicationContext).activeMission()==PartsMission.SIDE
         if(side) {
@@ -28,7 +30,8 @@ class GameJourneyTest {
                 else -> error("Unexpected side term: $word")
             }
             rule.onNodeWithTag("parts_field").performTouchInput {
-                click(Offset(x/592f*center.x*2f,y/638f*center.y*2f))
+                injectedPoint = Offset(x/592f*center.x*2f,y/638f*center.y*2f)
+                click(injectedPoint)
             }
             rule.waitForIdle();return
         }
@@ -43,17 +46,31 @@ class GameJourneyTest {
             else -> error("Unexpected term: $word")
         }
         rule.onNodeWithTag("parts_field").performTouchInput {
-            click(Offset((px-66f)/879f*center.x*2f,(py-589f)/899f*center.y*2f))
+            injectedPoint = Offset((px-66f)/879f*center.x*2f,(py-589f)/899f*center.y*2f)
+                click(injectedPoint)
         }
         rule.waitForIdle()
     }
+    private fun diagnosticState(): String {
+        val prefs = rule.activity.getSharedPreferences("vela_progress", Context.MODE_PRIVATE)
+        val keys = listOf("training_attempt_id_v4", "training_order_v4", "training_revision_v4",
+            "training_cursor_v4", "training_lives_v2", "training_attempt_tasks_v2", "training_earned_tasks_v2")
+        val snapshot = prefs.all
+        return keys.joinToString { key -> "$key=${snapshot[key]}" }
+    }
+
     private fun completeRound(count:Int=7): List<String> {
         val order=mutableListOf<String>()
         repeat(count) { i ->
             val term=word()
             order += term
             rule.mainClock.autoAdvance=false
+            val before = diagnosticState()
+            val field = rule.onNodeWithTag("parts_field")
+            val bounds = field.fetchSemanticsNode().boundsInRoot
+            val startTime = rule.mainClock.currentTime
             tapPart(term)
+            val afterTap = diagnosticState()
             rule.mainClock.advanceTimeBy(100)
             when {
                 i==count-1 -> rule.onNodeWithTag("reaction_complete").assertExists()
@@ -63,11 +80,23 @@ class GameJourneyTest {
                     rule.onNodeWithContentDescription("Gaviota volando con un pez hacia la derecha").assertExists()
                 }
             }
+            val feedback = listOf("reaction_streak", "reaction_complete", "reaction_error").filter {
+                rule.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty()
+            }
             rule.mainClock.advanceTimeBy(1800)
             rule.mainClock.autoAdvance=true
-            rule.waitUntil(5000) {
-                val nodes=rule.onAllNodesWithTag("parts_word").fetchSemanticsNodes()
-                nodes.isEmpty() || nodes.first().config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text != term
+            try {
+                rule.waitUntil(5000) {
+                    val nodes=rule.onAllNodesWithTag("parts_word").fetchSemanticsNodes()
+                    nodes.isEmpty() || nodes.first().config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text != term
+                }
+            } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+                val tree = rule.onRoot(useUnmergedTree = true).printToString()
+                throw AssertionError(
+                    "VE-036-DIAG step=$i term=$term order=$order field=$bounds localTap=$injectedPoint clock=$startTime->${rule.mainClock.currentTime} " +
+                        "before=[$before] afterTap=[$afterTap] feedback=$feedback final=[${diagnosticState()}] tree=$tree",
+                    failure
+                )
             }
         }
         rule.onNodeWithText("Practicar otra vez").assertIsDisplayed()
