@@ -70,4 +70,23 @@
     <string name="progress_new_stars">Nuevas estrellas: +%1$d</string>
     <string name="next_mission">Siguiente misión →</string>
     <string name="parts_side_diagram">Esquema de un barco visto de lado</string>
+    <string name="missions">Misiones</string>
+    <string name="mission_top_title">1 · Partes del barco: vista desde arriba</string>
+    <string name="mission_side_title">2 · Partes del barco: vista lateral</string>
+    <string name="mission_locked">Bloqueada</string>
+    <string name="mission_in_progress">En progreso</string>
+    <string name="mission_mastered">Completada</string>
+    <string name="mission_failed">Inténtalo de nuevo</string>
+    <string name="mission_available">Disponible</string>
+    <string name="mission_permanent">Estrellas conseguidas: %1$d/%2$d</string>
+    <string name="mission_prerequisite">Completa primero: %1$s</string>
+    <string name="mission_view_result">Ver resultado</string>
+    <string name="mission_restart_confirm">Se perderá solo el progreso de este intento. Tus estrellas conseguidas se conservan.</string>
+    <string name="cancel">Cancelar</string>
+    <string name="retry_loading">Volver a cargar</string>
+    <string name="save_error">No se pudo guardar el intento. Vuelve a cargar la misión.</string>
+    <string name="audio_settings">Ajustes de sonido</string>
+    <string name="audio_voice">Voz</string>
+    <string name="audio_effects">Efectos de sonido</string>
+    <string name="audio_close">Cerrar</string>
 </resources>

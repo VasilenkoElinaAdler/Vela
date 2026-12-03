@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<map>
+    <boolean name="training_migrated_v2" value="true" />
+    <set name="training_earned_tasks_v2">
+        <string>parts.proa</string>
+        <string>parts.popa</string>
+        <string>parts.babor</string>
+        <string>parts.estribor</string>
+        <string>parts.timon</string>
+        <string>parts.foque</string>
+        <string>parts.vela_mayor</string>
+    </set>
+    <int name="training_lives_v2_side" value="2" />
+    <set name="training_attempt_tasks_v2_side"><string>parts.side.foque</string></set>
+    <string name="parts_order_v1_side">FOQUE,VELA_MAYOR,CASCO,ORZA,BOTAVARA,MASTIL</string>
+</map>

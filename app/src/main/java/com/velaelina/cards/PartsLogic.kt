@@ -1,13 +1,14 @@
 package com.velaelina.cards
 
-internal enum class BoatPart(val word: String, val audio: String) {
-    PROA("PROA","proa.ogg"), POPA("POPA","popa.ogg"),
-    BABOR("BABOR","babor.ogg"), ESTRIBOR("ESTRIBOR","estribor.ogg"),
-    TIMON("TIMÓN","timon.ogg"), FOQUE("FOQUE","foque.ogg"),
-    VELA_MAYOR("VELA MAYOR","vela_mayor.ogg"),
-    CASCO("CASCO","casco.ogg"), ORZA("ORZA","orza.ogg"),
-    BOTAVARA("BOTAVARA","botavara.ogg"), MASTIL("MÁSTIL","mastil.ogg");
-    val taskId: String get() = "parts." + name.lowercase(java.util.Locale.ROOT)
+internal enum class BoatPart(val word: String) {
+    PROA("PROA"), POPA("POPA"),
+    BABOR("BABOR"), ESTRIBOR("ESTRIBOR"),
+    TIMON("TIMÓN"), FOQUE("FOQUE"),
+    VELA_MAYOR("VELA MAYOR"),
+    CASCO("CASCO"), ORZA("ORZA"),
+    BOTAVARA("BOTAVARA"), MASTIL("MÁSTIL");
+    val voiceId: String get() = name.lowercase(java.util.Locale.ROOT)
+    val taskId: String get() = "parts." + voiceId
 }
 internal data class BoatHit(val part: BoatPart?)
 internal data class PartsFeedback(val correct: Boolean, val x: Float, val y: Float, val reaction: GameReaction? = null)
@@ -46,13 +47,17 @@ internal fun boatHit(x: Float, y: Float): BoatHit? {
 }
 
 /** The same lesson engine runs a new mission by changing only this catalogue. */
-internal enum class PartsMission(val storageKey:String, val art:String, val aspectRatio:Float, val parts:List<BoatPart>) {
-    TOP("top","boat.webp",879f/899f,listOf(BoatPart.PROA,BoatPart.POPA,BoatPart.BABOR,BoatPart.ESTRIBOR,BoatPart.TIMON,BoatPart.FOQUE,BoatPart.VELA_MAYOR)),
-    SIDE("side","boat_side.webp",1208f/1302f,listOf(BoatPart.FOQUE,BoatPart.VELA_MAYOR,BoatPart.CASCO,BoatPart.ORZA,BoatPart.BOTAVARA,BoatPart.MASTIL));
+internal enum class PartsMission(
+    val storageKey:String, val art:String, val aspectRatio:Float, val parts:List<BoatPart>,
+    val prerequisites:Set<String>, val taskPrefix:String, val titleRes:Int, val diagramRes:Int,
+    val archives:List<String>, val hitMap:(Float,Float)->BoatHit?
+) {
+    TOP("top","boat.webp",879f/899f,listOf(BoatPart.PROA,BoatPart.POPA,BoatPart.BABOR,BoatPart.ESTRIBOR,BoatPart.TIMON,BoatPart.FOQUE,BoatPart.VELA_MAYOR),emptySet(),"parts.",R.string.mission_top_title,R.string.parts_diagram,listOf("vela_parts_assets_v2.zip"),::boatHit),
+    SIDE("side","boat_side.webp",1208f/1302f,listOf(BoatPart.FOQUE,BoatPart.VELA_MAYOR,BoatPart.CASCO,BoatPart.ORZA,BoatPart.BOTAVARA,BoatPart.MASTIL),setOf("top"),"parts.side.",R.string.mission_side_title,R.string.parts_side_diagram,listOf("vela_parts_assets_v2.zip","vela_parts_side_assets.zip"),::sideBoatHit);
 
-    fun taskId(part:BoatPart):String = if(this==TOP) part.taskId else "parts.side."+part.name.lowercase(java.util.Locale.ROOT)
+    fun taskId(part:BoatPart):String = taskPrefix+part.name.lowercase(java.util.Locale.ROOT)
     val required:Set<String> get() = parts.map{taskId(it)}.toSet()
-    fun hit(x:Float,y:Float):BoatHit? = if(this==TOP) boatHit(x,y) else sideBoatHit(x,y)
+    fun hit(x:Float,y:Float):BoatHit? = hitMap(x,y)
 }
 internal val PARTS_TASK_IDS get() = PartsMission.TOP.required
 internal fun partsQuestions(
@@ -79,7 +84,9 @@ internal data class PartsState(
     val index: Int = 0,
     val feedback: PartsFeedback? = null,
     val series: AnswerSeries = AnswerSeries(),
-    val mission:PartsMission = PartsMission.TOP
+    val mission:PartsMission = PartsMission.TOP,
+    val attemptId:String? = null,
+    val revision:Int = 0
 ) {
     val current get() = questions.getOrNull(index)
     val lives get() = progress.lives
@@ -93,7 +100,7 @@ internal data class PartsState(
         val nextProgress = GameRules.answer(progress,mission.taskId(task),correct,mission.required)
         val completed = correct && index == questions.lastIndex && nextProgress.mastered(mission.required)
         val (nextSeries,reaction) = series.accept(correct,completed)
-        return copy(progress = nextProgress,series=nextSeries,
+        return copy(progress = nextProgress,series=nextSeries,revision=revision+1,
             feedback = PartsFeedback(correct,x,y,reaction))
     }
     fun advance(): PartsState {

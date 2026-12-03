@@ -1,0 +1,42 @@
+package com.velaelina.cards
+
+/** Pure graph; routing depends on stable IDs, never on a particular view of a boat. */
+internal data class MissionNode(val id:String,val prerequisites:Set<String>,val tasks:Set<String>)
+internal class MissionGraph(val nodes:List<MissionNode>) {
+    private val byId=nodes.associateBy{it.id}
+    init {
+        require(nodes.isNotEmpty() && byId.size==nodes.size)
+        require(nodes.all{it.id.isNotBlank() && it.tasks.isNotEmpty() && it.prerequisites.all(byId::containsKey)})
+        require(nodes.flatMap{it.tasks}.distinct().size==nodes.sumOf{it.tasks.size})
+        val visited=mutableSetOf<String>()
+        val visiting=mutableSetOf<String>()
+        fun visit(id:String) {
+            if(id in visited)return
+            require(visiting.add(id)){"Cyclic mission prerequisites"}
+            byId.getValue(id).prerequisites.forEach(::visit)
+            visiting.remove(id);visited.add(id)
+        }
+        nodes.forEach{visit(it.id)}
+    }
+    fun unlocked(id:String,earned:Set<String>):Boolean {
+        val n=byId[id]?:return false
+        return n.prerequisites.all{earned.containsAll(byId.getValue(it).tasks) && unlocked(it,earned)}
+    }
+    fun next(id:String,earned:Set<String>):String? {
+        val i=nodes.indexOfFirst{it.id==id}
+        return if(i<0)null else nodes.drop(i+1).firstOrNull{unlocked(it.id,earned)}?.id
+    }
+}
+internal object MissionRegistry {
+    val missions=PartsMission.entries.toList()
+    val graph=MissionGraph(missions.map{MissionNode(it.storageKey,it.prerequisites,it.required)})
+    val taskIds=missions.flatMap{it.required}.toSet()
+    fun find(id:String?)=missions.firstOrNull{it.storageKey==id}
+    fun unlocked(mission:PartsMission,earned:Set<String>)=graph.unlocked(mission.storageKey,earned)
+    fun next(mission:PartsMission,earned:Set<String>)=find(graph.next(mission.storageKey,earned))
+}
+
+internal enum class AppRoute { HOME, CATALOGUE, MISSION, ALBUM, LEGACY_RACE, LEGACY_RESULT;
+    fun back()=when(this){MISSION->CATALOGUE;CATALOGUE,ALBUM,LEGACY_RACE,LEGACY_RESULT->HOME;HOME->HOME}
+    companion object { fun restore(raw:String)=entries.firstOrNull{it.name==raw}?:HOME }
+}

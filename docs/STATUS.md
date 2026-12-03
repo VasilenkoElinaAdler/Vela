@@ -1,3 +1,23 @@
+# CI #15 / signature findings — Decision 026
+
+Lint and build passed; candidate APK 10,080,892 bytes, but instrumentation did not run (multiline shell script split by runner). Corrected using a single Bash script; no test removed. B01 blocked: #15 and #11 certificate mismatch; four older APKs also have distinct certificates. No key change or destructive reinstall. Full QA pending, no APK release.
+
+# Lint triage — Decision 026
+
+Run #14 report: 31 JVM tests passed, 3 audio Python tests passed; all 27 warnings reviewed. API compatibility correction in run #15; explicit Android 12+ backup/transfer exclusions added to candidate with existing allowBackup=false. See STABILIZATION_0.3.6.md. D1 not yet passed.
+
+# VE-036 — technical verification continuation
+
+Run #14 failed Android Lint NewApi: windowLightNavigationBar in unqualified theme requires API 27, minSdk 24. Audio manifest and source-byte checks passed; JVM and Android-test compilation reached, emulator and certificate gates not run. Candidate fixes resource qualifier, retains existing theme colors/behavior on API 27+, minSdk, keys and rules. New CI pending; no APK delivery.
+
+# Audio extension — Decision 025 (candidate)
+
+Points 35–44 authorized and implemented in stabilization candidate; see [Audio system](AUDIO_SYSTEM.md). Original recordings retained; no paid or network services. Build #13 failed at Android-test compile (DpRect bounds), corrected separately in commit 5300a0184764a67c0095a4fb9d7ee41933c21d95. Audio and stabilization validation pending, not accepted. Main and signing unchanged.
+
+# Candidate status — 2026-12-01 / VE-036
+
+Decision 024 authorizes 34 stabilization points. Candidate branch [stabilization/0.3.6](https://github.com/VasilenkoElinaAdler/Vela/tree/stabilization/0.3.6), version 0.3.6-stabilization-debug, versionCode 9. **Not accepted or merged.** Main remains the verified baseline 0.3.5 / known defect. Independent [red run #12](https://github.com/VasilenkoElinaAdler/Vela/actions/runs/46637635523) fails N01/N02 as expected on original runtime, no APK upload. See [handover and QA trace](STABILIZATION_0.3.6.md) for scope, implementation, blockers and next gate. Candidate CI outcome not yet recorded. Signing and protection settings unchanged; no destructive reinstall.
+
 # Status — 2026-11-28
 
 ## Current verified baseline

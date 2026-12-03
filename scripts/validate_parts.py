@@ -4,7 +4,7 @@ from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 spec=json.loads((root/'docs/parts_curriculum.json').read_text())
 logic=(root/'app/src/main/java/com/velaelina/cards/PartsLogic.kt').read_text()
-found=dict(re.findall(r'([A-Z_]+)\("([^"]+)","[^"]+"\)',logic))
+found=dict(re.findall(r'([A-Z_]+)\("([^"]+)"\)',logic))
 assert set(found.values())==set(spec['terms'])|set(spec['side']['terms']), found
 for name,terms in [('TOP',spec['terms']),('SIDE',spec['side']['terms'])]:
     line=next(l for l in logic.splitlines() if l.strip().startswith(name+'("'))

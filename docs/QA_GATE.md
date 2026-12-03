@@ -23,3 +23,9 @@ Independent validation of both catalogues and 19 assets; side zones and thin-par
 
 ## Decision 022
 Check final side raster SHA-256, exact target centers, narrow-part tolerance, neighboring sail precedence, normalized coordinate invariance at five widths; Android journey includes side replay failure after earlier wins and restart with 13 permanent stars. Actual device ergonomics remain to be tested. No APK upload until all checks pass.
+
+## VE-036 candidate gate
+See STABILIZATION_0.3.6.md and ACCEPTANCE_MATRIX.csv. Red run #12 proves baseline defect. Candidate branch runs validation, lint, unit, independent UI/storage/assets with offline emulator, normal + compact fontScale; checks APK manifest, SHA256, cert vs #11 and conditional in-place installation. No upload on candidate branch; main upload only after successful checks and confirmed certificate compatibility. No key change. All remaining evidence gaps explicitly recorded; passing CI is not proof of full matrix. Do not merge if P0 / signature gate unresolved.
+
+## Audio gate (Decision 025)
+See AUDIO_SYSTEM.md / AUD01–AUD08. CI validates original hashes and selected asset staging, replacement isolation, license records, Android decode, independent switches, event routing and final APK content. Real-device listening and lifecycle stop evidence still required where applicable. Unverified rights block release AAB/APK; preview only. No external API or runtime dependency.

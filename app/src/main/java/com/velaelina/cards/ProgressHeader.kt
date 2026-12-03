@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -21,7 +22,7 @@ import kotlin.math.sin
 @Composable
 private fun ProgressSymbols(count:Int, maximum:Int, isHeart:Boolean) {
     val label = stringResource(if(isHeart) R.string.progress_lives else R.string.progress_tasks, count, maximum)
-    Canvas(Modifier.fillMaxWidth().height(29.dp).clip(RoundedCornerShape(20.dp))
+    Canvas(Modifier.fillMaxWidth().testTag(if(isHeart)"progress_hearts" else "progress_stars").height(29.dp).clip(RoundedCornerShape(20.dp))
         .background(VelaPalette.Purple).semantics { contentDescription = label }) {
         val r = minOf(size.width / maxOf(maximum,7) * .36f, size.height*.40f)
         val step = if(maximum>1) (size.width-2*r)/ (maximum-1) else 0f
