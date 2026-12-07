@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -41,12 +43,14 @@ internal fun <Q : Any> TrainingLesson(
     field: @Composable (Q, TrainingFeedback?, String?, (Boolean, Float, Float) -> Unit, Modifier) -> Unit,
 ) {
     DisposableEffect(audio) { onDispose { audio.stop() } }
-    val initial = remember(mission, assetsReady) {
-        if (!assetsReady) null
-        else runCatching { if (fresh) store.newAttempt(mission) else store.resumeAttempt(mission) }.getOrNull()
+    var initial by remember(mission, assetsReady) {
+        mutableStateOf(if (!assetsReady) null
+        else runCatching { if (fresh) store.newAttempt(mission) else store.resumeAttempt(mission) }.getOrNull())
     }
     LaunchedEffect(initial) { if (initial != null && fresh) onFreshStarted() }
-    if (initial == null) {
+    val restored = initial
+    if (restored == null) {
+        var confirmRestart by remember { mutableStateOf(false) }
         Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             MissionNavigation(onHome, onMissions)
@@ -55,11 +59,26 @@ internal fun <Q : Any> TrainingLesson(
             Button(onClick = onReload, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.retry_loading))
             }
+            if (assetsReady) {
+                OutlinedButton(onClick = { confirmRestart = true },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("restart_unreadable_attempt")) {
+                    Text(stringResource(R.string.parts_restart))
+                }
+            }
+        }
+        if (confirmRestart) {
+            MissionRestartDialog(
+                onDismiss = { confirmRestart = false },
+                onConfirm = {
+                    confirmRestart = false
+                    initial = runCatching { store.newAttempt(mission) }.getOrNull()
+                },
+            )
         }
         return
     }
 
-    var state by remember { mutableStateOf(initial) }
+    var state by remember { mutableStateOf(restored) }
     var saveFailed by remember { mutableStateOf(false) }
     val feedback = state.feedback
     val reaction = feedback?.reaction
@@ -129,10 +148,16 @@ internal fun <Q : Any> TrainingLesson(
                             false -> R.string.ups
                             null -> instruction
                         }
-                        if (prompt != null) Text(stringResource(prompt),
-                            color = if (feedback?.correct == true) VelaPalette.Gold else Color.White, fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
-                        field(question, feedback, state.attemptId, ::accept, body)
+                        val fieldModifier = if (instruction != null && prompt != null) {
+                            Text(stringResource(prompt),
+                                color = if (feedback?.correct == true) VelaPalette.Gold else Color.White, fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+                            body
+                        } else {
+                            val answer = prompt?.let { stringResource(it) }
+                            if (answer == null) body else body.semantics { stateDescription = answer }
+                        }
+                        field(question, feedback, state.attemptId, ::accept, fieldModifier)
                     }
                 }
             }

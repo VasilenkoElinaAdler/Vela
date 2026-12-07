@@ -30,6 +30,9 @@ class M03InstrumentedTest {
     private val correctByRelativeHeading = mapOf(45 to "cenida", 90 to "traves", 135 to "largo", 180 to "empopada")
     private val context get() = rule.activity.applicationContext
     private val store get() = GameProgressStore(context)
+    private val priorStars = setOf("proa", "popa", "babor", "estribor", "timon", "foque", "vela_mayor")
+        .map { "parts.$it" }.toSet() + setOf("foque", "vela_mayor", "casco", "orza", "botavara", "mastil")
+        .map { "parts.side.$it" }
 
     @Test
     fun M3_04_10_exactArtworkAndEveryCourseAcrossFieldScalesAndAngles() {
@@ -63,12 +66,10 @@ class M03InstrumentedTest {
 
     @Test
     fun M3_11_16_realTapsWinEightStarsAndPreserveProgressOnReentry() {
-        val top = setOf("proa", "popa", "babor", "estribor", "timon", "foque", "vela_mayor").map { "parts.$it" }
-        val side = setOf("foque", "vela_mayor", "casco", "orza", "botavara", "mastil").map { "parts.side.$it" }
         rule.runOnIdle {
             context.getSharedPreferences("vela_progress", Context.MODE_PRIVATE).edit().clear()
                 .putBoolean("training_migrated_v2", true)
-                .putStringSet("training_earned_tasks_v2", (top + side).toSet())
+                .putStringSet("training_earned_tasks_v2", priorStars)
                 .commit()
         }
         rule.activityRule.scenario.recreate()
@@ -110,6 +111,40 @@ class M03InstrumentedTest {
         assertTrue(store.resumeAttempt(M03Mission).won)
         rule.onNodeWithText("← Inicio").performClick()
         rule.onNodeWithText("Estrellas conseguidas: 21").assertExists()
+    }
+
+    @Test
+    fun M3_22_corruptTerminalAttemptRequiresConfirmedRestartWithoutLosingStars() {
+        val prefs = context.getSharedPreferences("vela_progress", Context.MODE_PRIVATE)
+        val m03Ids = (1..2).flatMap { block ->
+            listOf("cenida", "traves", "largo", "empopada").map { "courses.$it.$block" }
+        }
+        val corrupt = "courses.cenida.1:99"
+        rule.runOnIdle {
+            check(prefs.edit().clear()
+                .putBoolean("training_migrated_v2", true)
+                .putStringSet("training_earned_tasks_v2", priorStars + m03Ids)
+                .putInt("training_lives_v2_courses", 0)
+                .putInt("training_schema_courses", 4)
+                .putString("training_attempt_id_v4_courses", "corrupt")
+                .putInt("training_revision_v4_courses", 3)
+                .putInt("training_cursor_v4_courses", 0)
+                .putString("training_order_v4_courses", corrupt)
+                .commit())
+        }
+        rule.activityRule.scenario.recreate()
+        rule.onNodeWithTag("home_play").performScrollTo().performClick()
+        rule.onNodeWithTag("mission_courses").performScrollTo().performClick()
+        rule.onNodeWithTag("restart_unreadable_attempt").performClick()
+        rule.onNodeWithText("Cancelar").performClick()
+        assertEquals(corrupt, prefs.getString("training_order_v4_courses", null))
+        rule.onNodeWithTag("restart_unreadable_attempt").performClick()
+        rule.onNodeWithTag("confirm_restart").performClick()
+        rule.onNodeWithTag("m03_field").assertExists()
+        val restored = store.resumeAttempt(M03Mission)
+        assertEquals(3, restored.lives)
+        assertEquals(0, restored.stars)
+        assertEquals(21, restored.progress.permanentStars)
     }
 
     private fun tapBoat(reference: Offset, step: Int) {

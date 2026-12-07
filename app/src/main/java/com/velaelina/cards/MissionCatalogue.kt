@@ -85,9 +85,21 @@ internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(
         }
     }
     reset?.let { mission ->
-        AlertDialog(onDismissRequest={reset=null},title={Text(stringResource(R.string.parts_restart))},
-            text={Text(stringResource(R.string.mission_restart_confirm))},
-            confirmButton={TextButton(onClick={reset=null;onRestart(mission)},modifier=Modifier.testTag("confirm_restart")){Text(stringResource(R.string.parts_restart))}},
-            dismissButton={TextButton(onClick={reset=null}){Text(stringResource(R.string.cancel))}})
+        MissionRestartDialog(onDismiss = { reset = null }, onConfirm = { reset = null; onRestart(mission) })
     }
+}
+
+@Composable
+internal fun MissionRestartDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.parts_restart)) },
+        text = { Text(stringResource(R.string.mission_restart_confirm)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm_restart")) {
+                Text(stringResource(R.string.parts_restart))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
