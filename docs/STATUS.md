@@ -1,3 +1,12 @@
+# VELA Integration M01–M06 — 07.12.2026
+
+[Стратегия интеграции](../DEVELOPMENT_PROTOCOL.md#integration-m01-m06) зафиксирована в ветке `integration/m01-m06`. Контрольная точка `stabilization/0.3.6` закреплена на [`51c1477a64c80cdaac77e8452c5ed03c2e2969e1`](https://github.com/VasilenkoElinaAdler/Vela/commit/51c1477a64c80cdaac77e8452c5ed03c2e2969e1). В рабочей базе доступны две миссии, TOP и SIDE.
+
+- [CI №18](https://github.com/VasilenkoElinaAdler/Vela/actions/runs/46960172256) на контрольной точке прошёл валидаторы, JVM, lint и сборку. В Default один из 17 инструментальных тестов упал после касания POPA, засчитанного как ошибка. В Compact прошёл один `AdaptiveNavigationTest`. Последний локальный патч POPA и его тестовый отчёт в проверенной среде недоступны.
+- В изолированной копии контрольной точки повторно прошли валидаторы карточек, ресурсов и аудио, 31 JVM-тест и 3 Python-теста. Android Lint завершился с 23 предупреждениями и без ошибок.
+- Для M03, M04 и M06 требуются утверждённые спецификации, оригиналы и интеграционные пакеты. Для M05 найдено [задание VE-LAB-M05](https://github.com/VasilenkoElinaAdler/Vela/issues/3), в котором указан недоступный в репозитории `Vela_M05_Diseno.png` и требуются оригинальные раздельные ресурсы и подтверждённая геометрия парусов.
+- B01 заблокирован несовместимостью сертификатов №18 и №11. Проверенного APK интеграции пока нет.
+
 # CI #15 / signature findings — Decision 026
 
 Lint and build passed; candidate APK 10,080,892 bytes, but instrumentation did not run (multiline shell script split by runner). Corrected using a single Bash script; no test removed. B01 blocked: #15 and #11 certificate mismatch; four older APKs also have distinct certificates. No key change or destructive reinstall. Full QA pending, no APK release.
@@ -31,7 +40,7 @@ Decision 024 authorizes 34 stabilization points. Candidate branch [stabilization
 
 [Protocol](../DEVELOPMENT_PROTOCOL.md), [agent instructions](../AGENTS.md), [contract](PROJECT_CONTRACT.md), [matrix](ACCEPTANCE_MATRIX.csv), [audit](AUDIT_0.3.5.md) now govern development documentation. Audit records 26 findings; matrix records 38 expected scenarios and baseline evidence, not newly executed tests. Current baseline is not compliant with the new full quality gate. Proposed navigation rules (P), deferred features (D), CI/branch policies and signing are not yet authorized for implementation.
 
-## Next gate
+## Next gate as recorded on 2026-11-28
 
 Freeze mission expansion. Prepare a scoped navigation correction candidate (proposed 0.3.6), independent regression and acceptance plan, data-preserving update strategy and exact changes for owner approval. Do not implement or build until explicitly authorized. Other audit risks require prioritization and separate decisions. No claim that every issue is reproduced or fixed.
 

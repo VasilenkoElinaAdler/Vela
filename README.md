@@ -20,7 +20,7 @@ Every developer, including AI, must read these documents before proposing or imp
 
 ## Current development gate
 
-No new missions until the navigation foundation is designed, explicitly approved, implemented and verified. Decision 023 authorizes documentation only. Navigation proposals, CI protections, signing changes, code, UI, new content and publication all require separate approval. Version 0.3.5 is a known-defect baseline, not a new DoD-compliant release.
+The owner approved [M01–M06 integration and a single technical acceptance gate after integration](DEVELOPMENT_PROTOCOL.md#integration-m01-m06). See [current status](docs/STATUS.md) for the checkpoint, evidence and required mission materials.
 
 ## Build (existing workflow, not changed by Decision 023)
 

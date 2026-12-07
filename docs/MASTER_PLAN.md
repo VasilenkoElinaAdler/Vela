@@ -1,6 +1,6 @@
 # Vela Elina Cards — Master plan
 
-> **Decision 023 — Development System 1.0 (2026-11-28).** Read the [mandatory development protocol](../DEVELOPMENT_PROTOCOL.md), [canonical project contract](PROJECT_CONTRACT.md), [acceptance matrix](ACCEPTANCE_MATRIX.csv), [current status](STATUS.md) and [decision log](DECISIONS.md). Older prototype plans and numbers below are retained for history; the contract's A requirements and explicitly approved decisions govern current behavior. P proposals and D deferred items are not implementation authorization. No new missions until navigation foundation defects are addressed and gates approved.
+> **Decision 023 — Development System 1.0 (2026-11-28).** Read the [mandatory development protocol](../DEVELOPMENT_PROTOCOL.md), [canonical project contract](PROJECT_CONTRACT.md), [acceptance matrix](ACCEPTANCE_MATRIX.csv), [current status](STATUS.md) and [decision log](DECISIONS.md). Older prototype plans and numbers below are retained for history; the contract's A requirements and explicitly approved decisions govern current behavior. P proposals and D deferred items are not implementation authorization. The later [M01–M06 integration decision](../DEVELOPMENT_PROTOCOL.md#integration-m01-m06) sets the development order for those six missions.
 
 Approved 2026-11-27 by project owner.
 
@@ -57,5 +57,5 @@ One canonical card database under app/src/main/assets/cards. Stable IDs, targete
 ## Unified system gate — Decision 014
 All game modes must follow docs/GAME_SYSTEM.md. The first-lesson prototype's 10-task/10-star goal and Regata's 3-heart start are noncanonical prototype values; do not treat them as approved. New topics remain frozen. No runtime rule changes until the proposed shared lifecycle/reward rules are reviewed and integrated; do not build the first-lesson test with divergent systems.
 
-## Current milestone — Decision 015
+## Historical first-lesson milestone — Decision 015
 First interactive Parts lesson and shared training progress only; preserve existing cards/regatta. Final reward catalogue at docs/REWARDS.md. No further topics, passport design or photo feature until first lesson child testing passes.

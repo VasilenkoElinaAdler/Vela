@@ -118,7 +118,7 @@ flowchart TD
 | QA-07 | CI/доставка | Проверенный commit/run, подпись, SHA256, точные байты, artifact ZIP отдельно, доступная ссылка именно на APK или честно указанное ограничение. Отчёт и статус версии. |
 | QA-08 | Release | Отдельный release gate: content approved, Play requirements актуально проверены, подпись и AAB, безопасность и privacy, size/performance, локали, device tests. Не считать debug CI релизной сертификацией. |
 
-## 6. Следующее решение на утверждение
+## 6. Исторический объём Decision 023
 
 Контракт, регламент и матрица утверждены владельцем **как документы** решением 023; ссылки и статус существующей документации актуализированы. Статусы P и D не изменены: конкретные продуктовые решения и реализация требуют отдельного согласования. Отдельным разрешением — реализацию NAV-01…10, TRY-01…06 и необходимую часть ARCH-01…04 с проверками QA. До утверждения конкретных изменений не менять код, UI, CI и настройки GitHub. Не добавлять глобальный сброс, третью миссию, перевод, новую регату, паспорт или новые награды. Точный способ хранения данных, подписи и визуал списка миссий — в scope соответствующего задания после анализа. Сведения о текущих дефектах — AUDIT_0.3.5.md, способ работы — DEVELOPMENT_PROTOCOL.md, независимые ожидания — ACCEPTANCE_MATRIX.csv.
 
@@ -127,3 +127,7 @@ Owner explicitly approved all points 1–34 in the stabilization plan. The navig
 
 ## Decision 025 — audio requirements approved (points 35–44)
 Single local audio controller, independent selected source manifest, four-language architecture (only Spanish enabled), separate persisted speech/effects settings, event priority and volume, replace via manifest without game code, selected audio only in APK, mandatory source/format/size/hash/rights checks, no paid or online service. No changes to current content, art or sound bytes. Audio requirements and acceptance extension AUD01–AUD08 in AUDIO_SYSTEM.md. No activation of other languages or new sounds without separate owner approval.
+
+## VELA — INTEGRATION M01–M06
+
+[Утверждённая стратегия](../DEVELOPMENT_PROTOCOL.md#integration-m01-m06) определяет порядок расширения до шести миссий. Зафиксированные для TOP и SIDE требования и эталоны действуют для M01–M02. Механики, прогрессия, ID и оригинальные ресурсы M03–M06 определяются их утверждёнными спецификациями. Единая архитектура, Bubble Gum и совместимость накопленного прогресса обязательны для всех шести миссий.

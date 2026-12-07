@@ -1,16 +1,16 @@
 # Quality gate for every test APK
 
-> **Decision 023 — Development System 1.0 (2026-11-28).** Read the [mandatory development protocol](../DEVELOPMENT_PROTOCOL.md), [canonical project contract](PROJECT_CONTRACT.md), [acceptance matrix](ACCEPTANCE_MATRIX.csv), [current status](STATUS.md) and [decision log](DECISIONS.md). Older prototype plans and numbers below are retained for history; the contract's A requirements and explicitly approved decisions govern current behavior. P proposals and D deferred items are not implementation authorization. No new missions until navigation foundation defects are addressed and gates approved.
+> **Decision 023 — Development System 1.0 (2026-11-28).** Read the [mandatory development protocol](../DEVELOPMENT_PROTOCOL.md), [canonical project contract](PROJECT_CONTRACT.md), [acceptance matrix](ACCEPTANCE_MATRIX.csv), [current status](STATUS.md) and [decision log](DECISIONS.md). Older prototype plans and numbers below are retained for history; the contract's A requirements and explicitly approved decisions govern current behavior. P proposals and D deferred items are not implementation authorization. The later [M01–M06 integration decision](../DEVELOPMENT_PROTOCOL.md#integration-m01-m06) sets the development order for those six missions.
 
 Owner direction: make basic functional/UX regressions a developer responsibility, not a repeated manual burden on the coach.
 - Unit tests: stable IDs, initial health, correct/wrong events, all terms can start, all permutations possible in sampled seeds, no duplicate adjacent round order, no extra stars from repeated practice, exhaustion, save/resume model.
 - Android emulator: install and launch application, title/art/Jugar/disabled Regata order, centred visible Jugar, real touch on diagram, wrong answer reduces one heart, correct answer advances, all four tasks complete, replay varies order and does not increase stars, return home and recreation preserve training state. Test-only dependencies and cloud emulator, no new runtime library or size overhead intended. 
 - APK upload gated on successful unit tests and emulator journey; retain reports on failure. No APK labelled tested until workflow succeeds. 
 - Human testing remains needed for quality of original art, real touch ergonomics across devices, sound quality and children's learning/motivation. Future automated scenarios must be added for newly found regressions.
-- Before Google Play: add screen-size coverage, accessibility and offline device tests, release AAB/signing and policy verification. No expansion of content before this milestone passes.
+- Before Google Play: add screen-size coverage, accessibility and offline device tests, release AAB/signing and policy verification. For M01–M06, full internal technical acceptance follows integration under the approved strategy.
 
-## Curriculum correction — Decision 018
-The 4-term technical prototype is not a complete lesson. See docs/PARTS_CURRICULUM.md for recovered original catalogue and independent coverage gate. Do not advance to other topics before all required terms and accurate targets/audio are validated.
+## Curriculum correction for the original lesson — Decision 018
+See [Parts curriculum](PARTS_CURRICULUM.md) for the recovered original catalogue and its independent coverage gate. Validate all required terms and their target and audio accuracy during M01–M06 acceptance.
 
 ## Decision 019
 Independent catalogue and asset validation, all seven hit targets, randomness, repeated awards, exact reaction thresholds and 1500ms, completion priority, actual emulator reaction views. Compile Android test source before emulator startup; fix previous TouchInjectionScope.size compilation error using centre coordinates. Keep APK upload gated on all checks.
@@ -29,3 +29,7 @@ See STABILIZATION_0.3.6.md and ACCEPTANCE_MATRIX.csv. Red run #12 proves baselin
 
 ## Audio gate (Decision 025)
 See AUDIO_SYSTEM.md / AUD01–AUD08. CI validates original hashes and selected asset staging, replacement isolation, license records, Android decode, independent switches, event routing and final APK content. Real-device listening and lifecycle stop evidence still required where applicable. Unverified rights block release AAB/APK; preview only. No external API or runtime dependency.
+
+## M01–M06 integration gate
+
+The [approved integration strategy](../DEVELOPMENT_PROTOCOL.md#integration-m01-m06) calls for smoke and data compatibility checks during integration, then full regression of all six missions in Default and Compact against the existing matrix and each approved mission specification. Preserve the baseline progress and in-place update gate (B01). Match CI evidence and the candidate APK to the same commit before delivery.
