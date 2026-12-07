@@ -26,20 +26,20 @@ class NavigationRegressionTest {
     }
     @Test fun N01_freshInstallOpensCatalogue() {
         seed(false)
-        rule.onNodeWithTag("home_play").performClick()
-        rule.onNodeWithTag("mission_top").assertIsDisplayed().assertIsEnabled()
-        rule.onNodeWithTag("mission_side").assertIsDisplayed().assertIsNotEnabled()
+        rule.onNodeWithTag("home_play").revealOnScreen().performClick()
+        rule.onNodeWithTag("mission_top").revealOnScreen().assertIsEnabled()
+        rule.onNodeWithTag("mission_side").revealOnScreen().assertIsNotEnabled()
     }
     @Test fun N02_bothMasteredCanChooseTopAfterSide() {
         seed(true)
-        rule.onNodeWithTag("home_play").performClick()
-        rule.onNodeWithTag("mission_top").assertIsDisplayed().assertIsEnabled().performClick()
-        rule.onNodeWithText("Practicar otra vez").performClick()
-        rule.onNodeWithContentDescription("Esquema de un barco visto desde arriba").assertIsDisplayed()
+        rule.onNodeWithTag("home_play").revealOnScreen().performClick()
+        rule.onNodeWithTag("mission_top").revealOnScreen().assertIsEnabled().performClick()
+        rule.onNodeWithText("Practicar otra vez").revealOnScreen().performClick()
+        rule.onNodeWithContentDescription("Esquema de un barco visto desde arriba").revealOnScreen()
         rule.onNodeWithTag("missions_back").performClick()
-        rule.onNodeWithTag("mission_side").assertIsEnabled().performClick()
-        rule.onNodeWithText("Practicar otra vez").performClick()
-        rule.onNodeWithContentDescription("Esquema de un barco visto de lado").assertIsDisplayed()
+        rule.onNodeWithTag("mission_side").revealOnScreen().assertIsEnabled().performClick()
+        rule.onNodeWithText("Practicar otra vez").revealOnScreen().performClick()
+        rule.onNodeWithContentDescription("Esquema de un barco visto de lado").revealOnScreen()
         rule.onNodeWithText("← Inicio").performClick()
         rule.onNodeWithText("Estrellas conseguidas: 13").assertExists()
     }

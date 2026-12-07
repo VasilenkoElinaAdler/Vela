@@ -2,6 +2,7 @@ package com.velaelina.cards
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -47,4 +48,14 @@ internal fun SemanticsNodeInteraction.tapDiagramPoint(point: Offset): Offset {
     val local = target - visible.topLeft
     performTouchInput { click(local) }
     return local
+}
+
+internal fun SemanticsNodeInteraction.revealOnScreen(): SemanticsNodeInteraction {
+    val node = fetchSemanticsNode()
+    val visible = node.boundsInRoot
+    // Account for pixel rounding when comparing the clipped bounds and measured size.
+    if (visible.width + 1f < node.size.width || visible.height + 1f < node.size.height) {
+        performScrollTo()
+    }
+    return assertIsDisplayed()
 }

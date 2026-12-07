@@ -17,7 +17,7 @@ class AdditionalNavigationTest {
         }
         rule.activityRule.scenario.recreate();rule.waitForIdle()
     }
-    private fun catalogue(){rule.onNodeWithTag("home_play").performClick()}
+    private fun catalogue(){rule.onNodeWithTag("home_play").revealOnScreen().performClick()}
     private fun back(){rule.runOnIdle{rule.activity.onBackPressedDispatcher.onBackPressed()};rule.waitForIdle()}
     private fun word()=rule.onNodeWithTag("parts_word").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text
 
@@ -49,7 +49,7 @@ class AdditionalNavigationTest {
             .putInt("training_lives_v2_side",2).putStringSet("training_attempt_tasks_v2_side",setOf("parts.side.foque"))
             .putString("parts_order_v1_side","FOQUE,VELA_MAYOR,CASCO,ORZA,BOTAVARA,MASTIL") }
         catalogue();rule.onNodeWithTag("mission_top").performClick()
-        rule.onNodeWithTag("next_mission").performClick()
+        rule.onNodeWithTag("next_mission").revealOnScreen().performClick()
         assertEquals("VELA MAYOR",word())
         rule.activityRule.scenario.recreate();assertEquals("VELA MAYOR",word())
         rule.onNodeWithText("← Inicio").performClick()
@@ -68,7 +68,7 @@ class AdditionalNavigationTest {
             .putStringSet("training_attempt_tasks_v2_side",side).putStringSet("training_awarded_tasks_v2",top)}
         catalogue();rule.onNodeWithTag("mission_top").performClick()
         rule.onNodeWithText("Nuevas estrellas: +0").assertExists()
-        rule.onNodeWithText("Practicar otra vez").performClick()
+        rule.onNodeWithText("Practicar otra vez").revealOnScreen().performClick()
         tapTop(word())
         repeat(3){tapTop(if(word()=="PROA")"POPA" else "PROA")}
         rule.onNodeWithText("¡Inténtalo de nuevo!").assertExists()
@@ -102,8 +102,8 @@ class AdditionalNavigationTest {
         seed { p->p.putStringSet("collected_v1",(1..30).map{String.format(java.util.Locale.ROOT,"VELA-%03d",it)}.toSet()) }
         rule.onNodeWithText("Mi colección · 30/30").performScrollTo().performClick()
         val last=rule.onNodeWithTag("card_VELA-030")
-        last.performScrollTo().performClick()
-        rule.onNodeWithText("Volver a la colección").performClick()
+        last.performScrollTo().assertIsDisplayed().performClick()
+        rule.onNodeWithText("Volver a la colección").revealOnScreen().performClick()
         last.assertIsDisplayed()
         rule.onNodeWithText("← Inicio").performClick()
         rule.onNodeWithTag("home_play").assertExists()
