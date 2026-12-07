@@ -20,7 +20,10 @@ class MissionAssetTest {
     }
     @Test fun A08_AUD02_allSelectedAudioDecodesAndTermMappingsRemainExact() {
         val lib=AudioLibrary.read(context)
-        val expected=listOf("proa","popa","babor","estribor","timon","foque","vela_mayor","casco","orza","botavara","mastil")
+        val expected=listOf(
+            "proa","popa","babor","estribor","timon","foque","vela_mayor","casco","orza","botavara","mastil",
+            "cenida","traves","largo","empopada"
+        )
         assertTrue("es" in lib.languages)
         assertTrue(lib.languages.size<=4)
         lib.languages.forEach{language->

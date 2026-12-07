@@ -35,8 +35,8 @@ internal fun MissionNavigation(onHome:()->Unit,onMissions:(()->Unit)?=null) {
 }
 
 @Composable
-internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(PartsMission)->Unit,onRestart:(PartsMission)->Unit) {
-    var reset by remember { mutableStateOf<PartsMission?>(null) }
+internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(TrainingMission<*>)->Unit,onRestart:(TrainingMission<*>)->Unit) {
+    var reset by remember { mutableStateOf<TrainingMission<*>?>(null) }
     Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(10.dp),
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
         MissionNavigation(onHome)

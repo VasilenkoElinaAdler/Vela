@@ -4,6 +4,8 @@ import androidx.compose.ui.graphics.Color
 
 /** Shared Bubble Gum palette. Existing prototype colours retained. */
 internal object VelaPalette {
+    val Correct = Color(0xFF5BE782)
+    val Incorrect = Color(0xFFFF596B)
     val Night = Color(0xFF150820)
     val Purple = Color(0xFF3B1268)
     val Lilac = Color(0xFFE2C9FF)

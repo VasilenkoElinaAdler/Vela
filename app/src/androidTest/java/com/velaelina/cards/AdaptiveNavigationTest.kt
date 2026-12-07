@@ -1,6 +1,5 @@
 package com.velaelina.cards
 import android.content.Context
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
@@ -35,15 +34,7 @@ class AdaptiveNavigationTest {
             assertTrue((bounds.right-bounds.left).value>100f&&(bounds.bottom-bounds.top).value>100f)
             assertTrue(abs((bounds.right-bounds.left).value/(bounds.bottom-bounds.top).value-ratio)<.025f)
             val word=rule.onNodeWithTag("parts_word").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text
-            val point=if(id=="top")when(word){
-                "PROA"->505f to 700f;"POPA"->435f to 1306f;"BABOR"->363f to 1090f;"ESTRIBOR"->648f to 1090f
-                "TIMÓN"->505f to 1380f;"FOQUE"->553f to 850f;"VELA MAYOR"->465f to 1040f;else->error(word)
-            }.let{(x,y)->(x-66f)/879f to (y-589f)/899f}
-            else when(word){
-                "FOQUE"->450f to 380f;"VELA MAYOR"->260f to 325f;"CASCO"->300f to 510f
-                "ORZA"->330f to 575f;"BOTAVARA"->210f to 444f;"MÁSTIL"->374f to 175f;else->error(word)
-            }.let{(x,y)->x/592f to y/638f}
-            field.performTouchInput{click(Offset(point.first*center.x*2f,point.second*center.y*2f))}
+            field.tapDiagramPoint(partPoint(word, side = id == "side"))
             rule.waitUntil(5000){GameProgressStore(rule.activity.applicationContext).load().stars==1}
             rule.mainClock.advanceTimeBy(1800)
             rule.onNodeWithTag("missions_back").assertIsDisplayed().performClick()

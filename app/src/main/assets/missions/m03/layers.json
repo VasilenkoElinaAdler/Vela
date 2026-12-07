@@ -1,0 +1,91 @@
+{
+  "canvas_px": [
+    1271,
+    1238
+  ],
+  "pivot_px": [
+    629.5,
+    610.5
+  ],
+  "reference_wind_from_deg": 135,
+  "rotation_direction": "clockwise positive (screen coordinates)",
+  "layers": {
+    "background": {
+      "file": "background_optimized.webp",
+      "bytes": 37682,
+      "sha256": "d45a2deb4932d4ecbe1edaaaaab0dd732482eadce884da0a7572930617201fa8",
+      "offset_px": [
+        0,
+        0
+      ],
+      "size_px": [
+        1271,
+        1238
+      ]
+    },
+    "boats_ring": {
+      "file": "boats_ring.webp",
+      "offset_px": [
+        101,
+        85
+      ],
+      "size_px": [
+        1057,
+        1048
+      ],
+      "bytes": 229512,
+      "sha256": "952a756cdaea8a2dd724e75880fac7f6fb232e0c0f0604ef0ea1391604632363"
+    },
+    "wind_circle": {
+      "file": "wind_circle.webp",
+      "offset_px": [
+        419,
+        401
+      ],
+      "size_px": [
+        418,
+        418
+      ],
+      "bytes": 72358,
+      "sha256": "fa8cf2cf0e5897afb1fda2bdb923e23e7dfebedbd7aff4f06e865dcbdb78b035"
+    },
+    "wind_arrows": {
+      "file": "wind_arrows.webp",
+      "offset_px": [
+        500,
+        503
+      ],
+      "size_px": [
+        254,
+        243
+      ],
+      "bytes": 29532,
+      "sha256": "f5655e1806d4308ca23c1a9931b03cab342456bd88288e4f11b27f32b0f7691d"
+    }
+  },
+  "reference_mean_absolute_pixel_difference": 0.3353244385015636,
+  "source_jpeg_bytes": 256643,
+  "source_sha256": "b983ee5005c46334ccd040235166257df7854f03a36ccf73d79143b9c82a668b",
+  "total_lossless_bytes": 678818,
+  "total_optimized_bytes": 369084,
+  "rotation_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "reference_boat_courses_clockwise_from_top": [
+    "LARGO",
+    "TRAVÉS",
+    "CEÑIDA",
+    "PROA AL VIENTO",
+    "CEÑIDA",
+    "TRAVÉS",
+    "LARGO",
+    "EMPOPADA"
+  ]
+}

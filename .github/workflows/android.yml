@@ -2,7 +2,7 @@ name: Android test APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, stabilization/0.3.6]
+    branches: [main, stabilization/0.3.6, integration/m01-m06]
 permissions:
   contents: read
   actions: read
@@ -48,6 +48,8 @@ jobs:
         run: |
           python3 scripts/prepare_audio_assets.py
           python3 -m unittest discover -s scripts -p 'test_audio_assets.py'
+      - name: Verify M04 handover artwork and geometry findings
+        run: python3 -m unittest discover -s scripts -p 'test_m04_handover.py'
       - name: Unit tests and build
         run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Record Lint diagnostics

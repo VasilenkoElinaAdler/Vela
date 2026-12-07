@@ -8,18 +8,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -28,30 +23,20 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import java.util.zip.ZipInputStream
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
-private val PartsNight = VelaPalette.Night
-private val PartsPurple = VelaPalette.Purple
-private val PartsPink = VelaPalette.Pink
-private val PartsGold = VelaPalette.Gold
-private val PartsMint = VelaPalette.Mint
-private val PartsMuted = VelaPalette.Muted
 internal val SharedReactionArt=setOf("reaction_error.webp","reaction_streak.webp","reaction_finish.webp")
 /** Pure scoped archive reader: only current mission's dependencies are opened. */
 internal fun readMissionAssets(mission:PartsMission,openArchive:(String)->java.io.InputStream):Map<String,ByteArray> {
-    val files=SharedReactionArt+mission.art
+    return readArtwork(mission.archives, SharedReactionArt + mission.art, openArchive)
+}
+
+private fun readArtwork(
+    archives: List<String>, files: Set<String>, openArchive: (String) -> java.io.InputStream,
+): Map<String, ByteArray> {
     val data=mutableMapOf<String,ByteArray>()
-    for(archive in mission.archives) {
+    for(archive in archives) {
         ZipInputStream(openArchive(archive)).use { zip ->
             while(true) {
                 val entry=zip.nextEntry?:break
@@ -67,141 +52,100 @@ internal fun readMissionAssets(mission:PartsMission,openArchive:(String)->java.i
     require(data.keys==files)
     return data
 }
-private class PartAssets(context:Context,mission:PartsMission) {
-    private val bitmaps=runCatching {
-        readMissionAssets(mission){context.assets.open(it)}.mapValues{(_,bytes)->
-            requireNotNull(BitmapFactory.decodeByteArray(bytes,0,bytes.size)).asImageBitmap()
-        }
-    }.getOrNull().orEmpty()
-    fun bitmap(mission:PartsMission)=bitmaps[mission.art]
-    fun reaction(kind:GameReaction):ImageBitmap?=bitmaps[when(kind){
-        GameReaction.ERROR->"reaction_error.webp"
-        GameReaction.STREAK->"reaction_streak.webp"
-        GameReaction.COMPLETE->"reaction_finish.webp"
-    }]
 
+private fun Map<String, ByteArray>.decodeArtwork(): Map<String, ImageBitmap> = mapValues { (_, bytes) ->
+    requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)).asImageBitmap()
 }
 
 @Composable
-internal fun PartsLesson(mission:PartsMission,store:GameProgressStore,audio:AudioController,onHome:()->Unit,onMissions:()->Unit,onNext:()->Unit,fresh:Boolean=false,onFreshStarted:()->Unit={}) {
-    val context=LocalContext.current
+internal fun PartsLesson(
+    mission: PartsMission, store: GameProgressStore, audio: AudioController,
+    onHome: () -> Unit, onMissions: () -> Unit, onNext: () -> Unit,
+    fresh: Boolean, onFreshStarted: () -> Unit,
+) {
+    val context = LocalContext.current.applicationContext
     var reload by remember { mutableIntStateOf(0) }
-    val assets=remember(mission,reload){PartAssets(context.applicationContext,mission)}
-    DisposableEffect(mission,reload,audio) { onDispose { audio.stop() } }
-    val initial=remember(mission,reload,assets) {
-        if(assets.bitmap(mission)==null)null else runCatching{if(fresh)store.newAttempt(mission) else store.resumeAttempt(mission)}.getOrNull()
+    val artwork = remember(context, mission, reload) {
+        runCatching { readMissionAssets(mission, context.assets::open).decodeArtwork() }.getOrNull()
     }
-    LaunchedEffect(initial){if(initial!=null&&fresh)onFreshStarted()}
-    if(initial==null) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().background(PartsNight).padding(10.dp),
-            verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            MissionNavigation(onHome,onMissions)
-            Text(stringResource(mission.titleRes),color=PartsGold,fontSize=20.sp,fontWeight=FontWeight.Bold)
-            Text(stringResource(if(assets.bitmap(mission)==null)R.string.parts_asset_error else R.string.save_error))
-            Button(onClick={reload++},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(stringResource(R.string.retry_loading))}
+    val bitmap = artwork?.get(mission.art)
+    key(reload) {
+        TrainingLesson(
+            mission, store, audio, onHome, onMissions, onNext, onReload = { reload++ },
+            fresh = fresh, onFreshStarted = onFreshStarted, assetsReady = bitmap != null,
+            reactionArt = artwork.orEmpty(), word = BoatPart::word, voiceId = BoatPart::voiceId,
+            instruction = R.string.parts_instruction,
+        ) { question, feedback, _, onAnswer, modifier ->
+            PartsField(mission, requireNotNull(bitmap), question, feedback, onAnswer, modifier)
         }
-    } else key(mission,reload) {
-        MissionLesson(mission,store,assets,audio,initial,onHome,onMissions,onNext,onReload={reload++})
     }
 }
 
 @Composable
-private fun MissionLesson(mission:PartsMission,store:GameProgressStore,assets:PartAssets,audio:AudioController,initial:PartsState,
-                          onHome:()->Unit,onMissions:()->Unit,onNext:()->Unit,onReload:()->Unit) {
-    var state by remember { mutableStateOf(initial) }
-    var saveFailed by remember { mutableStateOf(false) }
-    LaunchedEffect(state.feedback) {
-        if(state.feedback != null) {
-            delay(if(state.feedback?.reaction!=null) ReactionRules.DISPLAY_MS else if(state.feedback?.correct==true) 520L else 650L)
-            state=state.advance()
+internal fun CoursesLesson(
+    store: GameProgressStore, audio: AudioController,
+    onHome: () -> Unit, onMissions: () -> Unit, onNext: () -> Unit,
+    fresh: Boolean, onFreshStarted: () -> Unit,
+) {
+    val context = LocalContext.current.applicationContext
+    var reload by remember { mutableIntStateOf(0) }
+    val artwork = remember(context, reload) { M03Artwork.load(context) }
+    val lastOrientation = remember(reload) { CourseOrientation() }
+    val reactions = remember(context, reload) {
+        runCatching {
+            readArtwork(PartsMission.TOP.archives, SharedReactionArt, context.assets::open).decodeArtwork()
+        }.getOrNull()
+    }
+    key(reload) {
+        TrainingLesson(
+            M03Mission, store, audio, onHome, onMissions, onNext, onReload = { reload++ },
+            fresh = fresh, onFreshStarted = onFreshStarted, assetsReady = artwork != null && reactions != null,
+            reactionArt = reactions.orEmpty(), word = M03Question::word, voiceId = M03Question::voiceId,
+            showOutlineBeforeReaction = true,
+        ) { question, feedback, attemptId, onAnswer, modifier ->
+            val initialStep = lastOrientation.step.takeIf { lastOrientation.attemptId == attemptId }
+                ?: question.rotationStep
+            SideEffect {
+                lastOrientation.attemptId = attemptId
+                lastOrientation.step = question.rotationStep
+            }
+            M03Field(requireNotNull(artwork), question, feedback, onAnswer, modifier, initialStep)
         }
     }
-    Column(Modifier.fillMaxSize().safeDrawingPadding().background(PartsNight).padding(8.dp),
-        verticalArrangement=Arrangement.spacedBy(7.dp)) {
-        MissionNavigation(onHome,onMissions)
-        Text(stringResource(mission.titleRes),fontSize=18.sp,color=PartsGold,fontWeight=FontWeight.Bold)
-        val fontScale=LocalDensity.current.fontScale
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-        val minBody=(500f*maxOf(1f,fontScale)).dp
-        val available=maxHeight
-        Column(Modifier.fillMaxWidth().then(if(available<minBody)Modifier.verticalScroll(rememberScrollState()) else Modifier)
-            .height(maxOf(available,minBody)).border(3.dp,PartsPink).padding(horizontal=12.dp,vertical=10.dp),
-            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)) {
-            ProgressHeader(state.progress,mission.required)
-            val bitmap=assets.bitmap(mission)
-            if(saveFailed) {
-                Text(stringResource(R.string.save_error),textAlign=TextAlign.Center)
-                Button(onClick=onReload){Text(stringResource(R.string.retry_loading))}
-            } else if(bitmap==null) {
-                Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
-                    Text(stringResource(R.string.parts_asset_error),textAlign=TextAlign.Center)
-                }
-            } else if(state.feedback?.reaction != null) {
-                val kind = requireNotNull(state.feedback?.reaction)
-                ReactionPanel(kind, assets.reaction(kind), Modifier.weight(1f).fillMaxWidth())
-            } else if(state.done) {
-                Column(Modifier.weight(1f).fillMaxWidth(),
-                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    if(state.won) {
-                        ReactionPanel(GameReaction.COMPLETE,assets.reaction(GameReaction.COMPLETE),Modifier.weight(1f).fillMaxWidth())
-                        Text(stringResource(R.string.progress_new_stars,state.progress.newStars),fontSize=18.sp,color=PartsGold)
-                        Text(stringResource(R.string.parts_practice_note),textAlign=TextAlign.Center,fontSize=16.sp)
-                    } else {
-                        Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
-                            Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                                Text(stringResource(R.string.parts_no_lives),fontSize=34.sp,fontWeight=FontWeight.ExtraBold,color=PartsGold,textAlign=TextAlign.Center)
-                                Text(stringResource(R.string.progress_new_stars,0),fontSize=22.sp,color=PartsGold)
-                            }
-                        }
-                    }
-                    if(state.won && store.nextMission(mission)!=null) {
-                        Button(onClick=onNext,modifier=Modifier.fillMaxWidth().heightIn(min=54.dp).testTag("next_mission")) {
-                            Text(stringResource(R.string.next_mission),fontSize=22.sp)
-                        }
-                    }
-                    Button(onClick={audio.stop();runCatching{store.newAttempt(mission)}.onSuccess{state=it}.onFailure{saveFailed=true}},modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)) {Text(stringResource(if(state.won) R.string.parts_practice else R.string.parts_restart),fontSize=22.sp)}
-                    OutlinedButton(onClick=onMissions,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("terminal_missions")){Text(stringResource(R.string.missions),fontSize=20.sp)}
-                }
-            } else {
-                val word=state.current
-                Text(word?.word.orEmpty(),modifier=Modifier.testTag("parts_word"),color=PartsGold,fontSize=34.sp,fontWeight=FontWeight.ExtraBold,textAlign=TextAlign.Center)
-                Button(onClick={word?.let{audio.playVoice(it.voiceId,"es")}},enabled=state.feedback==null,
-                    modifier=Modifier.heightIn(min=49.dp).border(2.dp,Color.White,RoundedCornerShape(18.dp)),
-                    shape=RoundedCornerShape(18.dp),colors=ButtonDefaults.buttonColors(containerColor=PartsMint,contentColor=PartsNight)){
-                    Text(stringResource(R.string.parts_listen),fontSize=22.sp,fontWeight=FontWeight.Bold)
-                }
-                val feedback=state.feedback
-                Text(when(feedback?.correct){true->stringResource(R.string.bravo);false->stringResource(R.string.ups);null->stringResource(R.string.parts_instruction)},
-                    color=if(feedback?.correct==true)PartsGold else Color.White,fontSize=15.sp,
-                    fontWeight=FontWeight.Medium,textAlign=TextAlign.Center)
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
-                    val ratio=mission.aspectRatio
-                    val width=minOf(maxWidth,maxHeight*ratio)
-                    Box(Modifier.width(width).aspectRatio(ratio).clip(RoundedCornerShape(18.dp))
-                        .then(if(mission.art!="boat.webp") Modifier.background(VelaPalette.Purple).border(2.dp,VelaPalette.Muted,RoundedCornerShape(18.dp)) else Modifier)
-                        .testTag("parts_field").pointerInput(state.index,state.lives,state.feedback){
-                            detectTapGestures{ p ->
-                                val x=p.x/size.width; val y=p.y/size.height
-                                val next=state.answer(mission.hit(x,y),x,y)
-                                if(next!=state) {
-                                    if(store.saveAccepted(state,next,mission)) {
-                                        state=next
-                                        audio.playEffect(AudioEvents.feedback(next.feedback?.correct==true,next.feedback?.reaction))
-                                    } else {audio.stop();saveFailed=true}
-                                }
-                            }
-                        }) {
-                        Image(bitmap,stringResource(mission.diagramRes),Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
-                        if(feedback!=null) Canvas(Modifier.fillMaxSize()) {
-                            val center=Offset(feedback.x*size.width,feedback.y*size.height)
-                            val color=if(feedback.correct)PartsGold else PartsPink
-                            drawCircle(color.copy(alpha=.28f),radius=22.dp.toPx(),center=center)
-                            drawCircle(color,radius=22.dp.toPx(),center=center,style=Stroke(3.dp.toPx()))
-                        }
+}
+
+// Retain the last orientation while a shared reaction temporarily replaces the field.
+private class CourseOrientation(var attemptId: String? = null, var step: Int = 0)
+
+@Composable
+private fun PartsField(
+    mission: PartsMission, bitmap: ImageBitmap, question: BoatPart, feedback: TrainingFeedback?,
+    onAnswer: (Boolean, Float, Float) -> Unit, modifier: Modifier,
+) {
+    val submit by rememberUpdatedState(onAnswer)
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val width = minOf(maxWidth, maxHeight * mission.aspectRatio)
+        val shape = RoundedCornerShape(18.dp)
+        val sideStyle = if (mission == PartsMission.SIDE) {
+            Modifier.background(VelaPalette.Purple).border(2.dp, VelaPalette.Muted, shape)
+        } else Modifier
+        Box(Modifier.width(width).aspectRatio(mission.aspectRatio).clip(shape).then(sideStyle)
+            .testTag("parts_field").pointerInput(question, feedback) {
+                detectTapGestures { point ->
+                    if (feedback == null) {
+                        val x = point.x / size.width
+                        val y = point.y / size.height
+                        mission.hit(x, y)?.let { submit(it.part == question, x, y) }
                     }
                 }
+            }) {
+            Image(bitmap, stringResource(mission.diagramRes), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            if (feedback != null) Canvas(Modifier.fillMaxSize()) {
+                val center = Offset(feedback.x * size.width, feedback.y * size.height)
+                val color = if (feedback.correct) VelaPalette.Gold else VelaPalette.Pink
+                drawCircle(color.copy(alpha = .28f), radius = 22.dp.toPx(), center = center)
+                drawCircle(color, radius = 22.dp.toPx(), center = center, style = Stroke(3.dp.toPx()))
             }
         }
     }
-}
 }

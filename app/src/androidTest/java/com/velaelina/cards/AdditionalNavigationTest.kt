@@ -1,6 +1,5 @@
 package com.velaelina.cards
 import android.content.Context
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
@@ -60,11 +59,7 @@ class AdditionalNavigationTest {
         assertEquals(2,p.lives);assertEquals(1,p.stars);assertEquals(7,p.permanentStars)
     }
     private fun tapTop(term:String) {
-        val (x,y)=when(term) {
-            "PROA"->505f to 700f;"POPA"->435f to 1306f;"BABOR"->363f to 1090f;"ESTRIBOR"->648f to 1090f
-            "TIMÓN"->505f to 1380f;"FOQUE"->553f to 850f;"VELA MAYOR"->465f to 1040f;else->error(term)
-        }
-        rule.onNodeWithTag("parts_field").performTouchInput {click(Offset((x-66f)/879f*center.x*2f,(y-589f)/899f*center.y*2f))}
+        rule.onNodeWithTag("parts_field").tapDiagramPoint(partPoint(term))
         rule.mainClock.advanceTimeBy(1800);rule.waitForIdle()
     }
     @Test fun N09_bothMasteredLoseTopAndKeepSideAvailable() {
@@ -90,13 +85,9 @@ class AdditionalNavigationTest {
         seed()
         catalogue();rule.onNodeWithTag("mission_top").performClick()
         val previous=word()
-        val (x,y)=when(previous) {
-            "PROA"->505f to 700f;"POPA"->435f to 1306f;"BABOR"->363f to 1090f;"ESTRIBOR"->648f to 1090f
-            "TIMÓN"->505f to 1380f;"FOQUE"->553f to 850f;"VELA MAYOR"->465f to 1040f;else->error(previous)
-        }
         rule.mainClock.autoAdvance=false
         try {
-            rule.onNodeWithTag("parts_field").performTouchInput{click(Offset((x-66f)/879f*center.x*2f,(y-589f)/899f*center.y*2f))}
+            rule.onNodeWithTag("parts_field").tapDiagramPoint(partPoint(previous))
             rule.mainClock.advanceTimeBy(100)
             rule.onNodeWithText("← Inicio").performClick()
             rule.mainClock.advanceTimeBy(100)

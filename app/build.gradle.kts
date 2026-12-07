@@ -7,6 +7,7 @@ val generatedVelaAssets = layout.buildDirectory.dir("generated/velaAssets")
 val prepareVelaAssets by tasks.registering(Exec::class) {
     val script = rootProject.file("scripts/prepare_audio_assets.py")
     inputs.file(script)
+    inputs.file(rootProject.file("design/VELA_M03_HANDOVER_v1.0.0.zip"))
     inputs.dir("src/main/assets")
     inputs.dir("src/main/audio_library")
     outputs.dir(generatedVelaAssets)
@@ -25,8 +26,8 @@ android {
         minSdk = 24
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 9
-        versionName = "0.3.6-stabilization"
+        versionCode = 10
+        versionName = "0.3.7-integration"
     }
     buildTypes {
         debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }

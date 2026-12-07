@@ -16,12 +16,22 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "app/src/main/assets"
 LIBRARY = ROOT / "app/src/main/audio_library"
 TERMS = set("proa popa babor estribor timon foque vela_mayor casco orza botavara mastil".split())
+TERMS.update({"cenida", "traves", "largo", "empopada"})
 ACTIVE_EVENTS = {"answer.correct", "answer.wrong", "seagull.ups", "seagull.streak", "mission.complete", "legacy.race.wrong"}
 ART_PACKS = {
     "vela_parts_assets_v2.zip": {"boat.webp", "reaction_error.webp", "reaction_streak.webp", "reaction_finish.webp"},
     "vela_parts_side_assets.zip": {"boat_side.webp"},
     "vela_regata_assets.zip": {"regata.webp", "ups.webp"},
 }
+M03_HANDOVER = ROOT / "design/VELA_M03_HANDOVER_v1.0.0.zip"
+M03_GRAPHICS = (
+    "background_optimized.webp",
+    "boats_ring.webp",
+    "wind_circle.webp",
+    "wind_arrows.webp",
+    "layers.json",
+    "hit_zones.json",
+)
 CATEGORIES = {"voice", "characters", "interface", "feedback", "rewards", "ambience"}
 MAX_CLIP_BYTES = 1_000_000
 MAX_AUDIO_BYTES = 4_000_000
@@ -71,7 +81,26 @@ def read_clip(clip, name, library, assets):
     validate_ogg(data, name)
     return data
 
+def mission_art(assets=ASSETS):
+    """Return only the selected runtime artwork that matches the M03 handover."""
+    with zipfile.ZipFile(M03_HANDOVER) as handover:
+        checksums = {}
+        for line in handover.read("SHA256SUMS.txt").decode("utf-8").splitlines():
+            digest, entry = line.split(maxsplit=1)
+            checksums[entry.removeprefix("./")] = digest
+        files = {}
+        for name in M03_GRAPHICS:
+            path = "missions/m03/" + name
+            entry = "runtime/graphics/" + name
+            approved = handover.read(entry)
+            require(sha(approved) == checksums[entry], f"M03 handover checksum mismatch: {name}")
+            data = (assets / path).read_bytes()
+            require(data == approved, f"M03 artwork differs from handover: {path}")
+            files[path] = data
+    return files
+
 def prepare(library=LIBRARY, assets=ASSETS, output=None, require_licensed=False):
+    graphics = mission_art(assets)
     m = json.loads((library / "audio_manifest.json").read_text(encoding="utf-8"))
     require(m["schema"] == 1 and m["planned_language_count"] == 4, "Unknown audio manifest schema")
     voices, events, clips = m["voices"], m["events"], m["clips"]
@@ -130,10 +159,11 @@ def prepare(library=LIBRARY, assets=ASSETS, output=None, require_licensed=False)
                     data = src.read(name)
                     require(data[:4] == b"RIFF" and data[8:12] == b"WEBP", f"Invalid WebP: {name}")
                     dst.writestr(name, data)
-        for path, data in packed.items():
-            p = output / path
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_bytes(data)
+        for files in (graphics, packed):
+            for path, data in files.items():
+                p = output / path
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(data)
         (output / "audio/audio_manifest.json").write_text(json.dumps(runtime, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Audio: {len(out)} selected clip IDs, {len(packed)} unique OGG files, {sum(len(x) for x in packed.values())} bytes; {len(pending)} unverified rights (preview only)")
     return runtime, packed, pending

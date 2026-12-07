@@ -180,7 +180,7 @@ private fun GameScreen(cards:List<CardData>) {
     fun go(route:AppRoute) { routeName=route.name }
     fun home(){detailId=null;selectedMissionId=null;restartMissionId=null;go(AppRoute.HOME)}
     fun catalogue(){selectedMissionId=null;restartMissionId=null;go(AppRoute.CATALOGUE)}
-    fun openMission(mission:PartsMission,fresh:Boolean=false) {
+    fun openMission(mission:TrainingMission<*>,fresh:Boolean=false) {
         if(trainingStore.select(mission)){selectedMissionId=mission.storageKey;restartMissionId=if(fresh)mission.storageKey else null;go(AppRoute.MISSION)}
     }
     val art=remember{readArt(context)}
@@ -224,9 +224,13 @@ private fun GameScreen(cards:List<CardData>) {
         // Keep old activeMission compatibility for installed preferences; explicit route wins.
         LaunchedEffect(mission){trainingStore.select(mission)}
         key(mission) {
-            PartsLesson(mission,trainingStore,audio,onHome=::home,onMissions=::catalogue,
-                onNext={trainingStore.nextMission(mission)?.let{openMission(it)}},
-                fresh=restartMissionId==mission.storageKey,onFreshStarted={restartMissionId=null})
+            val next: () -> Unit = { trainingStore.nextMission(mission)?.let { openMission(it) } }
+            val fresh = restartMissionId == mission.storageKey
+            val clearRestart: () -> Unit = { restartMissionId = null }
+            when (mission) {
+                is PartsMission -> PartsLesson(mission, trainingStore, audio, ::home, ::catalogue, next, fresh, clearRestart)
+                M03Mission -> CoursesLesson(trainingStore, audio, ::home, ::catalogue, next, fresh, clearRestart)
+            }
         }
         return
     }

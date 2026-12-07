@@ -35,7 +35,7 @@ restore_display() {
     adb shell settings put system font_scale 1.0 || true
 }
 trap restore_display EXIT
-gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.velaelina.cards.AdaptiveNavigationTest || compact_status=$?
+gradle --no-daemon :app:connectedDebugAndroidTest --rerun || compact_status=$?
 mkdir -p qa-reports/compact
 if [[ -d app/build/reports/androidTests/connected ]]; then
     cp -r app/build/reports/androidTests/connected/. qa-reports/compact/

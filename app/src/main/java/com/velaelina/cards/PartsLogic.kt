@@ -11,7 +11,6 @@ internal enum class BoatPart(val word: String) {
     val taskId: String get() = "parts." + voiceId
 }
 internal data class BoatHit(val part: BoatPart?)
-internal data class PartsFeedback(val correct: Boolean, val x: Float, val y: Float, val reaction: GameReaction? = null)
 
 // Distance to a visible rounded segment of the supplied illustration.
 private fun nearSegment(px:Float,py:Float,ax:Float,ay:Float,bx:Float,by:Float,r:Float):Boolean {
@@ -48,15 +47,28 @@ internal fun boatHit(x: Float, y: Float): BoatHit? {
 
 /** The same lesson engine runs a new mission by changing only this catalogue. */
 internal enum class PartsMission(
-    val storageKey:String, val art:String, val aspectRatio:Float, val parts:List<BoatPart>,
-    val prerequisites:Set<String>, val taskPrefix:String, val titleRes:Int, val diagramRes:Int,
+    override val storageKey:String, val art:String, val aspectRatio:Float, val parts:List<BoatPart>,
+    override val prerequisites:Set<String>, val taskPrefix:String, override val titleRes:Int, val diagramRes:Int,
     val archives:List<String>, val hitMap:(Float,Float)->BoatHit?
-) {
+) : TrainingMission<BoatPart> {
     TOP("top","boat.webp",879f/899f,listOf(BoatPart.PROA,BoatPart.POPA,BoatPart.BABOR,BoatPart.ESTRIBOR,BoatPart.TIMON,BoatPart.FOQUE,BoatPart.VELA_MAYOR),emptySet(),"parts.",R.string.mission_top_title,R.string.parts_diagram,listOf("vela_parts_assets_v2.zip"),::boatHit),
     SIDE("side","boat_side.webp",1208f/1302f,listOf(BoatPart.FOQUE,BoatPart.VELA_MAYOR,BoatPart.CASCO,BoatPart.ORZA,BoatPart.BOTAVARA,BoatPart.MASTIL),setOf("top"),"parts.side.",R.string.mission_side_title,R.string.parts_side_diagram,listOf("vela_parts_assets_v2.zip","vela_parts_side_assets.zip"),::sideBoatHit);
 
-    fun taskId(part:BoatPart):String = taskPrefix+part.name.lowercase(java.util.Locale.ROOT)
-    val required:Set<String> get() = parts.map{taskId(it)}.toSet()
+    override fun taskId(question: BoatPart): String = taskPrefix + question.voiceId
+    override val required: Set<String> get() = parts.map(::taskId).toSet()
+    override fun encode(question: BoatPart): String = question.name
+    override fun decode(token: String): BoatPart? = parts.firstOrNull { it.name == token }
+    override fun validOrder(order: List<BoatPart>): Boolean =
+        order.size == parts.size && order.toSet() == parts.toSet()
+
+    override fun newOrder(previous: List<BoatPart>): List<BoatPart> =
+        partsQuestions(candidates = parts, previous = previous)
+
+    override fun legacyOrder(previous: List<BoatPart>, completed: Set<String>): List<BoatPart> {
+        val (correct, remaining) = parts.partition { taskId(it) in completed }
+        val known = previous.filter { it in remaining }.distinct()
+        return correct + known + remaining.filterNot { it in known }.shuffled()
+    }
     fun hit(x:Float,y:Float):BoatHit? = hitMap(x,y)
 }
 internal val PARTS_TASK_IDS get() = PartsMission.TOP.required
@@ -78,39 +90,26 @@ internal fun partsQuestions(
     return shuffled
 }
 
-internal data class PartsState(
-    val questions: List<BoatPart> = partsQuestions(),
-    val progress: GameProgress = GameProgress(),
-    val index: Int = 0,
-    val feedback: PartsFeedback? = null,
-    val series: AnswerSeries = AnswerSeries(),
-    val mission:PartsMission = PartsMission.TOP,
-    val attemptId:String? = null,
-    val revision:Int = 0
-) {
-    val current get() = questions.getOrNull(index)
-    val lives get() = progress.lives
-    val stars get() = progress.stars
-    val done get() = feedback == null && (progress.exhausted || current == null)
-    val won get() = done && !progress.exhausted && current == null && progress.mastered(mission.required)
-    fun answer(hit: BoatHit?, x: Float, y: Float): PartsState {
-        val task = current ?: return this
-        if (hit == null || done || feedback != null) return this
-        val correct = hit.part == task
-        val nextProgress = GameRules.answer(progress,mission.taskId(task),correct,mission.required)
-        val completed = correct && index == questions.lastIndex && nextProgress.mastered(mission.required)
-        val (nextSeries,reaction) = series.accept(correct,completed)
-        return copy(progress = nextProgress,series=nextSeries,revision=revision+1,
-            feedback = PartsFeedback(correct,x,y,reaction))
-    }
-    fun advance(): PartsState {
-        val f = feedback ?: return this
-        return copy(index = index + if(f.correct) 1 else 0, feedback = null)
-    }
-    companion object {
-        fun resume(progress:GameProgress,previous:List<BoatPart> = emptyList(),mission:PartsMission=PartsMission.TOP):PartsState =
-            PartsState(questions=if(progress.exhausted) emptyList() else partsQuestions(candidates=mission.parts.filterNot { mission.taskId(it) in progress.completed },previous=previous),progress=progress,mission=mission)
-        fun practice(progress:GameProgress,previous:List<BoatPart> = emptyList(),mission:PartsMission=PartsMission.TOP):PartsState =
-            PartsState(questions=partsQuestions(candidates=mission.parts,previous=previous),progress=GameRules.newAttempt(progress),mission=mission)
-    }
+internal typealias PartsState = TrainingAttempt<BoatPart>
+
+internal fun PartsState(questions: List<BoatPart>, progress: GameProgress = GameProgress()): PartsState =
+    TrainingAttempt(PartsMission.TOP, questions, progress)
+
+internal fun PartsState.answer(hit: BoatHit?, x: Float, y: Float): PartsState =
+    if (hit == null) this else answer(hit.part == current, x, y)
+
+internal fun TrainingAttempt.Companion.resume(
+    progress: GameProgress,
+    previous: List<BoatPart> = emptyList(),
+    mission: PartsMission = PartsMission.TOP,
+): PartsState {
+    val remaining = mission.parts.filterNot { mission.taskId(it) in progress.completed }
+    val order = if (progress.exhausted) emptyList() else partsQuestions(candidates = remaining, previous = previous)
+    return TrainingAttempt(mission, order, progress)
 }
+
+internal fun TrainingAttempt.Companion.practice(
+    progress: GameProgress,
+    previous: List<BoatPart> = emptyList(),
+    mission: PartsMission = PartsMission.TOP,
+): PartsState = TrainingAttempt(mission, mission.newOrder(previous), GameRules.newAttempt(progress))

@@ -16,7 +16,11 @@
       "casco": "voice.es.casco",
       "orza": "voice.es.orza",
       "botavara": "voice.es.botavara",
-      "mastil": "voice.es.mastil"
+      "mastil": "voice.es.mastil",
+      "cenida": "voice.es.cenida",
+      "traves": "voice.es.traves",
+      "largo": "voice.es.largo",
+      "empopada": "voice.es.empopada"
     }
   },
   "events": {
@@ -241,6 +245,66 @@
         "identifier": "UNKNOWN",
         "source": "repository:vela_regata_assets.zip#ups.ogg",
         "notes": "Original owner-provided race pack; provenance and rights evidence pending."
+      },
+      "volume": 1
+    },
+    "voice.es.cenida": {
+      "source": {
+        "file": "voice/es/cenida.ogg",
+        "sha256": "62df4edcce7d4ae71a607f13612b2e94b042ec571921e2fc7e904882c6721a2a"
+      },
+      "category": "voice",
+      "license": {
+        "status": "unverified",
+        "identifier": "eSpeak-output-free-use",
+        "source": "https://sourceforge.net/p/espeak/discussion/538920/thread/c6944a60/",
+        "notes": "Native eSpeak 1.48.15 es-la formant voice, no MBROLA. Author confirms freely usable speech output (2009-07-01 and 2013-04-04); final approval and rights record review pending. Engine not distributed.",
+        "evidence": "https://sourceforge.net/p/espeak/discussion/538920/thread/c6944a60/"
+      },
+      "volume": 1
+    },
+    "voice.es.traves": {
+      "source": {
+        "file": "voice/es/traves.ogg",
+        "sha256": "be84a9229d4d5f97988ff8260f46b13459bff7bb3c59019fd85643c4075ce878"
+      },
+      "category": "voice",
+      "license": {
+        "status": "unverified",
+        "identifier": "eSpeak-output-free-use",
+        "source": "https://sourceforge.net/p/espeak/discussion/538920/thread/c6944a60/",
+        "notes": "Native eSpeak 1.48.15 es-la formant voice, no MBROLA. Author confirms freely usable speech output (2009-07-01 and 2013-04-04); final approval and rights record review pending. Engine not distributed.",
+        "evidence": "https://sourceforge.net/p/espeak/discussion/538920/thread/c6944a60/"
+      },
+      "volume": 1
+    },
+    "voice.es.largo": {
+      "source": {
+        "file": "voice/es/largo.ogg",
+        "sha256": "281e3a1536a00f78da6887f40de4d6e45657f1efbd588cd13e0da10f7d7cd7dc"
+      },
+      "category": "voice",
+      "license": {
+        "status": "unverified",
+        "identifier": "eSpeak-output-free-use",
+        "source": "https://sourceforge.net/p/espeak/discussion/538920/thread/c6944a60/",
+        "notes": "Native eSpeak 1.48.15 es-la formant voice, no MBROLA. Author confirms freely usable speech output (2009-07-01 and 2013-04-04); final approval and rights record review pending. Engine not distributed.",
+        "evidence": "https://sourceforge.net/p/espeak/discussion/538920/thread/c6944a60/"
+      },
+      "volume": 1
+    },
+    "voice.es.empopada": {
+      "source": {
+        "file": "voice/es/empopada.ogg",
+        "sha256": "8dce746f0dcea95953832649c1accb73ce91dae2cd4465d9c6094b07704d421c"
+      },
+      "category": "voice",
+      "license": {
+        "status": "unverified",
+        "identifier": "eSpeak-output-free-use",
+        "source": "https://sourceforge.net/p/espeak/discussion/538920/thread/c6944a60/",
+        "notes": "Native eSpeak 1.48.15 es-la formant voice, no MBROLA. Author confirms freely usable speech output (2009-07-01 and 2013-04-04); final approval and rights record review pending. Engine not distributed.",
+        "evidence": "https://sourceforge.net/p/espeak/discussion/538920/thread/c6944a60/"
       },
       "volume": 1
     }

@@ -17,39 +17,37 @@ class GameJourneyTest {
 
     private var injectedPoint = Offset.Zero
 
-    private fun tapPart(word:String) {
-        val side=GameProgressStore(rule.activity.applicationContext).activeMission()==PartsMission.SIDE
-        if(side) {
-            val (x,y)=when(word){
-                "FOQUE" -> 450f to 380f
-                "VELA MAYOR" -> 260f to 325f
-                "CASCO" -> 300f to 510f
-                "ORZA" -> 330f to 575f
-                "BOTAVARA" -> 210f to 444f
-                "MÁSTIL" -> 374f to 175f
-                else -> error("Unexpected side term: $word")
-            }
-            rule.onNodeWithTag("parts_field").performTouchInput {
-                injectedPoint = Offset(x/592f*center.x*2f,y/638f*center.y*2f)
-                click(injectedPoint)
-            }
-            rule.waitForIdle();return
-        }
-        val (px,py)=when(word){
-            "PROA" -> 505f to 700f
-            "POPA" -> 435f to 1306f
-            "BABOR" -> 363f to 1090f
-            "ESTRIBOR" -> 648f to 1090f
-            "TIMÓN" -> 505f to 1380f
-            "FOQUE" -> 553f to 850f
-            "VELA MAYOR" -> 465f to 1040f
-            else -> error("Unexpected term: $word")
-        }
-        rule.onNodeWithTag("parts_field").performTouchInput {
-            injectedPoint = Offset((px-66f)/879f*center.x*2f,(py-589f)/899f*center.y*2f)
-                click(injectedPoint)
-        }
+    private fun tapPart(word: String) {
+        val side = GameProgressStore(rule.activity.applicationContext).activeMission() == PartsMission.SIDE
+        injectedPoint = rule.onNodeWithTag("parts_field").tapDiagramPoint(partPoint(word, side))
         rule.waitForIdle()
+    }
+
+    @Test fun G04_popaAfterThreeAcceptedAnswersRetainsAllHearts() {
+        val prefs = rule.activity.getSharedPreferences("vela_progress", Context.MODE_PRIVATE)
+        // Restore the exact progress and pending order from CI #18 just before POPA.
+        rule.runOnIdle {
+            check(prefs.edit().clear().putBoolean("training_migrated_v2", true)
+                .putInt("training_lives_v2", 3)
+                .putStringSet("training_attempt_tasks_v2", setOf("parts.vela_mayor", "parts.timon", "parts.foque"))
+                .putInt("training_schema", 4)
+                .putString("training_attempt_id_v4", "popa-regression")
+                .putInt("training_revision_v4", 3)
+                .putInt("training_cursor_v4", 3)
+                .putString("training_order_v4", "VELA_MAYOR,TIMON,FOQUE,POPA,PROA,ESTRIBOR,BABOR")
+                .commit())
+        }
+        rule.activityRule.scenario.recreate()
+        rule.onNodeWithTag("home_play").performClick()
+        rule.onNodeWithTag("mission_top").performClick()
+        assertEquals("POPA", word())
+        tapPart("POPA")
+        rule.mainClock.advanceTimeBy(800)
+        assertEquals(3, progress().lives)
+        assertEquals(4, progress().stars)
+        assertEquals(0, progress().permanentStars)
+        assertEquals(4, prefs.getInt("training_revision_v4", -1))
+        assertEquals("PROA", word())
     }
     private fun diagnosticState(): String {
         val prefs = rule.activity.getSharedPreferences("vela_progress", Context.MODE_PRIVATE)
@@ -105,14 +103,16 @@ class GameJourneyTest {
         return order
     }
     private fun failAttempt() {
+        val mission = GameProgressStore(rule.activity.applicationContext).activeMission() as PartsMission
         repeat(progress().lives) {
-            val wrong=GameProgressStore(rule.activity.applicationContext).activeMission().parts.first{it.word!=word()}.word
+            val current = word()
+            val wrong = mission.parts.first { it.word != current }.word
             tapPart(wrong)
             rule.mainClock.advanceTimeBy(1800)
             rule.waitForIdle()
         }
         rule.onNodeWithText("¡Inténtalo de nuevo!").assertIsDisplayed()
-        rule.onNodeWithText("Estrellas de la misión: 0/${GameProgressStore(rule.activity.applicationContext).activeMission().parts.size}").assertIsDisplayed()
+        rule.onNodeWithText("Estrellas de la misión: 0/${mission.parts.size}").assertIsDisplayed()
         rule.onNodeWithText("Nuevas estrellas: +0").assertIsDisplayed()
         assertEquals(0,progress().lives);assertEquals(0,progress().stars)
     }
@@ -131,6 +131,7 @@ class GameJourneyTest {
         assertTrue(play.bottom <= regata.top)
         assertTrue(kotlin.math.abs((play.left+play.right).value/2-(art.left+art.right).value/2)<2f)
         rule.onNodeWithTag("home_play").performClick()
+        rule.onNodeWithTag("mission_courses").assertIsNotEnabled()
         rule.onNodeWithTag("mission_top").performClick()
         assertEquals(3,progress().lives)
         assertEquals(0,progress().stars)
@@ -205,7 +206,7 @@ class GameJourneyTest {
         rule.onNodeWithText("¡MISIÓN CUMPLIDA!").assertIsDisplayed()
         rule.onNodeWithText("Nuevas estrellas: +6").assertIsDisplayed()
         assertEquals(13,progress().permanentStars)
-        rule.onNodeWithTag("next_mission").assertDoesNotExist()
+        rule.onNodeWithTag("next_mission").assertIsEnabled()
         rule.onNodeWithText("Practicar otra vez").performClick()
         completeRound(6)
         assertEquals(13,progress().permanentStars)
@@ -219,7 +220,8 @@ class GameJourneyTest {
         rule.onNodeWithText("← Inicio").performClick()
         rule.onNodeWithText("Estrellas conseguidas: 13").assertExists()
         rule.onNodeWithTag("home_play").performClick()
-        rule.onNodeWithTag("mission_side").performClick()
+        rule.onNodeWithTag("mission_courses").performScrollTo().assertIsEnabled()
+        rule.onNodeWithTag("mission_side").performScrollTo().performClick()
         rule.onNodeWithText("Estrellas de la misión: 0/6").assertIsDisplayed()
         rule.onNodeWithText("Empezar de nuevo").performClick()
         assertEquals(3,progress().lives);assertEquals(0,progress().stars)

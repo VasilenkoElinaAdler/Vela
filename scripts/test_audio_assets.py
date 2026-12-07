@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
-from prepare_audio_assets import ASSETS, LIBRARY, ART_PACKS, prepare
+from prepare_audio_assets import ASSETS, LIBRARY, ART_PACKS, M03_HANDOVER, prepare, mission_art
 
 class AudioAssetsTest(unittest.TestCase):
     def manifest(self):
@@ -69,6 +69,33 @@ class AudioAssetsTest(unittest.TestCase):
             self.assertEqual(updated["clips"]["fixture.replacement"]["sha256"],hashlib.sha256(new).hexdigest())
             self.assertFalse((out/"unselected.ogg").exists())
             self.assertEqual({x.name for x in (out/"audio/clips").iterdir()},{Path(x).name for x in packed})
+
+    def test_selected_m03_art_and_voices_match_handover(self):
+        graphics = {
+            "background_optimized.webp", "boats_ring.webp", "wind_circle.webp", "wind_arrows.webp",
+            "layers.json", "hit_zones.json",
+        }
+        with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(M03_HANDOVER) as handover:
+            out = Path(tmp) / "generated"
+            runtime, packed, _ = prepare(output=out)
+            artwork = out / "missions/m03"
+            self.assertEqual({file.name for file in artwork.iterdir()}, graphics)
+            for name in graphics:
+                self.assertEqual((artwork / name).read_bytes(), handover.read(f"runtime/graphics/{name}"))
+            for voice in ("cenida", "traves", "largo", "empopada"):
+                clip_id = runtime["voices"]["es"][voice]
+                clip = runtime["clips"][clip_id]
+                self.assertEqual(packed[clip["path"]], handover.read(f"runtime/audio/voice/es/{voice}.ogg"))
+                self.assertEqual(clip["license"]["status"], "unverified")
+
+    def test_modified_m03_artwork_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            assets = Path(tmp)
+            artwork = assets / "missions/m03"
+            shutil.copytree(ASSETS / "missions/m03", artwork)
+            (artwork / "hit_zones.json").write_text("{}")
+            with self.assertRaisesRegex(ValueError, "M03 artwork differs from handover"):
+                mission_art(assets)
 
     def test_unknown_license_incomplete_locale_and_wrong_hash_rejected(self):
         def voice(m):

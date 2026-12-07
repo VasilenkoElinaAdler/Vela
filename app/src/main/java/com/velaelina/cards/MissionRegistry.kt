@@ -28,12 +28,12 @@ internal class MissionGraph(val nodes:List<MissionNode>) {
     }
 }
 internal object MissionRegistry {
-    val missions=PartsMission.entries.toList()
+    val missions: List<TrainingMission<*>> = PartsMission.entries + M03Mission
     val graph=MissionGraph(missions.map{MissionNode(it.storageKey,it.prerequisites,it.required)})
     val taskIds=missions.flatMap{it.required}.toSet()
     fun find(id:String?)=missions.firstOrNull{it.storageKey==id}
-    fun unlocked(mission:PartsMission,earned:Set<String>)=graph.unlocked(mission.storageKey,earned)
-    fun next(mission:PartsMission,earned:Set<String>)=find(graph.next(mission.storageKey,earned))
+    fun unlocked(mission:TrainingMission<*>,earned:Set<String>)=graph.unlocked(mission.storageKey,earned)
+    fun next(mission:TrainingMission<*>,earned:Set<String>)=find(graph.next(mission.storageKey,earned))
 }
 
 internal enum class AppRoute { HOME, CATALOGUE, MISSION, ALBUM, LEGACY_RACE, LEGACY_RESULT;

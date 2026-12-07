@@ -73,6 +73,7 @@
     <string name="missions">Misiones</string>
     <string name="mission_top_title">1 · Partes del barco: vista desde arriba</string>
     <string name="mission_side_title">2 · Partes del barco: vista lateral</string>
+    <string name="mission_courses_title">Rumbos respecto al viento</string>
     <string name="mission_locked">Bloqueada</string>
     <string name="mission_in_progress">En progreso</string>
     <string name="mission_mastered">Completada</string>
