@@ -99,13 +99,50 @@ class AdditionalNavigationTest {
         assertEquals(3,GameProgressStore(context).load().lives)
     }
     @Test fun N13_albumRetainsScrollAndHome() {
-        seed { p->p.putStringSet("collected_v1",(1..30).map{String.format(java.util.Locale.ROOT,"VELA-%03d",it)}.toSet()) }
-        rule.onNodeWithText("Mi colección · 30/30").performScrollTo().performClick()
+        seed()
+        rule.onNodeWithText("Mi colección · 0/30").revealOnScreen().performClick()
         val last=rule.onNodeWithTag("card_VELA-030")
-        last.performScrollTo().assertIsDisplayed().performClick()
-        rule.onNodeWithText("Volver a la colección").revealOnScreen().performClick()
-        last.assertIsDisplayed()
+        last.revealOnScreen().assertIsDisplayed().assertIsNotEnabled()
+        rule.activityRule.scenario.recreate()
+        last.assertIsDisplayed().assertIsNotEnabled()
         rule.onNodeWithText("← Inicio").performClick()
         rule.onNodeWithTag("home_play").assertExists()
+    }
+
+    @Test fun REL29_02_freshCardsAndRegataRemainLocked() {
+        seed()
+        assertLockedCollectionAndRegata()
+    }
+
+    @Test fun REL29_02_legacyCardsRemainLockedAndHistoryIsPreserved() {
+        val collected = setOf("VELA-001", "VELA-030", "obsolete.card")
+        val discovered = collected + "VELA-015"
+        seed { editor ->
+            editor.putStringSet("collected_v1", collected)
+                .putStringSet("discovered_v1", discovered)
+                .putInt("wins_v1", 4)
+                .putInt("stars_v1", 12)
+        }
+
+        assertLockedCollectionAndRegata()
+        back()
+        rule.onNodeWithTag("home_play").assertExists()
+
+        val preferences = context.getSharedPreferences("vela_progress", Context.MODE_PRIVATE)
+        assertEquals(collected, preferences.getStringSet("collected_v1", null))
+        assertEquals(discovered, preferences.getStringSet("discovered_v1", null))
+        assertEquals(4, preferences.getInt("wins_v1", 0))
+        assertEquals(12, preferences.getInt("stars_v1", 0))
+    }
+
+    private fun assertLockedCollectionAndRegata() {
+        rule.onNodeWithTag("home_regata").revealOnScreen()
+            .assertTextEquals("Regata · Próximamente").assertIsNotEnabled()
+        rule.onNodeWithText("Mi colección · 0/30").revealOnScreen().performClick()
+        for (number in 1..30) {
+            val id = "VELA-${number.toString().padStart(3, '0')}"
+            rule.onNodeWithTag("card_$id").assertTextEquals("$id · Por descubrir")
+                .assertIsNotEnabled()
+        }
     }
 }
