@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
@@ -52,17 +53,13 @@ private fun ProgressSymbols(count:Int, maximum:Int, isHeart:Boolean) {
 
 
 @Composable
-internal fun ProgressHeader(progress: GameProgress, required: Set<String>) {
-    ProgressHeader(progress, required.size, required.count { it in progress.completed })
-}
-
-@Composable
-internal fun ProgressHeader(progress: GameProgress, total: Int, completed: Int = progress.stars) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+internal fun ProgressHeader(progress: GameProgress, total: Int) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
         ProgressSymbols(progress.lives,GameRules.INITIAL_HEARTS,true)
         // These slots show the actual lesson catalogue, not a global star cap.
         if (total in 2..10) {
-            ProgressSymbols(completed,total,false)
+            ProgressSymbols(progress.stars,total,false)
         }
         Text(stringResource(R.string.progress_attempt_stars,progress.stars,total),color=VelaPalette.Gold,fontSize=15.sp)
     }

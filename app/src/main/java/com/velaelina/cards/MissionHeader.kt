@@ -1,0 +1,109 @@
+package com.velaelina.cards
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+internal fun MissionHeader(
+    onHome: () -> Unit,
+    onMissions: () -> Unit,
+    progress: GameProgress? = null,
+    taskCount: Int = 0,
+    onListen: (() -> Unit)? = null,
+) {
+    Column(Modifier.fillMaxWidth().testTag("mission_header"), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        MissionNavigation(onHome, onMissions, showVoice = true, onListen = onListen)
+        if (progress != null) ProgressHeader(progress, taskCount)
+    }
+}
+
+@Composable
+internal fun MissionNavigation(
+    onHome: () -> Unit,
+    onMissions: (() -> Unit)? = null,
+    showVoice: Boolean = false,
+    onListen: (() -> Unit)? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NavigationButton(R.string.home, onHome, Modifier.weight(1f).testTag("mission_home"))
+        if (showVoice) {
+            val label = stringResource(R.string.parts_listen)
+            Button(
+                onClick = { onListen?.invoke() },
+                enabled = onListen != null,
+                modifier = Modifier.size(52.dp, 48.dp).testTag("mission_listen")
+                    .semantics { contentDescription = label },
+                contentPadding = PaddingValues(0.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = VelaPalette.Mint,
+                    contentColor = VelaPalette.Night,
+                    disabledContainerColor = VelaPalette.Purple,
+                    disabledContentColor = VelaPalette.Mint.copy(alpha = .55f),
+                ),
+            ) {
+                val ink = if (onListen != null) VelaPalette.Night else VelaPalette.Mint.copy(alpha = .55f)
+                Canvas(Modifier.size(24.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    val body = Path().apply {
+                        moveTo(w * .08f, h * .37f)
+                        lineTo(w * .30f, h * .37f)
+                        lineTo(w * .52f, h * .14f)
+                        lineTo(w * .52f, h * .86f)
+                        lineTo(w * .30f, h * .63f)
+                        lineTo(w * .08f, h * .63f)
+                        close()
+                    }
+                    drawPath(body, ink)
+                    for (reach in listOf(.27f, .43f)) {
+                        drawArc(ink, -48f, 96f, useCenter = false,
+                            topLeft = Offset(w * (.52f - reach), h * (.50f - reach)),
+                            size = Size(2 * w * reach, 2 * h * reach),
+                            style = Stroke(1.7.dp.toPx()))
+                    }
+                }
+            }
+        }
+        if (onMissions != null) {
+            NavigationButton(R.string.missions, onMissions, Modifier.weight(1f).testTag("missions_back"))
+        }
+    }
+}
+
+@Composable
+private fun NavigationButton(label: Int, onClick: () -> Unit, modifier: Modifier) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 48.dp),
+        border = BorderStroke(3.dp, VelaPalette.Pink),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = VelaPalette.Purple, contentColor = Color.White),
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+    ) {
+        Text(stringResource(label), fontSize = 19.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    }
+}

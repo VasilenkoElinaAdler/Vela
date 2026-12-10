@@ -27,6 +27,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -206,7 +209,7 @@ private fun GameScreen(cards:List<CardData>) {
     }
     fun start(){save(newSession(cards,knowledge));go(AppRoute.LEGACY_RACE)}
     val scroll=rememberScrollState()
-    val albumScroll=rememberScrollState()
+    val albumScroll=rememberLazyListState()
     LaunchedEffect(screen,session?.race?.index,session?.race?.lastWrong,detail){scroll.scrollTo(0)}
     BackHandler(enabled=screen!=AppRoute.HOME){
         if(screen==AppRoute.ALBUM && detail!=null)detailId=null
@@ -245,7 +248,42 @@ private fun GameScreen(cards:List<CardData>) {
             }
             Spacer(Modifier.height(8.dp))
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(if(screen==AppRoute.ALBUM && detail==null)albumScroll else scroll),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        if (screen == AppRoute.ALBUM && detail == null) {
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth().testTag("album_cards"),
+                state = albumScroll,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item(key = "collection_title") {
+                    Text(stringResource(R.string.collection, visibleCollected.size, cards.size),
+                        fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
+                }
+                categories.forEach { (key, label) ->
+                    val group = cards.filter { it.category == key }
+                    item(key = key) {
+                        Text(
+                            stringResource(label) + " · " + group.count { it.id in visibleCollected } + "/" + group.size,
+                            color = Lilac, fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    items(group, key = { it.id }) { card ->
+                        val collected = card.id in visibleCollected
+                        val found = card.approved && card.id in knowledge.discovered
+                        OutlinedButton(
+                            onClick = { detailId = card.id },
+                            enabled = collected,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("card_" + card.id),
+                        ) {
+                            Text(
+                                if (collected) "★ " + card.options[card.correct]
+                                else card.id + " · " + stringResource(if (found) R.string.discovered else R.string.locked),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            }
+        } else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(10.dp)){
             when(screen){
                 AppRoute.CATALOGUE,AppRoute.MISSION->Unit
                 AppRoute.HOME->{
@@ -319,15 +357,6 @@ private fun GameScreen(cards:List<CardData>) {
                         Text(selected.options[selected.correct],color=Mint,fontSize=19.sp)
                         Text(selected.explanation,fontSize=17.sp)
                         OutlinedButton(onClick={detailId=null}){Text(stringResource(R.string.back_album))}
-                    }else categories.forEach{(key,label)->
-                        val group=cards.filter{it.category==key}
-                        Text(stringResource(label)+" · "+group.count{it.id in visibleCollected}+"/"+group.size,color=Lilac,fontWeight=FontWeight.Bold)
-                        group.forEach{c->
-                            val collected=c.id in visibleCollected;val found=c.approved && c.id in knowledge.discovered
-                            OutlinedButton(onClick={detailId=c.id},enabled=collected,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("card_"+c.id)){
-                                Text(if(collected)"★ "+c.options[c.correct] else c.id+" · "+stringResource(if(found)R.string.discovered else R.string.locked),modifier=Modifier.fillMaxWidth())
-                            }
-                        }
                     }
                 }
             }

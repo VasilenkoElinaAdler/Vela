@@ -102,7 +102,8 @@ class AdditionalNavigationTest {
         seed()
         rule.onNodeWithText("Mi colección · 0/30").revealOnScreen().performClick()
         val last=rule.onNodeWithTag("card_VELA-030")
-        last.performScrollTo().assertIsDisplayed().assertIsNotEnabled()
+        rule.onNodeWithTag("album_cards").performScrollToNode(hasTestTag("card_VELA-030"))
+        last.assertIsDisplayed().assertIsNotEnabled()
         rule.activityRule.scenario.recreate()
         last.assertIsDisplayed().assertIsNotEnabled()
         rule.onNodeWithText("← Inicio").performClick()
@@ -141,6 +142,7 @@ class AdditionalNavigationTest {
         rule.onNodeWithText("Mi colección · 0/30").revealOnScreen().performClick()
         for (number in 1..30) {
             val id = "VELA-${number.toString().padStart(3, '0')}"
+            rule.onNodeWithTag("album_cards").performScrollToNode(hasTestTag("card_$id"))
             rule.onNodeWithTag("card_$id").assertTextEquals("$id · Por descubrir")
                 .assertIsNotEnabled()
         }

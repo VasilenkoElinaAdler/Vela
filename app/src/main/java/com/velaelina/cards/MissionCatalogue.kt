@@ -17,23 +17,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Shared navigation controls; same existing palette and typography. */
-@Composable
-internal fun MissionNavigation(onHome:()->Unit,onMissions:(()->Unit)?=null) {
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick=onHome,modifier=Modifier.weight(1f).heightIn(min=48.dp),
-            border=BorderStroke(3.dp,VelaPalette.Pink),
-            colors=ButtonDefaults.outlinedButtonColors(containerColor=VelaPalette.Purple,contentColor=Color.White)) {
-            Text(stringResource(R.string.home),fontSize=19.sp,fontWeight=FontWeight.Bold)
-        }
-        if(onMissions!=null) OutlinedButton(onClick=onMissions,modifier=Modifier.weight(1f).heightIn(min=48.dp).testTag("missions_back"),
-            border=BorderStroke(3.dp,VelaPalette.Pink),
-            colors=ButtonDefaults.outlinedButtonColors(containerColor=VelaPalette.Purple,contentColor=Color.White)) {
-            Text(stringResource(R.string.missions),fontSize=19.sp,fontWeight=FontWeight.Bold)
-        }
-    }
-}
-
 @Composable
 internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(TrainingMission<*>)->Unit,onRestart:(TrainingMission<*>)->Unit) {
     var reset by remember { mutableStateOf<TrainingMission<*>?>(null) }

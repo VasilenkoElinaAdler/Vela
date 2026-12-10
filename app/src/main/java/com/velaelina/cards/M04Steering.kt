@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
@@ -44,17 +45,21 @@ internal fun SteeringScreen(
         Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        MissionNavigation(onHome, onMissions)
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .border(3.dp, VelaPalette.Pink).padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            ProgressHeader(GameProgress(), total = 4)
-            Text(stringResource(R.string.m04_steer_prompt), color = VelaPalette.Gold,
-                fontSize = 24.sp, textAlign = TextAlign.Center)
-            SteeringField(heading, rudder, targetHeading, Modifier.widthIn(max = 400.dp).fillMaxWidth())
+        MissionHeader(onHome, onMissions, GameProgress(), taskCount = 4)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val headerSpace = (91f * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp
+            val fieldWidth = ((maxHeight - headerSpace).coerceAtLeast(220.dp) * (767f / 1014f))
+                .coerceAtMost(400.dp)
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .border(3.dp, VelaPalette.Pink).padding(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Text(stringResource(R.string.m04_steer_prompt), color = VelaPalette.Gold,
+                    fontSize = 24.sp, textAlign = TextAlign.Center)
+                SteeringField(heading, rudder, targetHeading, Modifier.widthIn(max = fieldWidth).fillMaxWidth())
+            }
         }
     }
 }
@@ -72,7 +77,7 @@ private fun SteeringField(heading: Float, rudder: Float, targetHeading: Float, m
             drawAnchoredLayer(background, Offset.Zero, Offset.Zero, 767f / background.width, 1014f / background.height)
             drawAnchoredLayer(target, steeringTargetAt(targetHeading), Offset(123.5f, 125f), 156f / 251f)
             rotate(heading, boatCenter) {
-                drawAnchoredLayer(hull, boatCenter, Offset(142f, 535f), 338f / 564f)
+                drawAnchoredLayer(hull, neutralRudderPivot, Offset(142f, 535f), 338f / 564f)
                 rotate(rudder, neutralRudderPivot) {
                     drawAnchoredLayer(blade, neutralRudderPivot, Offset(32f, 209f), 102f / 209f)
                 }

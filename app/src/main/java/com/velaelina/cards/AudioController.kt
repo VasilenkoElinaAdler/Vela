@@ -96,6 +96,14 @@ internal class AudioController(context:Context) {
         prefs.edit().putBoolean("voice_enabled",value.voice).putBoolean("effects_enabled",value.effects).apply()
         if(channel?.let{!value.permits(it)}==true)stop()
     }
+    private val bundledClips by lazy {
+        runCatching { ctx.assets.list("audio/clips").orEmpty().toSet() }.getOrDefault(emptySet())
+    }
+
+    fun canPlayVoice(termId: String, language: String): Boolean =
+        settings.voice && library?.voice(termId, language)?.path?.substringAfterLast('/')
+            ?.let(bundledClips::contains) == true
+
     fun playVoice(termId:String,language:String):Boolean=play(library?.voice(termId,language),AudioPolicy.SPEECH)
     fun playEffect(event:String):Boolean=play(library?.effect(event),AudioPolicy.priority(event))
     private fun localFile(clip:AudioClip):File {

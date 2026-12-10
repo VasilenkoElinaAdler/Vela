@@ -89,14 +89,12 @@ internal fun TackChangeScreen(
         Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        MissionNavigation(onHome, onMissions)
+        MissionHeader(onHome, onMissions, progress, taskCount = 4)
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.m06_title), color = VelaPalette.Gold, fontSize = 18.sp)
-            ProgressHeader(progress, total = 4)
             Text(
                 stringResource(if (observed && !playing) R.string.m06_question else R.string.m06_observe),
                 color = VelaPalette.Gold, fontSize = 24.sp, textAlign = TextAlign.Center,
@@ -107,9 +105,6 @@ internal fun TackChangeScreen(
                     enabled = !playing && !progress.exhausted && progress.stars == 0,
                 ) {
                     Text(stringResource(if (observed) R.string.m06_replay else R.string.m06_play))
-                }
-                if (observed) {
-                    Button(onClick = {}, enabled = false) { Text(stringResource(R.string.parts_listen)) }
                 }
             }
             SailingExerciseField(

@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -53,7 +52,7 @@ internal fun <Q : Any> TrainingLesson(
         var confirmRestart by remember { mutableStateOf(false) }
         Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            MissionNavigation(onHome, onMissions)
+            MissionHeader(onHome, onMissions)
             Text(stringResource(mission.titleRes), color = VelaPalette.Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(stringResource(if (assetsReady) R.string.save_error else R.string.parts_asset_error))
             Button(onClick = onReload, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -107,10 +106,12 @@ internal fun <Q : Any> TrainingLesson(
         }
     }
 
+    val term = state.current?.let(voiceId)
+    val listen = term?.takeIf { !saveFailed && feedback == null && !state.done && audio.canPlayVoice(it, "es") }
     Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        MissionNavigation(onHome, onMissions)
-        Text(stringResource(mission.titleRes), fontSize = 18.sp, color = VelaPalette.Gold, fontWeight = FontWeight.Bold)
+        MissionHeader(onHome, onMissions, state.progress, mission.required.size,
+            onListen = listen?.let { id -> { audio.playVoice(id, "es") } })
         val fontScale = LocalDensity.current.fontScale
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val minBody = (500f * maxOf(1f, fontScale)).dp
@@ -118,7 +119,6 @@ internal fun <Q : Any> TrainingLesson(
             Column(Modifier.fillMaxWidth().then(scroll).height(maxOf(maxHeight, minBody))
                 .border(3.dp, VelaPalette.Pink).padding(horizontal = 12.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                ProgressHeader(state.progress, mission.required)
                 val body = Modifier.weight(1f).fillMaxWidth()
                 val question = state.current
                 when {
@@ -137,12 +137,6 @@ internal fun <Q : Any> TrainingLesson(
                     question != null -> {
                         Text(word(question), modifier = Modifier.testTag("parts_word"), color = VelaPalette.Gold,
                             fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-                        Button(onClick = { audio.playVoice(voiceId(question), "es") }, enabled = feedback == null,
-                            modifier = Modifier.heightIn(min = 49.dp).border(2.dp, Color.White, RoundedCornerShape(18.dp)),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = VelaPalette.Mint, contentColor = VelaPalette.Night)) {
-                            Text(stringResource(R.string.parts_listen), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        }
                         val prompt = when (feedback?.correct) {
                             true -> R.string.bravo
                             false -> R.string.ups

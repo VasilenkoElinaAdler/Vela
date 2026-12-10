@@ -59,17 +59,14 @@ internal fun CourseChangeScreen(audio: AudioController, onHome: () -> Unit, onMi
         Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        MissionNavigation(onHome, onMissions)
+        MissionHeader(onHome, onMissions, progress, taskCount = 8)
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.m05_title), color = VelaPalette.Gold, fontSize = 18.sp)
-            ProgressHeader(progress, total = 8)
             Text(stringResource(R.string.m05_question), color = VelaPalette.Gold,
                 fontSize = 24.sp, textAlign = TextAlign.Center)
-            Button(onClick = {}, enabled = false) { Text(stringResource(R.string.parts_listen)) }
             SailingExerciseField(
                 artwork, M03Course.LARGO, M03Course.CENIDA,
                 SailingPose(heading, opening), SailingPose(45f, null),
