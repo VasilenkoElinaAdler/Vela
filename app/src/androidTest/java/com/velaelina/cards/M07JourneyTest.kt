@@ -26,8 +26,10 @@ class M07JourneyTest {
         fun catalogue()=rule.onNodeWithTag("home_play").performScrollTo().performClick()
         fun entry()=rule.onNodeWithTag("mission_m07").performScrollTo()
         fun choose(setting:SailSetting) {
+            val revision=store.resumeAttempt(mission).revision
             val node=rule.onNodeWithTag("m07_choice_"+setting.name.lowercase())
             node.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+            rule.waitUntil(5000){store.resumeAttempt(mission).revision==revision+1}
             rule.mainClock.advanceTimeBy(2500L)
             rule.waitForIdle()
         }
@@ -53,13 +55,13 @@ class M07JourneyTest {
         assertEquals(1,restored.index)
         assertEquals(2,restored.lives)
         for(q in restored.questions.drop(1)) choose(q.pose.setting)
-        rule.onNodeWithText("Nuevas estrellas: +6").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Nuevas estrellas: +6").assertIsDisplayed()
         assertEquals(43,store.load(mission).permanentStars)
         assertTrue(MissionRegistry.graph.regataQualified(store.load(mission).earned))
-        rule.onNodeWithText("Practicar otra vez").performScrollTo().performClick()
+        rule.onNodeWithText("Practicar otra vez").assertIsDisplayed().performClick()
         val replay=store.resumeAttempt(mission)
         for(q in replay.questions) choose(q.pose.setting)
-        rule.onNodeWithText("Nuevas estrellas: +0").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Nuevas estrellas: +0").assertIsDisplayed()
         assertEquals(43,store.load(mission).permanentStars)
         rule.onNodeWithTag("mission_home").performClick()
         rule.onNodeWithTag("home_regata").performScrollTo().assertIsNotEnabled()
