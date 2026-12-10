@@ -21,14 +21,20 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
-private fun ProgressSymbols(count:Int, maximum:Int, isHeart:Boolean) {
+private fun ProgressSymbols(count:Int, maximum:Int, isHeart:Boolean, rowDensity:Int) {
     val label = stringResource(if(isHeart) R.string.progress_lives else R.string.progress_tasks, count, maximum)
     Canvas(Modifier.fillMaxWidth().testTag(if(isHeart)"progress_hearts" else "progress_stars").height(29.dp).clip(RoundedCornerShape(20.dp))
         .background(VelaPalette.Purple).semantics { contentDescription = label }) {
-        val r = minOf(size.width / maxOf(maximum,7) * .36f, size.height*.40f)
-        val step = if(maximum>1) (size.width-2*r)/ (maximum-1) else 0f
+        // Both rows share radius and outer visual span, not just Canvas width.
+        // Horizontal extrema of the existing symmetric paths: the heart cubic
+        // reaches 1.0116518*r (t=0.9340575); the star reaches sin(72°)*r.
+        val r = minOf(size.width / rowDensity * .36f, size.height*.40f)
+        val halfWidth = r * if (isHeart) 1.0116518f else .95105654f
+        val edgeInset = maxOf(1f, r*.06f)
+        val firstCenter = halfWidth + edgeInset
+        val step = if(maximum>1) (size.width-2*firstCenter)/(maximum-1) else 0f
         for(i in 0 until maximum) {
-            val x = if(maximum==1) size.width*.5f else r+step*i; val y = size.height*.5f
+            val x = if(maximum==1) size.width*.5f else firstCenter+step*i; val y = size.height*.5f
             val color = if(i<count) { if(isHeart) VelaPalette.Pink else VelaPalette.Gold } else VelaPalette.Muted
             val path = Path()
             if(isHeart) {
@@ -56,10 +62,11 @@ private fun ProgressSymbols(count:Int, maximum:Int, isHeart:Boolean) {
 internal fun ProgressHeader(progress: GameProgress, total: Int) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        ProgressSymbols(progress.lives,GameRules.INITIAL_HEARTS,true)
+        val rowDensity = maxOf(total,7)
+        ProgressSymbols(progress.lives,GameRules.INITIAL_HEARTS,true,rowDensity)
         // These slots show the actual lesson catalogue, not a global star cap.
         if (total in 2..10) {
-            ProgressSymbols(progress.stars,total,false)
+            ProgressSymbols(progress.stars,total,false,rowDensity)
         }
         Text(stringResource(R.string.progress_attempt_stars,progress.stars,total),color=VelaPalette.Gold,fontSize=15.sp)
     }
