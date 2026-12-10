@@ -32,9 +32,11 @@ class MissionAssetTest {
         assertEquals(lib.voice("proa","es"),lib.voice("proa","es-ES"))
         assertNull(lib.voice("proa","zz"))
         assertNull(lib.voice("invented","es"))
-        listOf("answer.correct","answer.wrong","seagull.ups","seagull.streak","mission.complete","legacy.race.wrong").forEach{event->
-            assertEquals(AudioChannel.EFFECTS,lib.effect(event)?.channel)
+        listOf("answer.correct","answer.wrong","seagull.ups","seagull.streak","mission.complete").forEach{event->
+            assertEquals(event,AudioChannel.EFFECTS,lib.effect(event)?.channel)
         }
+        assertNull("Retired prototype event must not be packaged",lib.effect("legacy.race.wrong"))
+        assertFalse(lib.clips.containsKey("legacy.race.wrong"))
         lib.clips.values.distinctBy{it.path}.forEach{clip->
             val data=context.assets.open(clip.path).use{it.readBytes()}
             assertEquals(clip.bytes,data.size)
