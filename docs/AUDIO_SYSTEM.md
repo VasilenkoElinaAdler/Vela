@@ -37,3 +37,7 @@ All previous sounds have incomplete provenance documentation; no invented licens
 | AUD08 | Original recordings still audible and naturalness not claimed | Actual Android decode; real-device/owner listening remains pending |
 
 No acceptance status upgraded before actual results. Candidate #13 failed on Android-test DpRect width/height compile; corrected in 5300a0184764a67c0095a4fb9d7ee41933c21d95 (only test bounds, no runtime behavior). Current CI reruns all stabilization tests. Existing 38-scenario matrix remains in force; these eight audio criteria extend it without replacing it. B01 signing compatibility unchanged; main remains 0.3.5. No APK until approved gates.
+
+## Decision 030 — common speech control (10.12.2026)
+
+The mission-wide central speaker replaces separate Escuchar buttons, not AudioController or Ajustes de sonido. See canonical UI-04 in PROJECT_CONTRACT.md and HDR04–HDR06 in ACCEPTANCE_MATRIX.csv. Only approved local task-specific speech is played; disabled/missing voice keeps the same visible slot without claiming playback. Preserve Decision 025 settings, priority, lifecycle cancellation, rights and offline requirements. M07's approved tutorial sequence and correct-term repetition apply only when M07 is separately integrated; do not change current catalogue or feedback policy.
