@@ -75,6 +75,7 @@
     <string name="m05_left">Dibujo de la izquierda</string>
     <string name="m05_right">Dibujo de la derecha</string>
     <string name="m05_wind">VIENTO</string>
+    <string name="m06_title">Cambios de amura</string>
     <string name="m06_observe">Observa el barco.</string>
     <string name="m06_question">¿Qué ha pasado por el viento:\nla proa o la popa?</string>
     <string name="m06_play">▶ Ver maniobra</string>

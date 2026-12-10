@@ -44,7 +44,7 @@ internal object M05FirstExercise {
     fun animatedPose(heading: Float, mirrored: Boolean): SailingPose {
         require(heading in END_HEADING..START_HEADING)
         // 135/75 -> 90/45 -> 45/15, fixed wind and the same two sail pivots.
-        return SailingPose(heading, (heading - END_HEADING) * (2f / 3f) + 15f, mirrored)
+        return SailingPose(heading, CourseChange.openingAt(heading), mirrored)
     }
     fun targetPose(mirrored: Boolean) = SailingPose(END_HEADING, null, mirrored)
     fun answerPose(correct: Boolean, mirrored: Boolean) =
