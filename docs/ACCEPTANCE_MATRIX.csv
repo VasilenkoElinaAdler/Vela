@@ -11,7 +11,7 @@ N09;NAV-07,GAME-02;P0;13 permanent, обе освоены;Проиграть п�
 N10;NAV-08,ARCH-06;P1;Тестовый fixture отсутствующего/повреждённого side pack;Вход в SIDE, возврат в TOP;"Локальная ошибка; TOP доступна; попытки сохранены";Integration + UI;"Не покрыто; all-or-nothing loader"
 N11;NAV-09;P0;Каталог, обе миссии, результат, карточка;Rotation/Activity recreation;"Восстановлен допустимый маршрут; сохранены данные";UI lifecycle;"Сейчас HOME; старый тест вручную Jugar"
 N12;NAV-09,TRY-05;P0;Незавершённая попытка каждой миссии;Force stop / cold start → Jugar → выбор;HOME, каталог, сохранённый выбранный вопрос/состояние;UI + storage;"Частично; порядок меняется"
-N13;NAV-10;P1;Коллекция с открытой карточкой в нижней части;Back / Volver / Inicio;"Прежняя позиция списка при возврате; Inicio HOME";UI fixture;"Не покрыто; scroll reset"
+N13;NAV-10;P1;Коллекция с открытой карточкой в нижней части;Back / Volver / Inicio;"Прежняя позиция списка при возврате; Inicio HOME";UI fixture;"CI #30: recreate end FAIL Default/Compact, middle/Inicio PASS; end-anchor fix и R03 реализованы в QA, повторный CI ожидается"
 T01;TRY-01,GAME-01;P0;Каждая новая доступная миссия;Jugar;"3 сердца, 0 provisional; permanent unchanged";Unit + UI;CI11 частично/пройдено
 T02;TRY-02,GAME-06;P0;Каждая миссия после принятой ошибки или ответа;Выход → Continuar;Тот же вопрос/порядок, здоровье и предварительные звёзды;UI + storage;"Частично; re-shuffle"
 T03;TRY-02;P0;Начатая попытка;Empezar de nuevo → отмена, затем подтверждение;"Отмена сохраняет; подтверждение 3/0 только выбранной попытки";UI + storage;Нет действия

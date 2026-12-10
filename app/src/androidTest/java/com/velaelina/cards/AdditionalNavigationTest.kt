@@ -1,5 +1,8 @@
 package com.velaelina.cards
 import android.content.Context
+import androidx.activity.compose.setContent
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -133,10 +136,16 @@ class AdditionalNavigationTest {
         val last=rule.onNodeWithTag("card_VELA-030")
         rule.onNodeWithTag("album_cards").performScrollToNode(hasTestTag("card_VELA-030"))
         last.assertIsDisplayed().assertIsNotEnabled()
+        val bottomBefore = last.fetchSemanticsNode().boundsInRoot.bottom
+        assertAlbumAtEnd()
         val before = albumEvidence("before recreate")
-        rule.activityRule.scenario.recreate()
-        assertAlbumRestored("card_VELA-030", before)
-        last.assertIsDisplayed().assertIsNotEnabled()
+        repeat(2) {
+            rule.activityRule.scenario.recreate()
+            assertAlbumRestored("card_VELA-030", before)
+            last.assertIsDisplayed().assertIsNotEnabled()
+            assertAlbumAtEnd()
+            assertEquals("End anchor changed", bottomBefore, last.fetchSemanticsNode().boundsInRoot.bottom, 1f)
+        }
         rule.onNodeWithText("← Inicio").performClick()
         rule.onNodeWithTag("home_play").assertExists()
     }
@@ -154,6 +163,61 @@ class AdditionalNavigationTest {
         assertAlbumRestored(tag, before)
         val topAfter = card.fetchSemanticsNode().boundsInRoot.top
         assertEquals("Visible card position changed", topBefore, topAfter, 1f)
+    }
+
+    private fun assertAlbumAtEnd() {
+        val axis = rule.onNodeWithTag("album_cards").fetchSemanticsNode()
+            .config[SemanticsProperties.VerticalScrollAxisRange]
+        assertEquals("Album must remain at its end", axis.maxValue(), axis.value(), 0.01f)
+    }
+
+    @Test fun N13_R03_openCardBackVolverAndInicio() {
+        // Only instrumentation gets these synthetic cards; packaged content stays locked.
+        val id = "QA-030"
+        val fixture = (1..30).map { number ->
+            CardData(
+                "QA-" + number.toString().padStart(3, '0'), "rules", 1,
+                "QA detail $number", listOf("QA answer", "B", "C", "D"), 0,
+                "QA explanation", approved = number == 30
+            )
+        }
+        seed { it.putStringSet("collected_v1", setOf(id)) }
+        try {
+            rule.runOnIdle {
+                rule.activity.setContent {
+                    MaterialTheme(colorScheme = darkColorScheme(), typography = VelaTypography) {
+                        GameScreen(fixture)
+                    }
+                }
+            }
+            rule.onNodeWithText("Mi colección · 1/30").revealOnScreen().performClick()
+            val tag = "card_$id"
+            rule.onNodeWithTag("album_cards").performScrollToNode(hasTestTag(tag))
+            val card = rule.onNodeWithTag(tag)
+            card.assertIsDisplayed().assertIsEnabled()
+            val top = card.fetchSemanticsNode().boundsInRoot.top
+            assertAlbumAtEnd()
+
+            card.performClick()
+            rule.onNodeWithText("QA detail 30").assertIsDisplayed()
+            back()
+            card.assertIsDisplayed().assertIsEnabled()
+            assertEquals("Back lost album position", top, card.fetchSemanticsNode().boundsInRoot.top, 1f)
+
+            card.performClick()
+            rule.onNodeWithText("Volver a la colección").revealOnScreen().performClick()
+            card.assertIsDisplayed().assertIsEnabled()
+            assertEquals("Volver lost album position", top, card.fetchSemanticsNode().boundsInRoot.top, 1f)
+
+            card.performClick()
+            rule.onNodeWithText("← Inicio").performClick()
+            rule.onNodeWithTag("home_play").assertExists()
+        } finally {
+            rule.runOnIdle {
+                context.getSharedPreferences("vela_progress", Context.MODE_PRIVATE)
+                    .edit().remove("collected_v1").commit()
+            }
+        }
     }
 
     @Test fun N13_R04_homeRemainsReachableAfterRecreate() {

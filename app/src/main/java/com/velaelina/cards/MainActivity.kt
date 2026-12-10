@@ -29,13 +29,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -163,8 +164,25 @@ private fun RaceTrack(race:Race) {
     }
 }
 
+// The standard index/offset restore can lose the last visible card when a bottom-aligned
+// LazyColumn is remeasured after Activity recreation (N13, both screen profiles).
+// Preserve the end anchor only if the list really reached its end; all other positions
+// keep the normal first-visible index and offset. No persistent progress data changes.
+private val AlbumScrollSaver = listSaver<LazyListState, Int>(
+    save = { state ->
+        val count = state.layoutInfo.totalItemsCount
+        val endIndex = if (count > 0 && state.canScrollBackward && !state.canScrollForward)
+            count - 1 else -1
+        listOf(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, endIndex)
+    },
+    restore = { saved ->
+        if (saved[2] >= 0) LazyListState(saved[2], 0)
+        else LazyListState(saved[0], saved[1])
+    },
+)
+
 @Composable
-private fun GameScreen(cards:List<CardData>) {
+internal fun GameScreen(cards:List<CardData>) {
     val context=LocalContext.current
     val prefs=remember{context.getSharedPreferences("vela_progress",Context.MODE_PRIVATE)}
     var knowledge by remember{mutableStateOf(Knowledge(
@@ -209,7 +227,7 @@ private fun GameScreen(cards:List<CardData>) {
     }
     fun start(){save(newSession(cards,knowledge));go(AppRoute.LEGACY_RACE)}
     val scroll=rememberScrollState()
-    val albumScroll=rememberLazyListState()
+    val albumScroll=rememberSaveable(saver = AlbumScrollSaver) { LazyListState() }
     LaunchedEffect(screen,session?.race?.index,session?.race?.lastWrong,detail){scroll.scrollTo(0)}
     BackHandler(enabled=screen!=AppRoute.HOME){
         if(screen==AppRoute.ALBUM && detail!=null)detailId=null
