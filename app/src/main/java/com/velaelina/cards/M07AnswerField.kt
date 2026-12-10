@@ -1,6 +1,7 @@
 package com.velaelina.cards
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
@@ -9,7 +10,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -17,9 +20,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** One image and three equal choices. The parent TrainingLesson owns attempts,
- * feedback and accepted-event persistence; this field never writes progress.
- * A spoken highlight is supplied only by the actual audio-playing callback.
+/** Native layout matching preview/Vela_M07_Screen_v0.1.2.png:
+ * one large framed image and one horizontal row of three equal choices.
+ * Parent TrainingLesson owns accepted-event persistence; this field never
+ * writes progress. Spoken highlight must come from actual playback events.
  */
 @Composable
 internal fun M07AnswerField(
@@ -29,39 +33,54 @@ internal fun M07AnswerField(
     onAnswer: (Boolean, Float, Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val frame = Color(0xFFAA78D9)
+    val fieldShape = RoundedCornerShape(18.dp)
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val width = minOf(maxWidth, maxHeight * (M07Geometry.WIDTH / M07Geometry.HEIGHT))
-            M07Field(question, Modifier.width(width))
+            M07Field(question, Modifier.width(width).clip(fieldShape).border(2.dp, frame, fieldShape))
         }
-        for ((index, choice) in SailSetting.entries.withIndex()) {
-            val selected = feedback != null &&
-                kotlin.math.abs(feedback.y - ((index + .5f) / SailSetting.entries.size)) < .01f
-            val borderColor = when {
-                selected && feedback?.correct == true -> VelaPalette.Correct
-                selected && feedback?.correct == false -> VelaPalette.Incorrect
-                feedback == null && spoken == choice -> VelaPalette.Mint
-                else -> VelaPalette.Lilac
-            }
-            OutlinedButton(
-                onClick = {
-                    if (feedback == null) onAnswer(question.accepts(choice), .5f,
-                        (index + .5f) / SailSetting.entries.size)
-                },
-                enabled = feedback == null,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .testTag("m07_choice_${choice.name.lowercase()}"),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(2.dp, borderColor),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = VelaPalette.Purple, contentColor = Color.White,
-                    disabledContainerColor = VelaPalette.Purple,
-                    disabledContentColor = VelaPalette.Lilac),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-            ) {
-                Text(stringResource(choice.labelRes), fontSize = 21.sp,
-                    fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            // Keep the longest label (INTERMEDIA) in one equal slot on compact screens.
+            val font = ((maxWidth.value - 16f) / 3f - 8f) / (6.6f * fontScale)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                for ((index, choice) in SailSetting.entries.withIndex()) {
+                    val selected = feedback != null &&
+                        kotlin.math.abs(feedback.x - ((index + .5f) / SailSetting.entries.size)) < .01f
+                    val speaking = feedback == null && spoken == choice
+                    val borderColor = when {
+                        selected && feedback?.correct == true -> Color(0xFF94F4B4)
+                        selected && feedback?.correct == false -> Color(0xFFFFB4C7)
+                        speaking -> Color(0xFFFFF0A4)
+                        else -> frame
+                    }
+                    val surface = when {
+                        selected && feedback?.correct == true -> Color(0xFF206946)
+                        selected && feedback?.correct == false -> Color(0xFF942E50)
+                        speaking -> Color(0xFF8954AA)
+                        else -> Color(0xFF64358F)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            if (feedback == null) onAnswer(question.accepts(choice),
+                                (index + .5f) / SailSetting.entries.size, .5f)
+                        },
+                        enabled = feedback == null,
+                        modifier = Modifier.weight(1f).heightIn(min = 58.dp)
+                            .testTag("m07_choice_${choice.name.lowercase()}"),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(2.dp, borderColor),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = surface, contentColor = Color.White,
+                            disabledContainerColor = surface, disabledContentColor = Color.White),
+                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
+                    ) {
+                        Text(stringResource(choice.labelRes), fontSize = font.coerceIn(10f,16f).sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+                    }
+                }
             }
         }
     }

@@ -44,6 +44,8 @@ class M07AnswerFieldTest {
             val bounds = nodes.map { it.getUnclippedBoundsInRoot() }
             assertTrue(bounds.all { (it.bottom-it.top).value >= 48f })
             assertTrue(bounds.all { kotlin.math.abs(((it.right-it.left)-(bounds[0].right-bounds[0].left)).value) <= 1f })
+            assertTrue(bounds.all { kotlin.math.abs((it.top-bounds[0].top).value) <= 1f })
+            assertTrue(bounds.zipWithNext().all { (left,right) -> left.right <= right.left })
             val before = events.size
             nodes[(expected[index]+1)%3].performClick()
             rule.runOnIdle { assertEquals(before+1,events.size); assertFalse(events.last()) }

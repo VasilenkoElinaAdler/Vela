@@ -1,3 +1,7 @@
+# M07 — exact approved row correction (10.12.2026)
+
+Reopened and visually inspected actual approved PNG preview/Vela_M07_Screen_v0.1.2.png and HTML CSS from handover ZIP. Corrected initial vertical candidate to the original three equal horizontal answer buttons, original field border and choice/feedback/highlight palette; no new artwork. Added adaptive font sizing, 58 dp minimum and independent same-row bounds assertions. Shared header unchanged. QA #40 tested preceding SHA only; this latest candidate requires a fresh run. No activation or audio rights changes.
+
 # M07 — Native answer field (10.12.2026)
 
 M07 six-state native catalogue/renderer already committed as `2ff70906b00f9063c645720119315c7b42adec19`, branch integration/m07, QA #37 running. Added reusable native answer field for all six poses, three equal ES options, answer callback using the existing TrainingFeedback contract, no progress writes or route activation. Added isolated instrumentation test for 6 × correct/wrong, equal widths and disabled answers during feedback. Vertical arrangement is a technical layout candidate to compare with approved PNG, not a new artwork approval. Full TrainingLesson attachment, exact audio sequence and physical screenshot review remain next; no temporary audio packaged. No changes to main, release gates, active registry or previous missions.
