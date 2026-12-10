@@ -32,14 +32,17 @@ internal class MissionGraph(val nodes:List<MissionNode>) {
         return if(i<0)null else nodes.drop(i+1).firstOrNull{unlocked(it.id,earned)}?.id
     }
 }
-internal object MissionRegistry {
-    val missions: List<TrainingMission<*>> = PartsMission.entries + M03Mission
+/** A single catalogue/graph implementation. The app always uses MissionRegistry;
+ * isolated instrumentation may supply a separate catalogue and preferences. */
+internal open class MissionSet(val missions: List<TrainingMission<*>>) {
     val graph=MissionGraph(missions.map{MissionNode(it.storageKey,it.prerequisites,it.required)})
     val taskIds=missions.flatMap{it.required}.toSet()
     fun find(id:String?)=missions.firstOrNull{it.storageKey==id}
     fun unlocked(mission:TrainingMission<*>,earned:Set<String>)=graph.unlocked(mission.storageKey,earned)
     fun next(mission:TrainingMission<*>,earned:Set<String>)=find(graph.next(mission.storageKey,earned))
 }
+
+internal object MissionRegistry : MissionSet(PartsMission.entries + listOf(M03Mission,M04Mission,M05Mission,M06Mission(M05Mission.storageKey),M07Mission("m06")))
 
 internal enum class AppRoute { HOME, CATALOGUE, MISSION, REGATA;
     fun back()=when(this){MISSION->CATALOGUE;CATALOGUE,REGATA->HOME;HOME->HOME}

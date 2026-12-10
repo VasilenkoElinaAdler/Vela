@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,94 +59,100 @@ internal enum class TackChangeExercise(
     }
 }
 
+/** Existing handover layout and review animation, now reused by the real
+ * TrainingLesson and legacy isolated preview. No progress is owned here.
+ * Phase timing/markers remain review candidates, not newly approved pedagogy.
+ */
 @Composable
-internal fun TackChangeScreen(
-    exercise: TackChangeExercise,
-    audio: AudioController,
-    onHome: () -> Unit,
-    onMissions: () -> Unit,
+internal fun TackChangeField(
+    exercise: TackChangeExercise, attemptId: String?, feedback: TrainingFeedback?,
+    blocked: Boolean, onAnswer: (Boolean, Float, Float) -> Unit, modifier: Modifier = Modifier,
 ) {
-    DisposableEffect(audio) { onDispose { audio.stop() } }
     val artwork = sailingArtwork()
-    val phase = remember(exercise) { Animatable(0f) }
-    var playing by remember(exercise) { mutableStateOf(false) }
-    var observed by remember(exercise) { mutableStateOf(false) }
-    val task = exercise.number.toString()
-    val required = remember(exercise) { setOf(task) }
-    var progress by remember(exercise) { mutableStateOf(GameProgress()) }
-
-    LaunchedEffect(playing, exercise) {
+    val phase = remember(exercise,attemptId) { Animatable(0f) }
+    var playing by remember(exercise,attemptId) { mutableStateOf(false) }
+    var observed by remember(exercise,attemptId) { mutableStateOf(false) }
+    val submit by rememberUpdatedState(onAnswer)
+    LaunchedEffect(playing,exercise,attemptId) {
         if (playing) {
             phase.snapTo(0f)
             delay(400L)
-            phase.animateTo(1f, tween(2800, easing = LinearEasing))
+            phase.animateTo(1f, tween(2800,easing=LinearEasing))
             delay(300L)
-            observed = true
-            playing = false
+            observed=true
+            playing=false
         }
     }
-
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        MissionHeader(onHome, onMissions, progress, taskCount = 4)
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                stringResource(if (observed && !playing) R.string.m06_question else R.string.m06_observe),
-                color = VelaPalette.Gold, fontSize = 24.sp, textAlign = TextAlign.Center,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(
-                    onClick = { observed = false; playing = true },
-                    enabled = !playing && !progress.exhausted && progress.stars == 0,
-                ) {
-                    Text(stringResource(if (observed) R.string.m06_replay else R.string.m06_play))
-                }
-            }
-            SailingExerciseField(
-                artwork, exercise.course, exercise.course, exercise.previewPose(phase.value),
-                exercise.previewPose(1f), reverseArrow = exercise.mirrored,
-            ) {
-                Text(stringResource(R.string.m05_choose), color = Color.White, textAlign = TextAlign.Center)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (choice in WindCrossing.entries) {
-                        OutlinedButton(
-                            onClick = {
-                                if (observed && !playing) {
-                                    val correct = choice == exercise.crossing
-                                    val next = GameRules.answer(progress, task, correct, required, awardOnCompletion = false)
-                                    if (next != progress) {
-                                        progress = next
-                                        audio.playEffect(AudioEvents.feedback(correct, null))
-                                        if (!correct) observed = false
-                                    }
-                                }
-                            },
-                            enabled = observed && !playing && !progress.exhausted && progress.stars == 0,
-                            modifier = Modifier.weight(1f),
-                            border = BorderStroke(1.5.dp, VelaPalette.Lilac),
-                            shape = RoundedCornerShape(14.dp),
-                            contentPadding = PaddingValues(4.dp),
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                SailingBoat(artwork, exercise.previewPose(1f), Modifier.fillMaxWidth())
-                                Text(stringResource(choice.labelRes), color = VelaPalette.Gold)
-                            }
+    LaunchedEffect(feedback) {
+        if (feedback?.correct==false) {
+            observed=false
+            phase.snapTo(0f)
+        }
+    }
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        horizontalAlignment=Alignment.CenterHorizontally,
+        verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(if (observed && !playing) R.string.m06_question else R.string.m06_observe),
+            color=VelaPalette.Gold,fontSize=24.sp,textAlign=TextAlign.Center)
+        Button(onClick={ observed=false;playing=true },
+            enabled=!playing && !blocked && feedback==null,
+            modifier=Modifier.heightIn(min=48.dp).testTag("m06_play")) {
+            Text(stringResource(if (observed) R.string.m06_replay else R.string.m06_play))
+        }
+        SailingExerciseField(artwork,exercise.course,exercise.course,exercise.previewPose(phase.value),
+            exercise.previewPose(1f),reverseArrow=exercise.mirrored) {
+            Text(stringResource(R.string.m05_choose),color=Color.White,textAlign=TextAlign.Center)
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                for ((i,choice) in WindCrossing.entries.withIndex()) {
+                    val selected=feedback!=null && kotlin.math.abs(feedback.x-(i+.5f)/2f)<.01f
+                    val ink=if(!selected) VelaPalette.Lilac else if(feedback?.correct==true) VelaPalette.Correct else VelaPalette.Incorrect
+                    OutlinedButton(onClick={
+                        if(observed&&!playing&&!blocked&&feedback==null) {
+                            observed=false // synchronous guard against two taps
+                            submit(choice==exercise.crossing,(i+.5f)/2f,.5f)
+                        }
+                    },enabled=observed&&!playing&&!blocked&&feedback==null,
+                        modifier=Modifier.weight(1f).heightIn(min=48.dp).testTag("m06_choice_"+choice.name.lowercase()),
+                        border=BorderStroke(1.5.dp,ink),shape=RoundedCornerShape(14.dp),
+                        contentPadding=PaddingValues(4.dp)) {
+                        Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                            SailingBoat(artwork,exercise.previewPose(1f),Modifier.fillMaxWidth())
+                            Text(stringResource(choice.labelRes),color=VelaPalette.Gold)
                         }
                     }
                 }
             }
-            if (progress.stars == 1) {
-                Text(stringResource(if (exercise.crossing == WindCrossing.PROA) R.string.m06_tack else R.string.m06_gybe),
-                    color = VelaPalette.Gold)
-            } else if (progress.exhausted) {
-                Text(stringResource(R.string.parts_no_lives), color = VelaPalette.Gold)
-            }
         }
+        if(feedback?.correct==true || blocked && observed) {
+            Text(stringResource(if(exercise.crossing==WindCrossing.PROA) R.string.m06_tack else R.string.m06_gybe),
+                color=VelaPalette.Gold)
+        }
+    }
+}
+
+@Composable
+internal fun TackChangeScreen(
+    exercise: TackChangeExercise,audio: AudioController,onHome: () -> Unit,onMissions: () -> Unit,
+) {
+    DisposableEffect(audio) { onDispose { audio.stop() } }
+    val task=exercise.number.toString()
+    val required=remember(exercise){setOf(task)}
+    var progress by remember(exercise){mutableStateOf(GameProgress())}
+    var feedback by remember(exercise){mutableStateOf<TrainingFeedback?>(null)}
+    LaunchedEffect(feedback) {
+        if(feedback?.correct==false) { delay(650L);feedback=null }
+    }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
+        verticalArrangement=Arrangement.spacedBy(7.dp)) {
+        MissionHeader(onHome,onMissions,progress,taskCount=4)
+        TackChangeField(exercise,null,feedback,progress.exhausted||progress.stars>0,
+            onAnswer={correct,x,y->
+                val next=GameRules.answer(progress,task,correct,required,awardOnCompletion=false)
+                if(next!=progress) {
+                    progress=next;feedback=TrainingFeedback(correct,x,y)
+                    audio.playEffect(AudioEvents.feedback(correct,null))
+                }
+            },modifier=Modifier.weight(1f).padding(8.dp))
+        if(progress.exhausted)Text(stringResource(R.string.parts_no_lives),color=VelaPalette.Gold)
     }
 }

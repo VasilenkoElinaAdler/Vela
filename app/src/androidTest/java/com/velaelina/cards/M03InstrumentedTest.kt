@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -76,6 +79,15 @@ class M03InstrumentedTest {
         rule.onNodeWithTag("home_play").performScrollTo().performClick()
         rule.onNodeWithTag("mission_courses").performScrollTo().assertIsEnabled().performClick()
         val initial = store.resumeAttempt(M03Mission)
+        val voice = rule.onNodeWithTag("mission_listen").assertIsDisplayed()
+        val headerBounds = rule.onNodeWithTag("mission_header").getUnclippedBoundsInRoot()
+        val homeBounds = rule.onNodeWithTag("mission_home").getUnclippedBoundsInRoot()
+        val missionsBounds = rule.onNodeWithTag("missions_back").getUnclippedBoundsInRoot()
+        val voiceBounds = voice.getUnclippedBoundsInRoot()
+        assertTrue(abs(((homeBounds.right-homeBounds.left) - (missionsBounds.right-missionsBounds.left)).value) <= 1f)
+        assertTrue(abs((voiceBounds.left + voiceBounds.right - headerBounds.left - headerBounds.right).value / 2f) <= 1f)
+        assertTrue(listOf(homeBounds, voiceBounds, missionsBounds).all { (it.right-it.left).value >= 48f && (it.bottom-it.top).value >= 48f })
+        rule.onNodeWithText("Escuchar").assertDoesNotExist()
         assertEquals(3, initial.lives)
         assertEquals(13, initial.progress.permanentStars)
         assertEquals(0, initial.stars)
@@ -109,6 +121,8 @@ class M03InstrumentedTest {
             rule.mainClock.advanceTimeBy(3500)
         }
         assertTrue(store.resumeAttempt(M03Mission).won)
+        voice.assertIsDisplayed().assertIsNotEnabled()
+        assertEquals(voiceBounds, voice.getUnclippedBoundsInRoot())
         rule.onNodeWithText("← Inicio").performClick()
         rule.onNodeWithText("Estrellas conseguidas: 21").assertExists()
     }
@@ -135,6 +149,7 @@ class M03InstrumentedTest {
         rule.activityRule.scenario.recreate()
         rule.onNodeWithTag("home_play").performScrollTo().performClick()
         rule.onNodeWithTag("mission_courses").performScrollTo().performClick()
+        rule.onNodeWithTag("mission_listen").assertIsDisplayed().assertIsNotEnabled()
         rule.onNodeWithTag("restart_unreadable_attempt").performClick()
         rule.onNodeWithText("Cancelar").performClick()
         assertEquals(corrupt, prefs.getString("training_order_v4_courses", null))

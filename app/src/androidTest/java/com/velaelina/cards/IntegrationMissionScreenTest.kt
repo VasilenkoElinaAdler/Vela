@@ -63,21 +63,30 @@ class IntegrationMissionScreenTest {
 
     @Test
     fun courseChangeShowsTwoChoicesAndDisablesUnavailableAudio() {
+        checkCourseChange(mirrored=false)
+    }
+
+    @Test
+    fun M05_G01_mirroredFirstExerciseUsesTheSameTwoChoices() {
+        checkCourseChange(mirrored=true)
+    }
+
+    private fun checkCourseChange(mirrored:Boolean) {
         val audio = AudioController(rule.activity)
         rule.runOnIdle {
             rule.activity.setContent {
                 MaterialTheme(colorScheme = darkColorScheme(), typography = VelaTypography) {
-                    CourseChangeScreen(audio, onHome = {}, onMissions = {})
+                    CourseChangeScreen(audio, onHome = {}, onMissions = {}, mirrored=mirrored)
                 }
             }
         }
         rule.onNodeWithTag("mission_listen").assertIsDisplayed().assertIsNotEnabled()
-        capture("m05-course-change.png")
+        capture(if(mirrored) "m05-course-change-mirror.png" else "m05-course-change.png")
         val left = rule.onNodeWithContentDescription("Dibujo de la izquierda")
         val right = rule.onNodeWithContentDescription("Dibujo de la derecha")
         left.performScrollTo().assertIsDisplayed()
         right.performScrollTo().assertIsDisplayed()
-        capture("m05-course-options.png")
+        capture(if(mirrored) "m05-course-options-mirror.png" else "m05-course-options.png")
 
         left.performClick()
         val completed = "Estrellas de la misión: 1/8"

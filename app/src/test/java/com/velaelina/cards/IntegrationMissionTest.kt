@@ -17,6 +17,20 @@ class IntegrationMissionTest {
     }
 
     @Test
+    fun M05_G01_firstExerciseMirrorsBoatNotTheQuestionOrOpening() {
+        for (mirrored in listOf(false,true)) {
+            val poses=listOf(135f,90f,45f).map { M05FirstExercise.animatedPose(it,mirrored) }
+            assertEquals(listOf(135f,90f,45f),poses.map { it.heading })
+            assertEquals(listOf(75f,45f,15f),poses.map { it.opening })
+            assertTrue(poses.all { it.mirrored == mirrored })
+            val target = M05FirstExercise.targetPose(mirrored)
+            assertEquals(SailingPose(45f,null,mirrored),target)
+            assertEquals(SailingPose(45f,15f,mirrored),M05FirstExercise.answerPose(true,mirrored))
+            assertEquals(SailingPose(45f,75f,mirrored),M05FirstExercise.answerPose(false,mirrored))
+        }
+    }
+
+    @Test
     fun firstCourseChangeCanEarnOnlyOneProvisionalStar() {
         val original = GameProgress(earned = setOf("existing"))
         val task = setOf("05")

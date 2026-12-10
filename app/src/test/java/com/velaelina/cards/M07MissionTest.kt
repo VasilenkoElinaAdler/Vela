@@ -21,8 +21,8 @@ class M07MissionTest {
 
     @Test fun M07_01_02_exactCatalogueAndGeometry() {
         assertEquals(expected.map { it.id }.toSet(), mission.required)
-        assertTrue(MissionRegistry.taskIds.intersect(mission.required).isEmpty())
-        assertNull(MissionRegistry.find("m07")) // no activation before actual M06
+        assertEquals(mission.required,MissionRegistry.find("m07")?.required)
+        assertEquals(setOf("m06"),MissionRegistry.find("m07")?.prerequisites)
         assertEquals(setOf("fixture.previous"), mission.prerequisites)
         expected.forEach { row ->
             val prompt = requireNotNull(mission.decode(row.id+":L"))
@@ -80,7 +80,7 @@ class M07MissionTest {
     }
 
     @Test fun M07_04_05_06_sharedRulesWinReplayAndLose() {
-        val previous = MissionRegistry.taskIds
+        val previous = MissionRegistry.taskIds - mission.required
         var state = TrainingAttempt(mission,mission.newOrder(emptyList(),Random(3)), GameProgress(earned=previous))
         val first = state.current
         val wrong = state.answer(false, .5f, .5f)

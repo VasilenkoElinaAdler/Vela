@@ -1,32 +1,33 @@
 package com.velaelina.cards
 
 import android.content.Context
+import android.content.SharedPreferences
 import java.util.UUID
 
 /** Existing v2 ledger/attempt keys stay readable. v4 adds complete ordered attempts.
  * One editor writes the accepted progress and attempt identity/order together.
  * Unknown legacy IDs are preserved on disk, never counted as current awards.
  */
-internal class GameProgressStore(context: Context) {
-    private val prefs=context.getSharedPreferences("vela_progress",Context.MODE_PRIVATE)
+internal class GameProgressStore(private val prefs: SharedPreferences, private val registry: MissionSet) {
+    constructor(context: Context) : this(context.getSharedPreferences("vela_progress",Context.MODE_PRIVATE), MissionRegistry)
     // Legacy top key suffix is deliberately retained for migration only.
     private fun key(base:String,mission:TrainingMission<*>)=if(mission.storageKey=="top")base else base+"_"+mission.storageKey
     private fun ids(k:String)=runCatching{prefs.getStringSet(k,emptySet())?.toSet().orEmpty()}.getOrDefault(emptySet())
     private fun string(k:String)=runCatching{prefs.getString(k,null)}.getOrNull()
     private fun int(k:String,default:Int)=runCatching{prefs.getInt(k,default)}.getOrDefault(default)
     private fun rawEarned()=ids("training_earned_tasks_v2")
-    private fun earned()=rawEarned().intersect(MissionRegistry.taskIds)
+    private fun earned()=rawEarned().intersect(registry.taskIds)
     private fun ensureMigration() {
         if(!runCatching{prefs.getBoolean("training_migrated_v2",false)}.getOrDefault(false)) {
             save(GameRules.migrateLegacy(ids("training_tasks_v1"),PARTS_TASK_IDS),PartsMission.TOP)
         }
     }
-    fun isUnlocked(mission:TrainingMission<*>):Boolean {ensureMigration();return MissionRegistry.unlocked(mission,earned())}
-    fun nextMission(mission:TrainingMission<*>):TrainingMission<*>? {ensureMigration();return MissionRegistry.next(mission,earned())}
+    fun isUnlocked(mission:TrainingMission<*>):Boolean {ensureMigration();return registry.unlocked(mission,earned())}
+    fun nextMission(mission:TrainingMission<*>):TrainingMission<*>? {ensureMigration();return registry.next(mission,earned())}
     fun activeMission():TrainingMission<*> {
         ensureMigration()
-        val selected=MissionRegistry.find(string("training_active_mission_v3"))
-        return selected?.takeIf(::isUnlocked)?:MissionRegistry.missions.first{isUnlocked(it)}
+        val selected=registry.find(string("training_active_mission_v3"))
+        return selected?.takeIf(::isUnlocked)?:registry.missions.first{isUnlocked(it)}
     }
     fun select(mission:TrainingMission<*>):Boolean {
         if(!isUnlocked(mission))return false
@@ -45,7 +46,7 @@ internal class GameProgressStore(context: Context) {
         .putBoolean("training_migrated_v2",true)
         .putInt(key("training_lives_v2",mission),progress.lives)
         .putStringSet(key("training_attempt_tasks_v2",mission),progress.completed.intersect(mission.required))
-        .putStringSet("training_earned_tasks_v2",rawEarned()+progress.earned.intersect(MissionRegistry.taskIds))
+        .putStringSet("training_earned_tasks_v2",rawEarned()+progress.earned.intersect(registry.taskIds))
         .putStringSet(key("training_awarded_tasks_v2",mission),progress.awarded.intersect(mission.required))
     fun save(progress:GameProgress,mission:TrainingMission<*> = activeMission()) {editor(progress,mission).apply()}
     private fun <Q : Any> readOrder(key: String, mission: TrainingMission<Q>, strict: Boolean): List<Q> {
@@ -140,6 +141,16 @@ internal class GameProgressStore(context: Context) {
         val persisted = load(mission)
         if (persisted.lives != previous.progress.lives || persisted.completed != previous.progress.completed) return false
         return saveAttempt(next, mission)
+    }
+
+    // Intro completion is scoped to the real persisted attempt; navigation/recreation
+    // must not replay it or award anything. A new attempt gets a new identity.
+    fun introSeen(mission:TrainingMission<*>,attemptId:String):Boolean =
+        string(key("training_intro_v1",mission))==attemptId
+
+    fun markIntroSeen(mission:TrainingMission<*>,attemptId:String):Boolean {
+        if(string(key("training_attempt_id_v4",mission))!=attemptId)return false
+        return prefs.edit().putString(key("training_intro_v1",mission),attemptId).commit()
     }
 
     fun restart(mission: TrainingMission<*> = activeMission()): GameProgress = newAttempt(mission).progress

@@ -39,6 +39,8 @@ internal fun <Q : Any> TrainingLesson(
     voiceId: (Q) -> String,
     instruction: Int? = null,
     showOutlineBeforeReaction: Boolean = false,
+    fieldOwnsScroll: Boolean = false,
+    correctOutlineMs: Long = 520L,
     voiceSequence: ((Q) -> List<String>)? = null,
     onSpeaking: (String?) -> Unit = {},
     compactChoiceLayout: Boolean = false,
@@ -87,7 +89,7 @@ internal fun <Q : Any> TrainingLesson(
     var showReaction by remember(feedback) { mutableStateOf(reaction != null && !showOutlineBeforeReaction) }
     LaunchedEffect(feedback) {
         if (feedback != null) {
-            val responseMs = if (feedback.correct) 520L else 650L
+            val responseMs = if (feedback.correct) correctOutlineMs else 650L
             if (reaction == null || showOutlineBeforeReaction) delay(responseMs)
             if (reaction != null) {
                 showReaction = true
@@ -111,8 +113,7 @@ internal fun <Q : Any> TrainingLesson(
     }
 
     val terms = state.current?.let { q -> voiceSequence?.invoke(q) ?: listOf(voiceId(q)) }.orEmpty()
-    val listen = terms.takeIf { it.isNotEmpty() && !saveFailed && feedback == null && !state.done &&
-        it.all { id -> audio.canPlayVoice(id,"es") } }
+    val listen = terms.takeIf { it.isNotEmpty() && !saveFailed && feedback == null && !state.done && it.all { id -> audio.canPlayVoice(id,"es") } }
     Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)) {
         MissionHeader(onHome, onMissions, state.progress, mission.required.size,
@@ -123,8 +124,11 @@ internal fun <Q : Any> TrainingLesson(
             } })
         val fontScale = LocalDensity.current.fontScale
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val minBody = ((if (compactChoiceLayout) 260f else 500f) * maxOf(1f, fontScale)).dp
-            val scroll = if (maxHeight < minBody) Modifier.verticalScroll(rememberScrollState()) else Modifier
+            // A field with its own scrolling must be bounded by the actual viewport.
+            // Otherwise a nested outer scroll clips the inner answer controls on Compact.
+            val innerScroll = fieldOwnsScroll && !saveFailed && !state.done && !(showReaction && reaction != null)
+            val minBody = if (innerScroll) maxHeight else ((if (compactChoiceLayout) 260f else 500f) * maxOf(1f, fontScale)).dp
+            val scroll = if (!innerScroll && maxHeight < minBody) Modifier.verticalScroll(rememberScrollState()) else Modifier
             Column(Modifier.fillMaxWidth().then(scroll).height(maxOf(maxHeight, minBody))
                 .then(if (compactChoiceLayout) Modifier else Modifier.border(3.dp, VelaPalette.Pink))
                 .padding(horizontal = if (compactChoiceLayout) 4.dp else 12.dp, vertical = 10.dp),
@@ -145,8 +149,8 @@ internal fun <Q : Any> TrainingLesson(
                         }, body,
                     )
                     question != null -> {
-                        Text(word(question), modifier = Modifier.testTag("parts_word"),
-                            color = if (compactChoiceLayout) Color(0xFFFFF0D0) else VelaPalette.Gold,
+                        val heading = word(question)
+                        if (heading.isNotEmpty()) Text(heading, modifier = Modifier.testTag("parts_word"), color = if (compactChoiceLayout) Color(0xFFFFF0D0) else VelaPalette.Gold,
                             fontSize = if (compactChoiceLayout) 24.sp else 34.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
                         val prompt = when (feedback?.correct) {
                             true -> R.string.bravo
