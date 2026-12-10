@@ -40,6 +40,7 @@ internal fun SteeringScreen(
     targetHeading: Float,
     onHome: () -> Unit,
     onMissions: () -> Unit,
+    input: Modifier = Modifier,
 ) {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
@@ -58,7 +59,7 @@ internal fun SteeringScreen(
             ) {
                 Text(stringResource(R.string.m04_steer_prompt), color = VelaPalette.Gold,
                     fontSize = 24.sp, textAlign = TextAlign.Center)
-                SteeringField(heading, rudder, targetHeading, Modifier.widthIn(max = fieldWidth).fillMaxWidth())
+                SteeringField(heading, rudder, targetHeading, Modifier.widthIn(max = fieldWidth).fillMaxWidth().then(input))
             }
         }
     }

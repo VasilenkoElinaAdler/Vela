@@ -32,8 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-private const val previewTask = "05"
-
 /** First authorized review exercise only: LARGO -> CEÑIDA. Handover v1.1.0.
  * A mirror is a view of the same question, not another task or permanent award.
  * No other proposed question/distractor is activated by this component.
@@ -51,17 +49,27 @@ internal object M05FirstExercise {
         SailingPose(END_HEADING, if (correct) 15f else 75f, mirrored)
 }
 
+/** The wrong opening is supplied explicitly by a review fixture/approved task.
+ * No default distractor is inferred for an unapproved exercise. */
+internal data class M05ReviewExercise(val transition:CourseChange,val wrongOpening:Float) {
+    init { require(wrongOpening in setOf(15f,45f,75f) && wrongOpening!=transition.correctPose().opening) }
+    fun answerPose(correct:Boolean,mirrored:Boolean)=if(correct)transition.correctPose(mirrored)
+        else SailingPose(transition.endHeading,wrongOpening,mirrored)
+    companion object { val FIRST=M05ReviewExercise(CourseChange.LARGO_CENIDA,75f) }
+}
+
 @Composable
 internal fun CourseChangeScreen(
     audio: AudioController, onHome: () -> Unit, onMissions: () -> Unit,
     mirrored: Boolean = false,
+    review: M05ReviewExercise = M05ReviewExercise.FIRST,
 ) {
     DisposableEffect(audio) { onDispose { audio.stop() } }
     val artwork = sailingArtwork()
-    var lives by rememberSaveable(mirrored) { mutableIntStateOf(GameRules.INITIAL_HEARTS) }
-    var correct by rememberSaveable(mirrored) { mutableStateOf(false) }
-    var correctOnLeft by rememberSaveable(mirrored) { mutableStateOf(kotlin.random.Random.nextBoolean()) }
-    var showingError by rememberSaveable(mirrored) { mutableStateOf(false) }
+    var lives by rememberSaveable(mirrored,review.transition.reference,review.wrongOpening) { mutableIntStateOf(GameRules.INITIAL_HEARTS) }
+    var correct by rememberSaveable(mirrored,review.transition.reference,review.wrongOpening) { mutableStateOf(false) }
+    var correctOnLeft by rememberSaveable(mirrored,review.transition.reference,review.wrongOpening) { mutableStateOf(kotlin.random.Random.nextBoolean()) }
+    var showingError by rememberSaveable(mirrored,review.transition.reference,review.wrongOpening) { mutableStateOf(false) }
     val showSeriesReaction = showingError &&
         GameRules.INITIAL_HEARTS - lives == ReactionRules.WRONG_THRESHOLD
     LaunchedEffect(showingError) {
@@ -70,10 +78,9 @@ internal fun CourseChangeScreen(
             showingError = false
         }
     }
-    val progress = GameProgress(lives = lives, completed = if (correct) setOf(previewTask) else emptySet())
-    val heading by animateFloatAsState(
-        if (correct) M05FirstExercise.END_HEADING else M05FirstExercise.START_HEADING,
-        tween(), label = "course heading")
+    val task=review.transition.reference
+    val progress = GameProgress(lives = lives, completed = if (correct) setOf(task) else emptySet())
+    val fraction by animateFloatAsState(if(correct)1f else 0f,tween(),label="course heading")
 
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
@@ -88,8 +95,8 @@ internal fun CourseChangeScreen(
             Text(stringResource(R.string.m05_question), color = VelaPalette.Gold,
                 fontSize = 24.sp, textAlign = TextAlign.Center)
             SailingExerciseField(
-                artwork, M03Course.LARGO, M03Course.CENIDA,
-                M05FirstExercise.animatedPose(heading, mirrored), M05FirstExercise.targetPose(mirrored),
+                artwork,review.transition.from,review.transition.to,
+                review.transition.pose(fraction,mirrored),review.transition.target(mirrored),
                 // Mirrored arrow remains a layout review candidate, not final pedagogy.
                 reverseArrow = mirrored,
             ) {
@@ -102,8 +109,8 @@ internal fun CourseChangeScreen(
                             onClick = {
                                 if (showingError || correct || lives == 0) return@OutlinedButton
                                 val current = GameProgress(lives = lives)
-                                val next = GameRules.answer(current, previewTask, isCorrect,
-                                    setOf(previewTask), awardOnCompletion = false)
+                                val next = GameRules.answer(current, task, isCorrect,
+                                    setOf(task), awardOnCompletion = false)
                                 val previousErrors = (GameRules.INITIAL_HEARTS - lives) % ReactionRules.WRONG_THRESHOLD
                                 val (_, reaction) = AnswerSeries(wrong = previousErrors).accept(isCorrect)
                                 lives = next.lives
@@ -121,7 +128,7 @@ internal fun CourseChangeScreen(
                         ) {
                             val label = stringResource(if (left) R.string.m05_left else R.string.m05_right)
                             Box(Modifier.fillMaxWidth().semantics { contentDescription = label }) {
-                                SailingBoat(artwork, M05FirstExercise.answerPose(isCorrect, mirrored), Modifier.fillMaxWidth())
+                                SailingBoat(artwork, review.answerPose(isCorrect, mirrored), Modifier.fillMaxWidth())
                             }
                         }
                     }

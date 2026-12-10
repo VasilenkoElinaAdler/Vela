@@ -76,3 +76,5 @@ REL33-02;Decision 033,DATA-01;P0;Legacy и неизвестные earned IDs;З�
 REL33-03;Decision 033,ARCH-08;P0;Реестр 7/43 и частичный реестр;0/37/42/43 ID, чужой ID вместо нужного;Только все 43 настоящих ID квалифицируют, модуль отдельно;Unit + UI;"CI #33 JVM fixture PASS; actual 7/43 integration pending"
 REL33-04;Decision 033;P0;Будущий модуль Regata;Успешное прохождение и повтор;Золотой кубок, точные правила отдельного handover;Integration + owner;NOT RUN, модуль не спроектирован
 M06-LOOP;VE-M06,GAME-02,TRY-03;P0;Isolated test catalogue and prefs;Watch/replay wrong answer recreate full pass replay;Accepted progress restored, first +4 and replay +0, production locked until actual M05;Android;Implemented CI pending
+M04-TOUCH-REVIEW;VE-M04;P1;Isolated native touch trial;Tap background drag caña right release;Opposite hull response and centring without award, candidate timing only;Unit + Android;Implemented CI pending
+M05-REVIEW-SIX;VE-M05;P1;Six confirmed transitions and explicit test distractors;Verify both tacks and generic field answer geometry;Original first preserved, no extra tasks or award IDs;Unit + Android;Implemented CI pending
