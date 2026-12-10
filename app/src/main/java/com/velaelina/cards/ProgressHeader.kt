@@ -53,12 +53,17 @@ private fun ProgressSymbols(count:Int, maximum:Int, isHeart:Boolean) {
 
 @Composable
 internal fun ProgressHeader(progress: GameProgress, required: Set<String>) {
+    ProgressHeader(progress, required.size, required.count { it in progress.completed })
+}
+
+@Composable
+internal fun ProgressHeader(progress: GameProgress, total: Int, completed: Int = progress.stars) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         ProgressSymbols(progress.lives,GameRules.INITIAL_HEARTS,true)
         // These slots show the actual lesson catalogue, not a global star cap.
-        if (required.size in 2..10) {
-            ProgressSymbols(required.count { it in progress.completed },required.size,false)
+        if (total in 2..10) {
+            ProgressSymbols(completed,total,false)
         }
-        Text(stringResource(R.string.progress_attempt_stars,progress.stars,required.size),color=VelaPalette.Gold,fontSize=15.sp)
+        Text(stringResource(R.string.progress_attempt_stars,progress.stars,total),color=VelaPalette.Gold,fontSize=15.sp)
     }
 }

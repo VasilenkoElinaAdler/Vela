@@ -90,4 +90,20 @@
     <string name="audio_voice">Voz</string>
     <string name="audio_effects">Efectos de sonido</string>
     <string name="audio_close">Cerrar</string>
+    <string name="m04_steer_prompt">MUEVE LA CAÑA\nPROA AL PUNTO</string>
+    <string name="m05_title">MISIÓN 05</string>
+    <string name="m05_question">¿Dónde queda la vela?</string>
+    <string name="m05_choose">Toca el dibujo correcto</string>
+    <string name="m05_left">Dibujo de la izquierda</string>
+    <string name="m05_right">Dibujo de la derecha</string>
+    <string name="m05_wind">VIENTO</string>
+    <string name="m06_title">MISIÓN 06</string>
+    <string name="m06_observe">Observa el barco.</string>
+    <string name="m06_question">¿Qué ha pasado por el viento:\nla proa o la popa?</string>
+    <string name="m06_play">▶ Ver maniobra</string>
+    <string name="m06_replay">↻ Repetir maniobra</string>
+    <string name="m06_bow">PROA</string>
+    <string name="m06_stern">POPA</string>
+    <string name="m06_tack">Virada</string>
+    <string name="m06_gybe">Trasluchada</string>
 </resources>

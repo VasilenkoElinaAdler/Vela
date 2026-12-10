@@ -6,7 +6,13 @@ internal object GameRules {
     const val ERROR_HEART_COST = 1
     const val STAR_PER_TASK = 1
 
-    fun answer(progress: GameProgress, taskId: String, correct: Boolean, required: Set<String>): GameProgress {
+    fun answer(
+        progress: GameProgress,
+        taskId: String,
+        correct: Boolean,
+        required: Set<String>,
+        awardOnCompletion: Boolean = true,
+    ): GameProgress {
         require(required.isNotEmpty() && taskId in required)
         if (progress.exhausted || progress.mastered(required) || taskId in progress.completed) return progress
         if (!correct) {
@@ -15,7 +21,7 @@ internal object GameRules {
             else progress.copy(lives=lives)
         }
         val completed = progress.completed + taskId
-        if (!completed.containsAll(required)) return progress.copy(completed=completed)
+        if (!awardOnCompletion || !completed.containsAll(required)) return progress.copy(completed=completed)
         // Atomically finalize only a successfully completed mission, once per stable task ID.
         val awarded = required - progress.earned
         return progress.copy(completed=completed,earned=progress.earned + required,awarded=awarded)
