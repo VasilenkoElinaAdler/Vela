@@ -117,13 +117,16 @@ jobs:
           echo "status=$STATUS" >> "$GITHUB_OUTPUT"
           cat update-compatibility.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Validate emulator check script syntax
-        run: bash -n scripts/run_android_checks.sh
+        run: |
+          bash -n scripts/run_android_checks.sh
+          bash -n scripts/run_qa_android_profile.sh
       - name: Enable KVM for Android emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Automated Android gameplay journey
+        if: github.ref != 'refs/heads/qa/vela-stability'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -132,6 +135,32 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash scripts/run_android_checks.sh "${{ steps.signing.outputs.status }}"
+      - name: QA Android Default on a fresh emulator
+        id: qa_default
+        if: success() && github.ref == 'refs/heads/qa/vela-stability'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          avd-name: vela-qa-default
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/run_qa_android_profile.sh default "${{ steps.signing.outputs.status }}"
+      - name: QA Android Compact on a fresh emulator
+        id: qa_compact
+        if: !cancelled() && github.ref == 'refs/heads/qa/vela-stability' && (steps.qa_default.outcome == 'success' || steps.qa_default.outcome == 'failure')
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          avd-name: vela-qa-compact
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/run_qa_android_profile.sh compact "${{ steps.signing.outputs.status }}"
       - name: Upload Android test reports
         if: always()
         uses: actions/upload-artifact@v6
