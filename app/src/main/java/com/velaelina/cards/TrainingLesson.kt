@@ -135,7 +135,8 @@ internal fun <Q : Any> TrainingLesson(
                         }, body,
                     )
                     question != null -> {
-                        Text(word(question), modifier = Modifier.testTag("parts_word"), color = VelaPalette.Gold,
+                        val heading = word(question)
+                        if (heading.isNotEmpty()) Text(heading, modifier = Modifier.testTag("parts_word"), color = VelaPalette.Gold,
                             fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
                         val prompt = when (feedback?.correct) {
                             true -> R.string.bravo
