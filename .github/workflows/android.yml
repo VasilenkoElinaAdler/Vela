@@ -150,7 +150,7 @@ jobs:
           script: bash scripts/run_qa_android_profile.sh default "${{ steps.signing.outputs.status }}"
       - name: QA Android Compact on a fresh emulator
         id: qa_compact
-        if: !cancelled() && github.ref == 'refs/heads/qa/vela-stability' && (steps.qa_default.outcome == 'success' || steps.qa_default.outcome == 'failure')
+        if: ${{ !cancelled() && github.ref == 'refs/heads/qa/vela-stability' && (steps.qa_default.outcome == 'success' || steps.qa_default.outcome == 'failure') }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
