@@ -85,7 +85,12 @@ private fun SteeringLessonField(question:SteeringTask,attemptId:String,store:Gam
     }
     Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,
         verticalArrangement=Arrangement.spacedBy(5.dp)) {
-        Text(stringResource(R.string.m04_steer_prompt),color=VelaPalette.Gold,
+        val prompt=when(feedback?.correct) {
+            true->R.string.bravo
+            false->R.string.ups
+            null->R.string.m04_steer_prompt
+        }
+        Text(stringResource(prompt),color=VelaPalette.Gold,
             fontSize=24.sp,textAlign=TextAlign.Center)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
             val width=minOf(maxWidth,maxHeight*(767f/1014f))
