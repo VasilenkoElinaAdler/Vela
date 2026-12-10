@@ -34,14 +34,34 @@ import kotlinx.coroutines.delay
 
 private const val previewTask = "05"
 
+/** First authorized review exercise only: LARGO -> CEÑIDA. Handover v1.1.0.
+ * A mirror is a view of the same question, not another task or permanent award.
+ * No other proposed question/distractor is activated by this component.
+ */
+internal object M05FirstExercise {
+    const val START_HEADING = 135f
+    const val END_HEADING = 45f
+    fun animatedPose(heading: Float, mirrored: Boolean): SailingPose {
+        require(heading in END_HEADING..START_HEADING)
+        // 135/75 -> 90/45 -> 45/15, fixed wind and the same two sail pivots.
+        return SailingPose(heading, (heading - END_HEADING) * (2f / 3f) + 15f, mirrored)
+    }
+    fun targetPose(mirrored: Boolean) = SailingPose(END_HEADING, null, mirrored)
+    fun answerPose(correct: Boolean, mirrored: Boolean) =
+        SailingPose(END_HEADING, if (correct) 15f else 75f, mirrored)
+}
+
 @Composable
-internal fun CourseChangeScreen(audio: AudioController, onHome: () -> Unit, onMissions: () -> Unit) {
+internal fun CourseChangeScreen(
+    audio: AudioController, onHome: () -> Unit, onMissions: () -> Unit,
+    mirrored: Boolean = false,
+) {
     DisposableEffect(audio) { onDispose { audio.stop() } }
     val artwork = sailingArtwork()
-    var lives by rememberSaveable { mutableIntStateOf(GameRules.INITIAL_HEARTS) }
-    var correct by rememberSaveable { mutableStateOf(false) }
-    var correctOnLeft by rememberSaveable { mutableStateOf(kotlin.random.Random.nextBoolean()) }
-    var showingError by rememberSaveable { mutableStateOf(false) }
+    var lives by rememberSaveable(mirrored) { mutableIntStateOf(GameRules.INITIAL_HEARTS) }
+    var correct by rememberSaveable(mirrored) { mutableStateOf(false) }
+    var correctOnLeft by rememberSaveable(mirrored) { mutableStateOf(kotlin.random.Random.nextBoolean()) }
+    var showingError by rememberSaveable(mirrored) { mutableStateOf(false) }
     val showSeriesReaction = showingError &&
         GameRules.INITIAL_HEARTS - lives == ReactionRules.WRONG_THRESHOLD
     LaunchedEffect(showingError) {
@@ -51,9 +71,9 @@ internal fun CourseChangeScreen(audio: AudioController, onHome: () -> Unit, onMi
         }
     }
     val progress = GameProgress(lives = lives, completed = if (correct) setOf(previewTask) else emptySet())
-    val heading by animateFloatAsState(if (correct) 45f else 135f, tween(), label = "course heading")
-    // For the approved first transition, TRAVÉS (90°) maps to 45° opening.
-    val opening = (heading - 45f) * (2f / 3f) + 15f
+    val heading by animateFloatAsState(
+        if (correct) M05FirstExercise.END_HEADING else M05FirstExercise.START_HEADING,
+        tween(), label = "course heading")
 
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
@@ -69,7 +89,9 @@ internal fun CourseChangeScreen(audio: AudioController, onHome: () -> Unit, onMi
                 fontSize = 24.sp, textAlign = TextAlign.Center)
             SailingExerciseField(
                 artwork, M03Course.LARGO, M03Course.CENIDA,
-                SailingPose(heading, opening), SailingPose(45f, null),
+                M05FirstExercise.animatedPose(heading, mirrored), M05FirstExercise.targetPose(mirrored),
+                // Mirrored arrow remains a layout review candidate, not final pedagogy.
+                reverseArrow = mirrored,
             ) {
                 Text(stringResource(if (showSeriesReaction) R.string.ups else R.string.m05_choose),
                     color = Color.White, textAlign = TextAlign.Center)
@@ -99,7 +121,7 @@ internal fun CourseChangeScreen(audio: AudioController, onHome: () -> Unit, onMi
                         ) {
                             val label = stringResource(if (left) R.string.m05_left else R.string.m05_right)
                             Box(Modifier.fillMaxWidth().semantics { contentDescription = label }) {
-                                SailingBoat(artwork, SailingPose(45f, if (isCorrect) 15f else 75f), Modifier.fillMaxWidth())
+                                SailingBoat(artwork, M05FirstExercise.answerPose(isCorrect, mirrored), Modifier.fillMaxWidth())
                             }
                         }
                     }
