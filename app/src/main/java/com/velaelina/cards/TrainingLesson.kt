@@ -39,6 +39,7 @@ internal fun <Q : Any> TrainingLesson(
     voiceId: (Q) -> String,
     instruction: Int? = null,
     showOutlineBeforeReaction: Boolean = false,
+    fieldOwnsScroll: Boolean = false,
     field: @Composable (Q, TrainingFeedback?, String?, (Boolean, Float, Float) -> Unit, Modifier) -> Unit,
 ) {
     DisposableEffect(audio) { onDispose { audio.stop() } }
@@ -114,8 +115,11 @@ internal fun <Q : Any> TrainingLesson(
             onListen = listen?.let { id -> { audio.playVoice(id, "es") } })
         val fontScale = LocalDensity.current.fontScale
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val minBody = (500f * maxOf(1f, fontScale)).dp
-            val scroll = if (maxHeight < minBody) Modifier.verticalScroll(rememberScrollState()) else Modifier
+            // A field with its own scrolling must be bounded by the actual viewport.
+            // Otherwise a nested outer scroll clips the inner answer controls on Compact.
+            val innerScroll = fieldOwnsScroll && !saveFailed && !state.done && !(showReaction && reaction != null)
+            val minBody = if (innerScroll) maxHeight else (500f * maxOf(1f, fontScale)).dp
+            val scroll = if (!innerScroll && maxHeight < minBody) Modifier.verticalScroll(rememberScrollState()) else Modifier
             Column(Modifier.fillMaxWidth().then(scroll).height(maxOf(maxHeight, minBody))
                 .border(3.dp, VelaPalette.Pink).padding(horizontal = 12.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {

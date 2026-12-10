@@ -48,7 +48,9 @@ class M06LessonTest {
             rule.waitForIdle()
         }
         fun answer(choice:WindCrossing) {
-            node(choice).performScrollTo().assertIsEnabled().performClick()
+            val answer = node(choice).performScrollTo().assertIsDisplayed().assertIsEnabled()
+            // Exercise the same physical hit path as a child; do not invoke the callback directly.
+            answer.performTouchInput { click() }
             rule.mainClock.advanceTimeBy(2500L)
             rule.waitForIdle()
         }
