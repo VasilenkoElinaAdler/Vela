@@ -131,6 +131,9 @@ internal fun GameScreen(regataContent: (@Composable (() -> Unit) -> Unit)? = nul
             when (mission) {
                 is PartsMission -> PartsLesson(mission, trainingStore, audio, ::home, ::catalogue, next, fresh, clearRestart)
                 M03Mission -> CoursesLesson(trainingStore, audio, ::home, ::catalogue, next, fresh, clearRestart)
+                M04Mission -> M04Lesson(trainingStore,audio,::home,::catalogue,next,fresh,clearRestart)
+                M05Mission -> M05Lesson(trainingStore,audio,::home,::catalogue,next,fresh,clearRestart)
+                is M06Mission -> M06Lesson(mission,trainingStore,audio,::home,::catalogue,next,fresh,clearRestart)
             }
         }
         return

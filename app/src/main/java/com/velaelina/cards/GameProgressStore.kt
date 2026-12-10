@@ -143,5 +143,15 @@ internal class GameProgressStore(private val prefs: SharedPreferences, private v
         return saveAttempt(next, mission)
     }
 
+    // Intro completion is scoped to the real persisted attempt; navigation/recreation
+    // must not replay it or award anything. A new attempt gets a new identity.
+    fun introSeen(mission:TrainingMission<*>,attemptId:String):Boolean =
+        string(key("training_intro_v1",mission))==attemptId
+
+    fun markIntroSeen(mission:TrainingMission<*>,attemptId:String):Boolean {
+        if(string(key("training_attempt_id_v4",mission))!=attemptId)return false
+        return prefs.edit().putString(key("training_intro_v1",mission),attemptId).commit()
+    }
+
     fun restart(mission: TrainingMission<*> = activeMission()): GameProgress = newAttempt(mission).progress
 }

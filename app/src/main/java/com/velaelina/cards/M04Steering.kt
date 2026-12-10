@@ -11,6 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -66,7 +70,7 @@ internal fun SteeringScreen(
 }
 
 @Composable
-private fun SteeringField(heading: Float, rudder: Float, targetHeading: Float, modifier: Modifier) {
+internal fun SteeringField(heading: Float, rudder: Float, targetHeading: Float, modifier: Modifier, demoArrow:Boolean=false) {
     val background = ImageBitmap.imageResource(R.drawable.m04_01_background)
     val target = ImageBitmap.imageResource(R.drawable.m04_02_target)
     val hull = ImageBitmap.imageResource(R.drawable.m04_03_hull)
@@ -77,6 +81,16 @@ private fun SteeringField(heading: Float, rudder: Float, targetHeading: Float, m
         scale(ratio, ratio, Offset.Zero) {
             drawAnchoredLayer(background, Offset.Zero, Offset.Zero, 767f / background.width, 1014f / background.height)
             drawAnchoredLayer(target, steeringTargetAt(targetHeading), Offset(123.5f, 125f), 156f / 251f)
+            // Overlay for the documented introductory demonstration only; the four original layers remain unchanged.
+            if(demoArrow) {
+                val r=275f
+                drawArc(Color.Red,-90f,-25f,false,
+                    topLeft=boatCenter-Offset(r,r),size=Size(2*r,2*r),
+                    style=Stroke(9f,cap=StrokeCap.Round))
+                val tip=boatCenter+Offset(r*sin(Math.toRadians(-25.0)).toFloat(),-r*cos(Math.toRadians(-25.0)).toFloat())
+                drawLine(Color.Red,tip,tip+Offset(35f,-5f),9f,StrokeCap.Round)
+                drawLine(Color.Red,tip,tip+Offset(14f,-30f),9f,StrokeCap.Round)
+            }
             rotate(heading, boatCenter) {
                 drawAnchoredLayer(hull, neutralRudderPivot, Offset(142f, 535f), 338f / 564f)
                 rotate(rudder, neutralRudderPivot) {

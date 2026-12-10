@@ -14,18 +14,17 @@ class M06LessonTest {
     @get:Rule val rule=createAndroidComposeRule<MainActivity>()
 
     @Test fun M06_sharedLoopRestoresAcceptedAnswersAndAwardsOnlyOnce() {
-        // Test-only catalogue: use actual existing M03 as a predecessor to
-        // exercise real M06 without fabricating a production M04/M05.
+        // Actual production catalogue and actual M05 prerequisite; seed earlier
+        // earned IDs only to isolate this Android lifecycle regression.
         val context=rule.activity.applicationContext
         val prefs=context.getSharedPreferences("qa_m06_lesson",Context.MODE_PRIVATE)
-        val mission=M06Mission(M03Mission.storageKey)
-        val registry=MissionSet(MissionRegistry.missions+mission)
-        val prior=MissionRegistry.taskIds
+        val mission=MissionRegistry.find("m06") as M06Mission
+        val prior=MissionRegistry.taskIds-mission.required
         check(prefs.edit().clear().putBoolean("training_migrated_v2",true).commit())
-        val store=GameProgressStore(prefs,registry)
+        val store=GameProgressStore(prefs,MissionRegistry)
         assertFalse(store.isUnlocked(mission))
-        assertFalse(GameProgressStore(context).isUnlocked(mission))
-        assertNull(MissionRegistry.find("m06"))
+        check(prefs.edit().putStringSet("training_earned_tasks_v2",prior-M05Mission.required).commit())
+        assertFalse(store.isUnlocked(mission))
         check(prefs.edit().putStringSet("training_earned_tasks_v2",prior).commit())
         assertTrue(store.isUnlocked(mission))
         val first=store.newAttempt(mission)

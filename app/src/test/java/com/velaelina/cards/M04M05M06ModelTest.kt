@@ -48,8 +48,8 @@ class M04M05M06ModelTest {
         val expected=listOf("m06.01","m06.02","m06.03","m06.04")
         val keys=listOf(WindCrossing.PROA,WindCrossing.PROA,WindCrossing.POPA,WindCrossing.POPA)
         assertEquals(expected.toSet(),mission.required)
-        assertTrue(MissionRegistry.taskIds.intersect(mission.required).isEmpty())
-        assertNull(MissionRegistry.find("m06"))
+        assertEquals(mission.required,MissionRegistry.find("m06")?.required)
+        assertEquals(setOf("m05"),MissionRegistry.find("m06")?.prerequisites)
         for ((i,id) in expected.withIndex()) {
             val task=requireNotNull(mission.decode(id))
             assertEquals(id,mission.encode(task))
@@ -79,7 +79,7 @@ class M04M05M06ModelTest {
 
     @Test fun M06_T06_T07_T08_sharedAttemptAndLedger() {
         val m=M06Mission("fixture.previous")
-        val prior=MissionRegistry.taskIds
+        val prior=MissionRegistry.taskIds-m.required
         var state=TrainingAttempt(m,m.newOrder(emptyList(),Random(3)),GameProgress(earned=prior))
         val first=state.current
         state=state.answer(false,.5f,.5f)

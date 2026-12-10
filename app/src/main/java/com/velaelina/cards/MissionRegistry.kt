@@ -42,7 +42,7 @@ internal open class MissionSet(val missions: List<TrainingMission<*>>) {
     fun next(mission:TrainingMission<*>,earned:Set<String>)=find(graph.next(mission.storageKey,earned))
 }
 
-internal object MissionRegistry : MissionSet(PartsMission.entries + M03Mission)
+internal object MissionRegistry : MissionSet(PartsMission.entries + listOf(M03Mission,M04Mission,M05Mission,M06Mission(M05Mission.storageKey)))
 
 internal enum class AppRoute { HOME, CATALOGUE, MISSION, REGATA;
     fun back()=when(this){MISSION->CATALOGUE;CATALOGUE,REGATA->HOME;HOME->HOME}

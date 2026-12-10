@@ -44,14 +44,26 @@ internal fun SteeringTouchPreview(
     initialHeading:Float,targetHeading:Float,onHome:()->Unit,onMissions:()->Unit,
     onPose:(Float,Float)->Unit={_,_->},
 ) {
-    var heading by remember(initialHeading,targetHeading){mutableFloatStateOf(initialHeading)}
-    var rudder by remember(initialHeading,targetHeading){mutableFloatStateOf(0f)}
-    var finger by remember(initialHeading,targetHeading){mutableStateOf<Offset?>(null)}
+    SteeringInteraction(initialHeading,targetHeading,onPose=onPose) { heading,rudder,input ->
+        SteeringScreen(heading,rudder,targetHeading,onHome,onMissions,input)
+    }
+}
+
+@Composable
+internal fun SteeringInteraction(
+    initialHeading:Float,targetHeading:Float,blocked:Boolean=false,resetKey:Any?=null,
+    onPose:(Float,Float)->Unit={_,_->},onRelease:(Float)->Unit={},
+    content:@Composable (Float,Float,Modifier)->Unit,
+) {
+    var heading by remember(initialHeading,targetHeading,resetKey){mutableFloatStateOf(initialHeading)}
+    var rudder by remember(initialHeading,targetHeading,resetKey){mutableFloatStateOf(0f)}
+    var finger by remember(initialHeading,targetHeading,resetKey){mutableStateOf<Offset?>(null)}
     val latestHeading by rememberUpdatedState(heading)
     val latestRudder by rememberUpdatedState(rudder)
     val report by rememberUpdatedState(onPose)
-    val dragging=finger!=null
-    LaunchedEffect(dragging,initialHeading,targetHeading) {
+    val release by rememberUpdatedState(onRelease)
+    val dragging=finger!=null && !blocked
+    LaunchedEffect(dragging,initialHeading,targetHeading,resetKey) {
         if(dragging) {
             var previous=withFrameNanos{it}
             while(true) {
@@ -66,24 +78,31 @@ internal fun SteeringTouchPreview(
         rudder=0f
     }
     SideEffect{report(heading,rudder)}
-    val input=Modifier.pointerInput(initialHeading,targetHeading) {
+    val input=Modifier.pointerInput(initialHeading,targetHeading,blocked,resetKey) {
         awaitEachGesture {
             val down=awaitFirstDown(requireUnconsumed=false)
             val ratio=size.width/767f
-            if(ratio<=0f || !SteeringTrial.canGrab(down.position/ratio,latestHeading,latestRudder))return@awaitEachGesture
+            if(blocked || ratio<=0f || !SteeringTrial.canGrab(down.position/ratio,latestHeading,latestRudder))return@awaitEachGesture
             down.consume()
+            var acceptedRelease=false
             try {
                 while(true) {
                     val event=awaitPointerEvent()
                     val change=event.changes.firstOrNull{it.id==down.id}?:break
-                    if(!change.pressed || change.isConsumed || event.changes.any{it.id!=down.id&&it.pressed})break
+                    if(change.isConsumed || event.changes.any{it.id!=down.id&&it.pressed})break
+                    if(!change.pressed) {
+                        acceptedRelease=finger!=null
+                        change.consume()
+                        break
+                    }
                     // A touch alone does not rotate. Only actual displacement starts the trial.
                     if(finger!=null || (change.position-down.position).getDistance()>3f*ratio)
                         finger=change.position/ratio
                     change.consume()
                 }
             } finally { finger=null;rudder=0f }
+            if(acceptedRelease)release(latestHeading)
         }
     }
-    SteeringScreen(heading,rudder,targetHeading,onHome,onMissions,input)
+    content(heading,rudder,input)
 }

@@ -69,6 +69,8 @@
     <string name="audio_voice">Voz</string>
     <string name="audio_effects">Efectos de sonido</string>
     <string name="audio_close">Cerrar</string>
+    <string name="m04_title">Manejo del timón</string>
+    <string name="m05_title">Cambios de rumbo</string>
     <string name="m04_steer_prompt">MUEVE LA CAÑA\nPROA AL PUNTO</string>
     <string name="m05_question">¿Dónde queda la vela?</string>
     <string name="m05_choose">Toca el dibujo correcto</string>

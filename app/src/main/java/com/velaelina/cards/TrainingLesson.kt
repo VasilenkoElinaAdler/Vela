@@ -40,6 +40,7 @@ internal fun <Q : Any> TrainingLesson(
     instruction: Int? = null,
     showOutlineBeforeReaction: Boolean = false,
     fieldOwnsScroll: Boolean = false,
+    correctOutlineMs: Long = 520L,
     field: @Composable (Q, TrainingFeedback?, String?, (Boolean, Float, Float) -> Unit, Modifier) -> Unit,
 ) {
     DisposableEffect(audio) { onDispose { audio.stop() } }
@@ -85,7 +86,7 @@ internal fun <Q : Any> TrainingLesson(
     var showReaction by remember(feedback) { mutableStateOf(reaction != null && !showOutlineBeforeReaction) }
     LaunchedEffect(feedback) {
         if (feedback != null) {
-            val responseMs = if (feedback.correct) 520L else 650L
+            val responseMs = if (feedback.correct) correctOutlineMs else 650L
             if (reaction == null || showOutlineBeforeReaction) delay(responseMs)
             if (reaction != null) {
                 showReaction = true
