@@ -74,7 +74,7 @@ private fun readCards(context: Context): List<CardData> {
     val data = JSONArray(context.assets.open("cards/$file").bufferedReader().use { it.readText() })
     return (0 until data.length()).map { i ->
         val row = data.getJSONObject(i); val options = row.getJSONArray("options")
-        CardData(row.getString("id"), row.getString("category"), row.getInt("difficulty"), row.getString("question"), (0 until options.length()).map { options.getString(it) }, row.getInt("correctAnswer"), row.getString("explanation"))
+        CardData(row.getString("id"), row.getString("category"), row.getInt("difficulty"), row.getString("question"), (0 until options.length()).map { options.getString(it) }, row.getInt("correctAnswer"), row.getString("explanation"), row.optString("status") == "approved")
     }
 }
 
@@ -175,7 +175,9 @@ private fun GameScreen(cards:List<CardData>) {
     var restartMissionId by rememberSaveable { mutableStateOf<String?>(null) }
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
     val screen=AppRoute.restore(routeName)
-    val detail=cards.firstOrNull{it.id==detailId}
+    val approvedCards = remember(cards) { cards.filter { it.approved }.map { it.id }.toSet() }
+    val visibleCollected = knowledge.collected.intersect(approvedCards)
+    val detail=cards.firstOrNull{it.id==detailId && it.id in visibleCollected}
     val trainingStore=remember { GameProgressStore(context.applicationContext) }
     fun go(route:AppRoute) { routeName=route.name }
     fun home(){detailId=null;selectedMissionId=null;restartMissionId=null;go(AppRoute.HOME)}
@@ -254,7 +256,7 @@ private fun GameScreen(cards:List<CardData>) {
                     Button(onClick=::catalogue,modifier=Modifier.fillMaxWidth(.86f).align(Alignment.CenterHorizontally).heightIn(min=68.dp).testTag("home_play"),shape=RoundedCornerShape(22.dp),colors=ButtonDefaults.buttonColors(containerColor=Pink,contentColor=Night)){Text(stringResource(R.string.home_play),fontSize=30.sp,fontWeight=FontWeight.ExtraBold)}
                     Button(onClick={},enabled=false,modifier=Modifier.fillMaxWidth(.86f).align(Alignment.CenterHorizontally).heightIn(min=56.dp).testTag("home_regata")){Text(stringResource(R.string.regata_locked),fontSize=20.sp,fontWeight=FontWeight.Bold)}
                     Text(stringResource(R.string.draft),color=Lilac,fontSize=13.sp)
-                    OutlinedButton(onClick={detailId=null;go(AppRoute.ALBUM)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(stringResource(R.string.collection,knowledge.collected.size,cards.size),fontSize=18.sp)}
+                    OutlinedButton(onClick={detailId=null;go(AppRoute.ALBUM)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(stringResource(R.string.collection,visibleCollected.size,cards.size),fontSize=18.sp)}
                     val training=GameProgressStore(context).load()
                     Text(stringResource(R.string.progress_permanent_stars,training.permanentStars),color=Gold,fontSize=18.sp,fontWeight=FontWeight.Bold)
                     OutlinedButton(onClick={showAudioSettings=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("audio_settings")){Text(stringResource(R.string.audio_settings),fontSize=18.sp)}
@@ -304,13 +306,13 @@ private fun GameScreen(cards:List<CardData>) {
                     Artwork(art["regata.webp"],stringResource(R.string.regata_art),800f/516f)
                     RaceTrack(r)
                     Text(stringResource(R.string.score,r.advances,r.attempts),fontSize=20.sp)
-                    Text(stringResource(R.string.collection,knowledge.collected.size,cards.size),color=Mint)
+                    Text(stringResource(R.string.collection,visibleCollected.size,cards.size),color=Mint)
                     Text(stringResource(R.string.trophies_stars,wins,totalStars),color=Gold)
                     Button(onClick={start()},modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)){Text(stringResource(R.string.retry),fontSize=19.sp)}
-                    OutlinedButton(onClick={detailId=null;go(AppRoute.ALBUM)},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.collection,knowledge.collected.size,cards.size))}
+                    OutlinedButton(onClick={detailId=null;go(AppRoute.ALBUM)},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.collection,visibleCollected.size,cards.size))}
                 }
                 AppRoute.ALBUM->{
-                    Text(stringResource(R.string.collection,knowledge.collected.size,cards.size),fontSize=25.sp,fontWeight=FontWeight.Bold,color=Gold)
+                    Text(stringResource(R.string.collection,visibleCollected.size,cards.size),fontSize=25.sp,fontWeight=FontWeight.Bold,color=Gold)
                     val selected=detail
                     if(selected!=null){
                         Text(selected.question,fontSize=21.sp,fontWeight=FontWeight.Bold)
@@ -319,9 +321,9 @@ private fun GameScreen(cards:List<CardData>) {
                         OutlinedButton(onClick={detailId=null}){Text(stringResource(R.string.back_album))}
                     }else categories.forEach{(key,label)->
                         val group=cards.filter{it.category==key}
-                        Text(stringResource(label)+" · "+group.count{it.id in knowledge.collected}+"/"+group.size,color=Lilac,fontWeight=FontWeight.Bold)
+                        Text(stringResource(label)+" · "+group.count{it.id in visibleCollected}+"/"+group.size,color=Lilac,fontWeight=FontWeight.Bold)
                         group.forEach{c->
-                            val collected=c.id in knowledge.collected;val found=c.id in knowledge.discovered
+                            val collected=c.id in visibleCollected;val found=c.approved && c.id in knowledge.discovered
                             OutlinedButton(onClick={detailId=c.id},enabled=collected,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("card_"+c.id)){
                                 Text(if(collected)"★ "+c.options[c.correct] else c.id+" · "+stringResource(if(found)R.string.discovered else R.string.locked),modifier=Modifier.fillMaxWidth())
                             }

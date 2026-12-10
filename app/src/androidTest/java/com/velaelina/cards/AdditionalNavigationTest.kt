@@ -102,7 +102,7 @@ class AdditionalNavigationTest {
         seed()
         rule.onNodeWithText("Mi colección · 0/30").revealOnScreen().performClick()
         val last=rule.onNodeWithTag("card_VELA-030")
-        last.revealOnScreen().assertIsDisplayed().assertIsNotEnabled()
+        last.performScrollTo().assertIsDisplayed().assertIsNotEnabled()
         rule.activityRule.scenario.recreate()
         last.assertIsDisplayed().assertIsNotEnabled()
         rule.onNodeWithText("← Inicio").performClick()

@@ -1,6 +1,6 @@
 package com.velaelina.cards
 
-internal data class CardData(val id: String, val category: String, val level: Int, val question: String, val options: List<String>, val correct: Int, val explanation: String)
+internal data class CardData(val id: String, val category: String, val level: Int, val question: String, val options: List<String>, val correct: Int, val explanation: String, val approved: Boolean = false)
 internal data class Round(val index: Int = 0, val lives: Int = 3, val stars: Int = 0, val selected: Int? = null) {
     fun answer(choice: Int, correct: Int): Round {
         if (selected != null || lives == 0 || choice !in 0..3) return this
