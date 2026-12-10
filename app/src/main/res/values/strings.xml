@@ -83,4 +83,10 @@
     <string name="m06_stern">POPA</string>
     <string name="m06_tack">Virada</string>
     <string name="m06_gybe">Trasluchada</string>
+    <string name="m07_title">Ajuste de la vela</string>
+    <string name="m07_question">¿Cómo está la vela?</string>
+    <string name="m07_cazada">CAZADA</string>
+    <string name="m07_intermedia">INTERMEDIA</string>
+    <string name="m07_lascada">LASCADA</string>
+    <string name="m07_field_description">Esquema de la vela</string>
 </resources>
