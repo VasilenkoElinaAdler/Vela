@@ -22,6 +22,11 @@ internal class MissionGraph(val nodes:List<MissionNode>) {
         val n=byId[id]?:return false
         return n.prerequisites.all{earned.containsAll(byId.getValue(it).tasks) && unlocked(it,earned)}
     }
+    // Do not qualify a partial registry or count unrelated/historical star IDs.
+    fun regataQualified(earned:Set<String>):Boolean {
+        val required = nodes.flatMap { it.tasks }.toSet()
+        return nodes.size == 7 && required.size == 43 && earned.containsAll(required)
+    }
     fun next(id:String,earned:Set<String>):String? {
         val i=nodes.indexOfFirst{it.id==id}
         return if(i<0)null else nodes.drop(i+1).firstOrNull{unlocked(it.id,earned)}?.id
@@ -36,7 +41,7 @@ internal object MissionRegistry {
     fun next(mission:TrainingMission<*>,earned:Set<String>)=find(graph.next(mission.storageKey,earned))
 }
 
-internal enum class AppRoute { HOME, CATALOGUE, MISSION, ALBUM, LEGACY_RACE, LEGACY_RESULT;
-    fun back()=when(this){MISSION->CATALOGUE;CATALOGUE,ALBUM,LEGACY_RACE,LEGACY_RESULT->HOME;HOME->HOME}
+internal enum class AppRoute { HOME, CATALOGUE, MISSION, REGATA;
+    fun back()=when(this){MISSION->CATALOGUE;CATALOGUE,REGATA->HOME;HOME->HOME}
     companion object { fun restore(raw:String)=entries.firstOrNull{it.name==raw}?:HOME }
 }

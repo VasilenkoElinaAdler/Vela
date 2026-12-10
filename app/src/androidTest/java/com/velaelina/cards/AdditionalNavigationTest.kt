@@ -98,53 +98,41 @@ class AdditionalNavigationTest {
         assertEquals(1,GameProgressStore(context).load().stars)
         assertEquals(3,GameProgressStore(context).load().lives)
     }
-    @Test fun N13_albumRetainsScrollAndHome() {
+    @Test fun REL33_01_freshTrainingWorksWithoutCardAssets() {
         seed()
-        rule.onNodeWithText("Mi colección · 0/30").revealOnScreen().performClick()
-        val last=rule.onNodeWithTag("card_VELA-030")
-        rule.onNodeWithTag("album_cards").performScrollToNode(hasTestTag("card_VELA-030"))
-        last.assertIsDisplayed().assertIsNotEnabled()
+        assertTrue(context.assets.list("cards").orEmpty().isEmpty())
+        rule.onNodeWithTag("home_regata").revealOnScreen().assertIsNotEnabled()
+        rule.onNodeWithText("Mi colección", substring = true).assertDoesNotExist()
+        rule.onNodeWithTag("album_cards").assertDoesNotExist()
+        catalogue()
+        rule.onNodeWithTag("mission_top").performClick()
+        rule.onNodeWithTag("parts_word").assertIsDisplayed()
         rule.activityRule.scenario.recreate()
-        last.assertIsDisplayed().assertIsNotEnabled()
+        rule.onNodeWithTag("parts_word").assertIsDisplayed()
+    }
+
+    @Test fun REL33_02_legacyDataCannotOpenRegataOrBlockTraining() {
+        val collected = setOf("VELA-001", "obsolete.card")
+        val earned = top + "future.task"
+        seed { p -> p.putStringSet("training_earned_tasks_v2", earned)
+            .putStringSet("collected_v1", collected)
+            .putStringSet("discovered_v1", collected)
+            .putString("session_v1", "invalid old prototype")
+            .putInt("stars_v1", 43).putInt("wins_v1", 4) }
+        rule.onNodeWithText("Estrellas conseguidas: 7").revealOnScreen().assertIsDisplayed()
+        rule.onNodeWithTag("home_regata").revealOnScreen().assertIsNotEnabled()
+        rule.onNodeWithText("Mi colección", substring = true).assertDoesNotExist()
+        catalogue()
+        rule.onNodeWithTag("mission_side").performScrollTo().assertIsEnabled().performClick()
+        rule.onNodeWithTag("parts_word").assertIsDisplayed()
         rule.onNodeWithText("← Inicio").performClick()
         rule.onNodeWithTag("home_play").assertExists()
-    }
-
-    @Test fun REL29_02_freshCardsAndRegataRemainLocked() {
-        seed()
-        assertLockedCollectionAndRegata()
-    }
-
-    @Test fun REL29_02_legacyCardsRemainLockedAndHistoryIsPreserved() {
-        val collected = setOf("VELA-001", "VELA-030", "obsolete.card")
-        val discovered = collected + "VELA-015"
-        seed { editor ->
-            editor.putStringSet("collected_v1", collected)
-                .putStringSet("discovered_v1", discovered)
-                .putInt("wins_v1", 4)
-                .putInt("stars_v1", 12)
-        }
-
-        assertLockedCollectionAndRegata()
-        back()
-        rule.onNodeWithTag("home_play").assertExists()
-
-        val preferences = context.getSharedPreferences("vela_progress", Context.MODE_PRIVATE)
-        assertEquals(collected, preferences.getStringSet("collected_v1", null))
-        assertEquals(discovered, preferences.getStringSet("discovered_v1", null))
-        assertEquals(4, preferences.getInt("wins_v1", 0))
-        assertEquals(12, preferences.getInt("stars_v1", 0))
-    }
-
-    private fun assertLockedCollectionAndRegata() {
-        rule.onNodeWithTag("home_regata").revealOnScreen()
-            .assertTextEquals("Regata · Próximamente").assertIsNotEnabled()
-        rule.onNodeWithText("Mi colección · 0/30").revealOnScreen().performClick()
-        for (number in 1..30) {
-            val id = "VELA-${number.toString().padStart(3, '0')}"
-            rule.onNodeWithTag("album_cards").performScrollToNode(hasTestTag("card_$id"))
-            rule.onNodeWithTag("card_$id").assertTextEquals("$id · Por descubrir")
-                .assertIsNotEnabled()
-        }
+        val p = context.getSharedPreferences("vela_progress", Context.MODE_PRIVATE)
+        assertEquals(earned, p.getStringSet("training_earned_tasks_v2", null))
+        assertEquals(collected, p.getStringSet("collected_v1", null))
+        assertEquals(collected, p.getStringSet("discovered_v1", null))
+        assertEquals("invalid old prototype", p.getString("session_v1", null))
+        assertEquals(43, p.getInt("stars_v1", 0))
+        assertEquals(4, p.getInt("wins_v1", 0))
     }
 }

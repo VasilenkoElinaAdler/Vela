@@ -2,7 +2,7 @@ name: Android test APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, stabilization/0.3.6, integration/m01-m06]
+    branches: [main, stabilization/0.3.6, integration/m01-m06, qa/vela-stability]
 permissions:
   contents: read
   actions: read
@@ -19,6 +19,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.11.1'
+          # Only trusted long-lived integration and QA refs may populate their branch-scoped cache.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/integration/m01-m06' && github.ref != 'refs/heads/qa/vela-stability' }}
       - name: Install Android SDK
         shell: bash
         run: |
@@ -40,8 +42,8 @@ jobs:
           fi
           test -f "$SDK/platforms/android-36/android.jar"
           test -x "$SDK/build-tools/35.0.0/aapt2"
-      - name: Validate card data
-        run: python3 scripts/validate_cards.py
+      - name: Validate training isolation from retired cards
+        run: python3 scripts/validate_training_isolation.py
       - name: Validate first lesson assets and independent curriculum
         run: python3 scripts/validate_parts.py
       - name: Verify audio manifest, source bytes and replacement isolation
@@ -52,6 +54,9 @@ jobs:
         run: python3 -m unittest discover -s scripts -p 'test_m04_handover.py'
       - name: Unit tests and build
         run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Verify complete Gradle dependency cache (QA)
+        if: github.ref == 'refs/heads/qa/vela-stability'
+        run: gradle --no-daemon --offline --rerun-tasks :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Record Lint diagnostics
         if: always()
         run: |
@@ -93,6 +98,7 @@ jobs:
           if grep -F 'android.permission.INTERNET' apk-permissions.txt; then exit 1; fi
           cat apk-certificate.txt apk-sha256.txt >> "$GITHUB_STEP_SUMMARY"
           python3 scripts/verify_audio_apk.py "$APK" | tee audio-package-report.txt
+          python3 scripts/validate_training_isolation.py "$APK"
       - name: Compare previous installed-build certificate
         id: signing
         env:
