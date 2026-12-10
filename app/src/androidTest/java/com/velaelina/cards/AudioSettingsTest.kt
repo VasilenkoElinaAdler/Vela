@@ -47,6 +47,40 @@ class AudioSettingsTest {
             } finally { audio.stop();audio.setSettings(original) }
         }
     }
+    @Test fun AUD035_feedbackVoiceCompletionAndCancellation() {
+        val audio=AudioController(context)
+        val original=audio.settings
+        val events=java.util.concurrent.CopyOnWriteArrayList<String>()
+        try {
+            rule.runOnIdle {
+                audio.setSettings(SoundPreferences(true,true))
+                assertTrue(audio.canPlayVoice("proa","es"))
+                audio.playFeedbackThenVoice(AudioEvents.CORRECT,"proa","es",{ events.add(it ?: "end") }) { events.add("done") }
+            }
+            rule.waitUntil(15000) { events.lastOrNull()=="done" }
+            assertEquals(listOf("proa","end","done"),events.toList())
+            rule.runOnIdle {
+                events.clear()
+                audio.playFeedbackThenVoice(AudioEvents.CORRECT,"proa","es",{ events.add(it ?: "end") }) { events.add("cancel") }
+                audio.stop()
+            }
+            assertEquals(listOf("end","cancel"),events.toList())
+            rule.runOnIdle {
+                events.clear()
+                audio.setSettings(SoundPreferences(false,false))
+                audio.playFeedbackThenVoice(AudioEvents.CORRECT,"proa","es") { events.add("disabled") }
+            }
+            assertEquals(listOf("disabled"),events.toList())
+            rule.runOnIdle {
+                events.clear()
+                audio.setSettings(SoundPreferences(true,false))
+                audio.playFeedbackThenVoice(AudioEvents.CORRECT,"proa","es",{ events.add(it ?: "end") }) { events.add("done") }
+            }
+            rule.waitUntil(15000) { events.lastOrNull()=="done" }
+            assertEquals(listOf("proa","end","done"),events.toList())
+        } finally { rule.runOnIdle { audio.stop();audio.setSettings(original) } }
+    }
+
     @Test fun AUD034_realSequenceOrderAndCancellation() {
         val audio=AudioController(context)
         val original=audio.settings

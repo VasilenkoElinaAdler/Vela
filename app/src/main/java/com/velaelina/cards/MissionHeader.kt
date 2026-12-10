@@ -8,6 +8,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -31,9 +36,10 @@ internal fun MissionHeader(
     progress: GameProgress? = null,
     taskCount: Int = 0,
     onListen: (() -> Unit)? = null,
+    pulseListen: Boolean = false,
 ) {
     Column(Modifier.fillMaxWidth().testTag("mission_header"), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        MissionNavigation(onHome, onMissions, showVoice = true, onListen = onListen)
+        MissionNavigation(onHome, onMissions, showVoice = true, onListen = onListen, pulseListen = pulseListen)
         if (progress != null) ProgressHeader(progress, taskCount)
     }
 }
@@ -44,6 +50,7 @@ internal fun MissionNavigation(
     onMissions: (() -> Unit)? = null,
     showVoice: Boolean = false,
     onListen: (() -> Unit)? = null,
+    pulseListen: Boolean = false,
 ) {
     Row(
         Modifier.fillMaxWidth(),
@@ -53,6 +60,14 @@ internal fun MissionNavigation(
         NavigationButton(R.string.home, onHome, Modifier.weight(1f).testTag("mission_home"))
         if (showVoice) {
             val label = stringResource(R.string.parts_listen)
+            val pulse=remember { Animatable(1f) }
+            LaunchedEffect(pulseListen,onListen!=null) {
+                pulse.snapTo(1f)
+                if (pulseListen && onListen!=null) repeat(3) {
+                    pulse.animateTo(1.18f,tween(350))
+                    pulse.animateTo(1f,tween(350))
+                }
+            }
             Button(
                 onClick = { onListen?.invoke() },
                 enabled = onListen != null,
@@ -67,7 +82,7 @@ internal fun MissionNavigation(
                 ),
             ) {
                 val ink = if (onListen != null) VelaPalette.Night else VelaPalette.Mint.copy(alpha = .55f)
-                Canvas(Modifier.size(24.dp)) {
+                Canvas(Modifier.size(24.dp).graphicsLayer { scaleX=pulse.value;scaleY=pulse.value }) {
                     val w = size.width
                     val h = size.height
                     val body = Path().apply {

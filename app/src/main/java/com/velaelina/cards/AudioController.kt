@@ -124,6 +124,25 @@ internal class AudioController(context:Context) {
         }
         return next(0)
     }
+    /** Correct-answer feedback and speech use one player. Stop/replacement
+     * cancels the rest of the sequence; unavailable audio is non-blocking.
+     */
+    fun playFeedbackThenVoice(event:String,termId:String,language:String,
+        onSpeaking:(String?)->Unit={},onDone:()->Unit) {
+        stop()
+        var settled=false
+        fun done() { if (!settled) { settled=true; onSpeaking(null);onDone() } }
+        fun speak() {
+            if (settled) return
+            val started=play(library?.voice(termId,language),AudioPolicy.SPEECH) { done() }
+            if (started && !settled) onSpeaking(termId) else done()
+        }
+        val started=play(library?.effect(event),AudioPolicy.priority(event)) { completed ->
+            if (completed) speak() else done()
+        }
+        if (!started && !settled) speak()
+    }
+
     private fun localFile(clip:AudioClip):File {
         val cache=File(ctx.cacheDir,"vela_audio_v1").apply{mkdirs()}
         val file=File(cache,clip.sha256+".ogg")

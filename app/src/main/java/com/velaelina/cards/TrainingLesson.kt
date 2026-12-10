@@ -21,6 +21,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 internal fun <Q : Any> TrainingLesson(
@@ -44,6 +46,8 @@ internal fun <Q : Any> TrainingLesson(
     voiceSequence: ((Q) -> List<String>)? = null,
     onSpeaking: (String?) -> Unit = {},
     compactChoiceLayout: Boolean = false,
+    repeatCorrectVoice: Boolean = false,
+    firstVoiceHint: Boolean = false,
     field: @Composable (Q, TrainingFeedback?, String?, (Boolean, Float, Float) -> Unit, Modifier) -> Unit,
 ) {
     DisposableEffect(audio) { onDispose { audio.stop() } }
@@ -84,6 +88,8 @@ internal fun <Q : Any> TrainingLesson(
 
     var state by remember { mutableStateOf(restored) }
     var saveFailed by remember { mutableStateOf(false) }
+    var answerVoicePending by remember { mutableStateOf(false) }
+    var voiceAttention by remember(mission) { mutableStateOf(firstVoiceHint && !store.voiceHintSeen(mission)) }
     val feedback = state.feedback
     val reaction = feedback?.reaction
     var showReaction by remember(feedback) { mutableStateOf(reaction != null && !showOutlineBeforeReaction) }
@@ -95,6 +101,10 @@ internal fun <Q : Any> TrainingLesson(
                 showReaction = true
                 delay(ReactionRules.DISPLAY_MS)
             }
+            if (answerVoicePending) {
+                withTimeoutOrNull(6000L) { snapshotFlow { answerVoicePending }.first { !it } }
+                if (answerVoicePending) { audio.stop(); answerVoicePending=false }
+            }
             state = state.advance()
         }
     }
@@ -103,9 +113,15 @@ internal fun <Q : Any> TrainingLesson(
         val next = state.answer(correct, x, y)
         if (next == state) return
         if (store.saveAccepted(state, next, mission)) {
+            val correctTerm=state.current?.let(voiceId)
             state = next
+            voiceAttention=false
             if (voiceSequence != null) audio.stop()
-            audio.playEffect(AudioEvents.feedback(correct, next.feedback?.reaction))
+            val event=AudioEvents.feedback(correct, next.feedback?.reaction)
+            if (repeatCorrectVoice && correct && correctTerm!=null && audio.canPlayVoice(correctTerm,"es")) {
+                answerVoicePending=true
+                audio.playFeedbackThenVoice(event,correctTerm,"es",onSpeaking) { answerVoicePending=false }
+            } else audio.playEffect(event)
         } else {
             audio.stop()
             saveFailed = true
@@ -114,10 +130,15 @@ internal fun <Q : Any> TrainingLesson(
 
     val terms = state.current?.let { q -> voiceSequence?.invoke(q) ?: listOf(voiceId(q)) }.orEmpty()
     val listen = terms.takeIf { it.isNotEmpty() && !saveFailed && feedback == null && !state.done && it.all { id -> audio.canPlayVoice(id,"es") } }
+    LaunchedEffect(voiceAttention,listen!=null) {
+        if (voiceAttention && listen!=null) store.markVoiceHintSeen(mission)
+    }
     Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)) {
         MissionHeader(onHome, onMissions, state.progress, mission.required.size,
+            pulseListen = voiceAttention && listen!=null,
             onListen = listen?.let { ids -> {
+                voiceAttention=false
                 if (voiceSequence != null) audio.playVoiceSequence(ids,"es",onSpeaking)
                 else audio.playVoice(ids.single(),"es")
                 Unit

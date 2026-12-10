@@ -153,5 +153,11 @@ internal class GameProgressStore(private val prefs: SharedPreferences, private v
         return prefs.edit().putString(key("training_intro_v1",mission),attemptId).commit()
     }
 
+    fun voiceHintSeen(mission:TrainingMission<*>):Boolean =
+        runCatching { prefs.getBoolean(key("training_voice_hint_v1",mission),false) }.getOrDefault(false)
+    fun markVoiceHintSeen(mission:TrainingMission<*>) {
+        prefs.edit().putBoolean(key("training_voice_hint_v1",mission),true).apply()
+    }
+
     fun restart(mission: TrainingMission<*> = activeMission()): GameProgress = newAttempt(mission).progress
 }

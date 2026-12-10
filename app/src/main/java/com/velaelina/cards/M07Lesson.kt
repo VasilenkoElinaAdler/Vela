@@ -4,7 +4,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 
-/** Common game engine attachment; no production route until real M06 exists.
+/** Common game engine attachment, unlocked only after the actual M06.
  * No test-only voices are selected into the application manifest.
  */
 @Composable
@@ -25,6 +25,7 @@ internal fun M07Lesson(
             reactionArt=reactions.orEmpty(),word={ questionText },voiceId={ it.pose.setting.voiceId },
             voiceSequence={ it.voiceTerms },onSpeaking={ spoken=it },
             compactChoiceLayout=true,showOutlineBeforeReaction=true,
+            repeatCorrectVoice=true,firstVoiceHint=true,
         ) { question,feedback,_,onAnswer,modifier ->
             M07AnswerField(question,feedback,
                 spoken=SailSetting.entries.firstOrNull { it.voiceId==spoken },
