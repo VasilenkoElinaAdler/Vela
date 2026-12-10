@@ -47,4 +47,33 @@ class AudioSettingsTest {
             } finally { audio.stop();audio.setSettings(original) }
         }
     }
+    @Test fun AUD034_realSequenceOrderAndCancellation() {
+        val audio=AudioController(context)
+        val original=audio.settings
+        val events=java.util.concurrent.CopyOnWriteArrayList<String>()
+        val terms=listOf("proa","popa") // Existing bundled ES clips, not unlicensed M07 test files.
+        try {
+            rule.runOnIdle {
+                audio.setSettings(SoundPreferences(true,true))
+                assertTrue(terms.all { audio.canPlayVoice(it,"es") })
+                assertTrue(audio.playVoiceSequence(terms,"es") { events.add(it ?: "end") })
+            }
+            rule.waitUntil(15000) { events.lastOrNull()=="end" }
+            assertEquals(listOf("proa","popa","end"),events.toList())
+            rule.runOnIdle {
+                events.clear()
+                assertTrue(audio.playVoiceSequence(terms,"es") { events.add(it ?: "end") })
+                audio.stop()
+            }
+            assertEquals(listOf("proa","end"),events.toList())
+            rule.runOnIdle {
+                events.clear()
+                audio.setSettings(SoundPreferences(false,true))
+                assertFalse(audio.playVoiceSequence(terms,"es") { events.add(it ?: "end") })
+            }
+            assertTrue(events.isEmpty())
+        } finally {
+            rule.runOnIdle { audio.stop();audio.setSettings(original) }
+        }
+    }
 }

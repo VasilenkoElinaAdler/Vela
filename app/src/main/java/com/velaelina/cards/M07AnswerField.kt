@@ -21,13 +21,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Native layout matching preview/Vela_M07_Screen_v0.1.2.png:
- * one large framed image and one horizontal row of three equal choices.
+ * one large framed image and one horizontal row of two equal choices (Decision 034).
  * Parent TrainingLesson owns accepted-event persistence; this field never
  * writes progress. Spoken highlight must come from actual playback events.
  */
 @Composable
 internal fun M07AnswerField(
-    question: M07Question,
+    question: M07Prompt,
     feedback: TrainingFeedback?,
     spoken: SailSetting? = null,
     onAnswer: (Boolean, Float, Float) -> Unit,
@@ -39,16 +39,16 @@ internal fun M07AnswerField(
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val width = minOf(maxWidth, maxHeight * (M07Geometry.WIDTH / M07Geometry.HEIGHT))
-            M07Field(question, Modifier.width(width).clip(fieldShape).border(2.dp, frame, fieldShape))
+            M07Field(question.pose, Modifier.width(width).clip(fieldShape).border(2.dp, frame, fieldShape))
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
             // Keep the longest label (INTERMEDIA) in one equal slot on compact screens.
-            val font = ((maxWidth.value - 16f) / 3f - 8f) / (6.6f * fontScale)
+            val font = ((maxWidth.value - 7f) / 2f - 8f) / (6.6f * fontScale)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                for ((index, choice) in SailSetting.entries.withIndex()) {
+                for ((index, choice) in question.choices.withIndex()) {
                     val selected = feedback != null &&
-                        kotlin.math.abs(feedback.x - ((index + .5f) / SailSetting.entries.size)) < .01f
+                        kotlin.math.abs(feedback.x - ((index + .5f) / question.choices.size)) < .01f
                     val speaking = feedback == null && spoken == choice
                     val borderColor = when {
                         selected && feedback?.correct == true -> Color(0xFF94F4B4)
@@ -65,7 +65,7 @@ internal fun M07AnswerField(
                     OutlinedButton(
                         onClick = {
                             if (feedback == null) onAnswer(question.accepts(choice),
-                                (index + .5f) / SailSetting.entries.size, .5f)
+                                (index + .5f) / question.choices.size, .5f)
                         },
                         enabled = feedback == null,
                         modifier = Modifier.weight(1f).heightIn(min = 58.dp)
@@ -77,7 +77,7 @@ internal fun M07AnswerField(
                             disabledContainerColor = surface, disabledContentColor = Color.White),
                         contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
                     ) {
-                        Text(stringResource(choice.labelRes), fontSize = font.coerceIn(10f,16f).sp,
+                        Text(stringResource(choice.labelRes), fontSize = font.coerceIn(12f,22f).sp,
                             fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
                     }
                 }

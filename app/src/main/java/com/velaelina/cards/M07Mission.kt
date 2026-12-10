@@ -22,24 +22,48 @@ internal enum class M07Question(val id: String, val setting: SailSetting, val an
     fun accepts(choice: SailSetting): Boolean = setting == choice
 }
 
+/** Decision 034: the correct setting and one distractor, with persisted left/right order.
+ * IDs and geometry remain exactly the six handover tasks. Side is not a reward ID.
+ */
+internal data class M07Prompt(val pose: M07Question, val correctOnLeft: Boolean) {
+    val distractor: SailSetting get() = when (pose) {
+        M07Question.CAZADA_BABOR -> SailSetting.INTERMEDIA
+        M07Question.CAZADA_ESTRIBOR -> SailSetting.LASCADA
+        M07Question.INTERMEDIA_BABOR -> SailSetting.CAZADA
+        M07Question.INTERMEDIA_ESTRIBOR -> SailSetting.LASCADA
+        M07Question.LASCADA_BABOR -> SailSetting.INTERMEDIA
+        M07Question.LASCADA_ESTRIBOR -> SailSetting.CAZADA
+    }
+    val choices: List<SailSetting> get() = if (correctOnLeft) listOf(pose.setting,distractor)
+        else listOf(distractor,pose.setting)
+    val voiceTerms: List<String> get() = choices.map { it.voiceId }
+    fun accepts(choice: SailSetting): Boolean = choice in choices && pose.accepts(choice)
+}
+
 /** Use the actual registered M06 ID at integration, not a placeholder in production. */
-internal class M07Mission(m06StorageKey: String) : TrainingMission<M07Question> {
+internal class M07Mission(m06StorageKey: String) : TrainingMission<M07Prompt> {
     init { require(m06StorageKey.isNotBlank() && m06StorageKey != "m07") }
     override val storageKey = "m07"
     override val titleRes = R.string.m07_title
     override val prerequisites = setOf(m06StorageKey)
     override val required = M07Question.entries.map { it.id }.toSet()
 
-    override fun taskId(question: M07Question) = question.id
-    override fun encode(question: M07Question) = question.id
-    override fun decode(token: String) = M07Question.entries.firstOrNull { it.id == token }
-    override fun validOrder(order: List<M07Question>) =
-        order.size == required.size && order.map { it.id }.toSet() == required
+    override fun taskId(question: M07Prompt) = question.pose.id
+    override fun encode(question: M07Prompt) = question.pose.id + if (question.correctOnLeft) ":L" else ":R"
+    override fun decode(token: String): M07Prompt? {
+        val parts = token.split(':')
+        if (parts.size != 2 || parts[1] !in setOf("L","R")) return null
+        val pose = M07Question.entries.firstOrNull { it.id == parts[0] } ?: return null
+        return M07Prompt(pose, parts[1] == "L")
+    }
+    override fun validOrder(order: List<M07Prompt>) =
+        order.size == required.size && order.map(::taskId).toSet() == required
 
-    override fun newOrder(previous: List<M07Question>) = newOrder(previous, Random.Default)
-    internal fun newOrder(previous: List<M07Question>, random: Random): List<M07Question> {
+    override fun newOrder(previous: List<M07Prompt>) = newOrder(previous, Random.Default)
+    internal fun newOrder(previous: List<M07Prompt>, random: Random): List<M07Prompt> {
         val shuffled = M07Question.entries.shuffled(random)
-        return if (shuffled == previous) shuffled.drop(1) + shuffled.first() else shuffled
+        val poses = if (shuffled == previous.map { it.pose }) shuffled.drop(1) + shuffled.first() else shuffled
+        return poses.map { M07Prompt(it, random.nextBoolean()) }
     }
 }
 

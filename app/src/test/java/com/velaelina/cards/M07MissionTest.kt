@@ -25,8 +25,10 @@ class M07MissionTest {
         assertNull(MissionRegistry.find("m07")) // no activation before actual M06
         assertEquals(setOf("fixture.previous"), mission.prerequisites)
         expected.forEach { row ->
-            val q = requireNotNull(mission.decode(row.id))
-            assertEquals(row.id, mission.encode(q))
+            val prompt = requireNotNull(mission.decode(row.id+":L"))
+            val q = prompt.pose
+            assertEquals(row.id, mission.taskId(prompt))
+            assertEquals(row.id+":L", mission.encode(prompt))
             assertEquals(row.setting, q.setting)
             assertEquals(row.angle, q.angleDegrees)
             val (x,y) = M07Geometry.boomEnd(q)
@@ -43,16 +45,38 @@ class M07MissionTest {
 
     @Test fun M07_01_05_fullOrderChangesWithoutExtraTasks() {
         val random = Random(31)
-        var previous = emptyList<M07Question>()
+        var previous = emptyList<M07Prompt>()
         repeat(50) {
             val next = mission.newOrder(previous,random)
             assertTrue(mission.validOrder(next))
-            assertNotEquals(previous,next)
+            assertNotEquals(previous.map { it.pose },next.map { it.pose })
             assertEquals(next,next.map { requireNotNull(mission.decode(mission.encode(it))) })
             previous = next
         }
         assertFalse(mission.validOrder(previous.dropLast(1)))
         assertFalse(mission.validOrder(previous.dropLast(1) + previous.first()))
+    }
+
+    @Test fun M07_034_exactTwoOptionsOnBothSidesAndPersistedSpeechOrder() {
+        val correct = listOf(SailSetting.CAZADA,SailSetting.CAZADA,SailSetting.INTERMEDIA,
+            SailSetting.INTERMEDIA,SailSetting.LASCADA,SailSetting.LASCADA)
+        val wrong = listOf(SailSetting.INTERMEDIA,SailSetting.LASCADA,SailSetting.CAZADA,
+            SailSetting.LASCADA,SailSetting.INTERMEDIA,SailSetting.CAZADA)
+        for ((i,id) in expected.map { it.id }.withIndex()) for (side in listOf("L","R")) {
+            val p = requireNotNull(mission.decode("$id:$side"))
+            val pair = if (side=="L") listOf(correct[i],wrong[i]) else listOf(wrong[i],correct[i])
+            assertEquals(pair,p.choices)
+            assertEquals(2,p.choices.distinct().size)
+            assertEquals(1,p.choices.count(p::accepts))
+            assertEquals(pair.map { it.voiceId },p.voiceTerms)
+            assertEquals(p,mission.decode(mission.encode(p)))
+            assertEquals(id,mission.taskId(p))
+        }
+        assertNull(mission.decode("m07.01"))
+        assertNull(mission.decode("m07.01:L:R"))
+        val rng=Random(34)
+        val positions=(1..30).flatMap { mission.newOrder(emptyList(),rng) }.map { it.correctOnLeft }.toSet()
+        assertEquals(setOf(false,true),positions)
     }
 
     @Test fun M07_04_05_06_sharedRulesWinReplayAndLose() {

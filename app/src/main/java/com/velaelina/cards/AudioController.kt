@@ -90,6 +90,7 @@ internal class AudioController(context:Context) {
     private var player:MediaPlayer?=null
     private var channel:AudioChannel?=null
     private var priority:Int?=null
+    private var onFinished: ((Boolean) -> Unit)? = null
     val settings get()=SoundPreferences(prefs.getBoolean("voice_enabled",true),prefs.getBoolean("effects_enabled",true))
     fun setSettings(value:SoundPreferences) {
         prefs.edit().putBoolean("voice_enabled",value.voice).putBoolean("effects_enabled",value.effects).apply()
@@ -105,6 +106,24 @@ internal class AudioController(context:Context) {
 
     fun playVoice(termId:String,language:String):Boolean=play(library?.voice(termId,language),AudioPolicy.SPEECH)
     fun playEffect(event:String):Boolean=play(library?.effect(event),AudioPolicy.priority(event))
+    /** Only the explicitly displayed terms. Real completion starts the next
+     * clip; stop/error/replacement clears the highlight and cancels the rest.
+     * All calls are on the UI thread, as with the existing controller.
+     */
+    fun playVoiceSequence(terms: List<String>, language: String, onPlaying: (String?) -> Unit): Boolean {
+        if (terms.isEmpty() || terms.any { !canPlayVoice(it,language) }) return false
+        if (!AudioPolicy.mayPlay(settings,AudioChannel.VOICE,AudioPolicy.SPEECH,priority)) return false
+        fun next(index: Int): Boolean {
+            if (index >= terms.size) { onPlaying(null); return true }
+            val term = terms[index]
+            val started = play(library?.voice(term,language),AudioPolicy.SPEECH) { completed ->
+                if (completed) next(index+1) else onPlaying(null)
+            }
+            if (started) onPlaying(term) else onPlaying(null)
+            return started
+        }
+        return next(0)
+    }
     private fun localFile(clip:AudioClip):File {
         val cache=File(ctx.cacheDir,"vela_audio_v1").apply{mkdirs()}
         val file=File(cache,clip.sha256+".ogg")
@@ -115,7 +134,7 @@ internal class AudioController(context:Context) {
         file.writeBytes(bytes)
         return file
     }
-    private fun play(clip:AudioClip?,requested:Int):Boolean {
+    private fun play(clip:AudioClip?,requested:Int, finished: ((Boolean) -> Unit)? = null):Boolean {
         if(clip==null||!AudioPolicy.mayPlay(settings,clip.channel,requested,priority))return false
         stop()
         var pending:MediaPlayer?=null
@@ -127,10 +146,10 @@ internal class AudioController(context:Context) {
                 .setContentType(if(clip.channel==AudioChannel.VOICE)AudioAttributes.CONTENT_TYPE_SPEECH else AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             p.setDataSource(ctx,Uri.fromFile(file))
             p.setVolume(clip.volume,clip.volume)
-            p.setOnCompletionListener{if(player===it)stop()}
-            p.setOnErrorListener{mp,_,_->if(player===mp)stop();true}
+            p.setOnCompletionListener{if(player===it)finish(true)}
+            p.setOnErrorListener{mp,_,_->if(player===mp)finish(false);true}
             p.prepare()
-            player=p;channel=clip.channel;priority=requested
+            player=p;channel=clip.channel;priority=requested;onFinished=finished
             p.start()
             true
         } catch(e:Exception) {
@@ -139,9 +158,12 @@ internal class AudioController(context:Context) {
             false
         }
     }
-    fun stop() {
+    private fun finish(completed: Boolean) {
         val old=player
-        player=null;channel=null;priority=null
+        val callback=onFinished
+        player=null;channel=null;priority=null;onFinished=null
         runCatching{old?.release()}
+        callback?.invoke(completed)
     }
+    fun stop() = finish(false)
 }

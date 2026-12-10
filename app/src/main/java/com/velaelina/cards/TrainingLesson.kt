@@ -39,6 +39,9 @@ internal fun <Q : Any> TrainingLesson(
     voiceId: (Q) -> String,
     instruction: Int? = null,
     showOutlineBeforeReaction: Boolean = false,
+    voiceSequence: ((Q) -> List<String>)? = null,
+    onSpeaking: (String?) -> Unit = {},
+    compactChoiceLayout: Boolean = false,
     field: @Composable (Q, TrainingFeedback?, String?, (Boolean, Float, Float) -> Unit, Modifier) -> Unit,
 ) {
     DisposableEffect(audio) { onDispose { audio.stop() } }
@@ -99,6 +102,7 @@ internal fun <Q : Any> TrainingLesson(
         if (next == state) return
         if (store.saveAccepted(state, next, mission)) {
             state = next
+            if (voiceSequence != null) audio.stop()
             audio.playEffect(AudioEvents.feedback(correct, next.feedback?.reaction))
         } else {
             audio.stop()
@@ -106,18 +110,24 @@ internal fun <Q : Any> TrainingLesson(
         }
     }
 
-    val term = state.current?.let(voiceId)
-    val listen = term?.takeIf { !saveFailed && feedback == null && !state.done && audio.canPlayVoice(it, "es") }
+    val terms = state.current?.let { q -> voiceSequence?.invoke(q) ?: listOf(voiceId(q)) }.orEmpty()
+    val listen = terms.takeIf { it.isNotEmpty() && !saveFailed && feedback == null && !state.done &&
+        it.all { id -> audio.canPlayVoice(id,"es") } }
     Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)) {
         MissionHeader(onHome, onMissions, state.progress, mission.required.size,
-            onListen = listen?.let { id -> { audio.playVoice(id, "es") } })
+            onListen = listen?.let { ids -> {
+                if (voiceSequence != null) audio.playVoiceSequence(ids,"es",onSpeaking)
+                else audio.playVoice(ids.single(),"es")
+                Unit
+            } })
         val fontScale = LocalDensity.current.fontScale
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val minBody = (500f * maxOf(1f, fontScale)).dp
+            val minBody = ((if (compactChoiceLayout) 260f else 500f) * maxOf(1f, fontScale)).dp
             val scroll = if (maxHeight < minBody) Modifier.verticalScroll(rememberScrollState()) else Modifier
             Column(Modifier.fillMaxWidth().then(scroll).height(maxOf(maxHeight, minBody))
-                .border(3.dp, VelaPalette.Pink).padding(horizontal = 12.dp, vertical = 10.dp),
+                .then(if (compactChoiceLayout) Modifier else Modifier.border(3.dp, VelaPalette.Pink))
+                .padding(horizontal = if (compactChoiceLayout) 4.dp else 12.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 val body = Modifier.weight(1f).fillMaxWidth()
                 val question = state.current
@@ -135,8 +145,9 @@ internal fun <Q : Any> TrainingLesson(
                         }, body,
                     )
                     question != null -> {
-                        Text(word(question), modifier = Modifier.testTag("parts_word"), color = VelaPalette.Gold,
-                            fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                        Text(word(question), modifier = Modifier.testTag("parts_word"),
+                            color = if (compactChoiceLayout) Color(0xFFFFF0D0) else VelaPalette.Gold,
+                            fontSize = if (compactChoiceLayout) 24.sp else 34.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
                         val prompt = when (feedback?.correct) {
                             true -> R.string.bravo
                             false -> R.string.ups

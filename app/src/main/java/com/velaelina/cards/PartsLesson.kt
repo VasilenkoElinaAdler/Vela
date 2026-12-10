@@ -53,6 +53,9 @@ private fun readArtwork(
     return data
 }
 
+internal fun readSharedReactionArt(context: Context): Map<String, ImageBitmap> =
+    readArtwork(PartsMission.TOP.archives, SharedReactionArt, context.assets::open).decodeArtwork()
+
 private fun Map<String, ByteArray>.decodeArtwork(): Map<String, ImageBitmap> = mapValues { (_, bytes) ->
     requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)).asImageBitmap()
 }
