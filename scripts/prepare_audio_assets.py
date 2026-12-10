@@ -17,7 +17,7 @@ ASSETS = ROOT / "app/src/main/assets"
 LIBRARY = ROOT / "app/src/main/audio_library"
 TERMS = set("proa popa babor estribor timon foque vela_mayor casco orza botavara mastil".split())
 TERMS.update({"cenida", "traves", "largo", "empopada"})
-ACTIVE_EVENTS = {"answer.correct", "answer.wrong", "seagull.ups", "seagull.streak", "mission.complete", "legacy.race.wrong"}
+ACTIVE_EVENTS = {"answer.correct", "answer.wrong", "seagull.ups", "seagull.streak", "mission.complete"}
 ART_PACKS = {
     "vela_parts_assets_v2.zip": {"boat.webp", "reaction_error.webp", "reaction_streak.webp", "reaction_finish.webp"},
     "vela_parts_side_assets.zip": {"boat_side.webp"},
@@ -151,7 +151,6 @@ def prepare(library=LIBRARY, assets=ASSETS, output=None, require_licensed=False)
             shutil.rmtree(output)
         output.mkdir(parents=True)
         (output / ".vela-generated").write_text("generated; do not edit\n")
-        shutil.copytree(assets / "cards", output / "cards")
         for archive, names in ART_PACKS.items():
             with zipfile.ZipFile(assets / archive) as src, zipfile.ZipFile(output / archive, "w", zipfile.ZIP_DEFLATED) as dst:
                 require(names <= set(src.namelist()), f"Missing artwork: {archive}")

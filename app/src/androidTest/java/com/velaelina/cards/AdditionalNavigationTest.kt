@@ -1,11 +1,6 @@
 package com.velaelina.cards
 import android.content.Context
-import androidx.activity.compose.setContent
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.test.*
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
 import org.junit.Rule
@@ -103,170 +98,41 @@ class AdditionalNavigationTest {
         assertEquals(1,GameProgressStore(context).load().stars)
         assertEquals(3,GameProgressStore(context).load().lives)
     }
-    // Observe the actual semantics tree; never scroll after recreation to repair the assertion.
-    private fun albumEvidence(stage: String): String {
-        val album = rule.onAllNodesWithTag("album_cards").fetchSemanticsNodes()
-        val axis = album.singleOrNull()?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
-        val position = axis?.let { "${it.value()}/${it.maxValue()}" } ?: "absent"
-        val visible = rule.onAllNodes(SemanticsMatcher("card tag") {
-            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("card_") == true
-        }).fetchSemanticsNodes().joinToString { node ->
-            "${node.config.getOrNull(SemanticsProperties.TestTag)}@${node.boundsInRoot}"
-        }
-        val home = rule.onAllNodesWithTag("home_play").fetchSemanticsNodes().size
-        return "N13 $stage albumNodes=${album.size} homeNodes=$home scroll=$position cards=[$visible]"
-    }
-
-    private fun assertAlbumRestored(cardTag: String, before: String) {
-        rule.waitForIdle()
-        val after = albumEvidence("after recreate")
-        println(before)
-        println(after)
-        try {
-            rule.onNodeWithTag("album_cards").assertIsDisplayed()
-            rule.onNodeWithTag(cardTag).assertIsDisplayed().assertIsNotEnabled()
-        } catch (failure: AssertionError) {
-            throw AssertionError("$before\n$after\n${rule.onRoot().printToString()}", failure)
-        }
-    }
-
-    @Test fun N13_albumRetainsScrollAndHome() {
+    @Test fun REL33_01_freshTrainingWorksWithoutCardAssets() {
         seed()
-        rule.onNodeWithText("Mi colección · 0/30").revealOnScreen().performClick()
-        val last=rule.onNodeWithTag("card_VELA-030")
-        rule.onNodeWithTag("album_cards").performScrollToNode(hasTestTag("card_VELA-030"))
-        last.assertIsDisplayed().assertIsNotEnabled()
-        val bottomBefore = last.fetchSemanticsNode().boundsInRoot.bottom
-        assertAlbumAtEnd()
-        val before = albumEvidence("before recreate")
-        repeat(2) {
-            rule.activityRule.scenario.recreate()
-            assertAlbumRestored("card_VELA-030", before)
-            last.assertIsDisplayed().assertIsNotEnabled()
-            assertAlbumAtEnd()
-            assertEquals("End anchor changed", bottomBefore, last.fetchSemanticsNode().boundsInRoot.bottom, 1f)
-        }
+        assertTrue(context.assets.list("cards").orEmpty().isEmpty())
+        rule.onNodeWithTag("home_regata").revealOnScreen().assertIsNotEnabled()
+        rule.onNodeWithText("Mi colección", substring = true).assertDoesNotExist()
+        rule.onNodeWithTag("album_cards").assertDoesNotExist()
+        catalogue()
+        rule.onNodeWithTag("mission_top").performClick()
+        rule.onNodeWithTag("parts_word").assertIsDisplayed()
+        rule.activityRule.scenario.recreate()
+        rule.onNodeWithTag("parts_word").assertIsDisplayed()
+    }
+
+    @Test fun REL33_02_legacyDataCannotOpenRegataOrBlockTraining() {
+        val collected = setOf("VELA-001", "obsolete.card")
+        val earned = top + "future.task"
+        seed { p -> p.putStringSet("training_earned_tasks_v2", earned)
+            .putStringSet("collected_v1", collected)
+            .putStringSet("discovered_v1", collected)
+            .putString("session_v1", "invalid old prototype")
+            .putInt("stars_v1", 43).putInt("wins_v1", 4) }
+        rule.onNodeWithText("Estrellas conseguidas: 7").revealOnScreen().assertIsDisplayed()
+        rule.onNodeWithTag("home_regata").revealOnScreen().assertIsNotEnabled()
+        rule.onNodeWithText("Mi colección", substring = true).assertDoesNotExist()
+        catalogue()
+        rule.onNodeWithTag("mission_side").performScrollTo().assertIsEnabled().performClick()
+        rule.onNodeWithTag("parts_word").assertIsDisplayed()
         rule.onNodeWithText("← Inicio").performClick()
         rule.onNodeWithTag("home_play").assertExists()
-    }
-
-    @Test fun N13_R02_middleCardRetainsPosition() {
-        seed()
-        rule.onNodeWithText("Mi colección · 0/30").revealOnScreen().performClick()
-        val tag = "card_VELA-015"
-        rule.onNodeWithTag("album_cards").performScrollToNode(hasTestTag(tag))
-        val card = rule.onNodeWithTag(tag)
-        card.assertIsDisplayed().assertIsNotEnabled()
-        val topBefore = card.fetchSemanticsNode().boundsInRoot.top
-        val before = albumEvidence("middle before recreate")
-        rule.activityRule.scenario.recreate()
-        assertAlbumRestored(tag, before)
-        val topAfter = card.fetchSemanticsNode().boundsInRoot.top
-        assertEquals("Visible card position changed", topBefore, topAfter, 1f)
-    }
-
-    private fun assertAlbumAtEnd() {
-        val axis = rule.onNodeWithTag("album_cards").fetchSemanticsNode()
-            .config[SemanticsProperties.VerticalScrollAxisRange]
-        assertEquals("Album must remain at its end", axis.maxValue(), axis.value(), 0.01f)
-    }
-
-    @Test fun N13_R03_openCardBackVolverAndInicio() {
-        // Only instrumentation gets these synthetic cards; packaged content stays locked.
-        val id = "QA-030"
-        val fixture = (1..30).map { number ->
-            CardData(
-                "QA-" + number.toString().padStart(3, '0'), "rules", 1,
-                "QA detail $number", listOf("QA answer", "B", "C", "D"), 0,
-                "QA explanation", approved = number == 30
-            )
-        }
-        seed { it.putStringSet("collected_v1", setOf(id)) }
-        try {
-            rule.runOnIdle {
-                rule.activity.setContent {
-                    MaterialTheme(colorScheme = darkColorScheme(), typography = VelaTypography) {
-                        GameScreen(fixture)
-                    }
-                }
-            }
-            rule.onNodeWithText("Mi colección · 1/30").revealOnScreen().performClick()
-            val tag = "card_$id"
-            rule.onNodeWithTag("album_cards").performScrollToNode(hasTestTag(tag))
-            val card = rule.onNodeWithTag(tag)
-            card.assertIsDisplayed().assertIsEnabled()
-            val top = card.fetchSemanticsNode().boundsInRoot.top
-            assertAlbumAtEnd()
-
-            card.performClick()
-            rule.onNodeWithText("QA detail 30").assertIsDisplayed()
-            back()
-            card.assertIsDisplayed().assertIsEnabled()
-            assertEquals("Back lost album position", top, card.fetchSemanticsNode().boundsInRoot.top, 1f)
-
-            card.performClick()
-            rule.onNodeWithText("Volver a la colección").revealOnScreen().performClick()
-            card.assertIsDisplayed().assertIsEnabled()
-            assertEquals("Volver lost album position", top, card.fetchSemanticsNode().boundsInRoot.top, 1f)
-
-            card.performClick()
-            rule.onNodeWithText("← Inicio").performClick()
-            rule.onNodeWithTag("home_play").assertExists()
-        } finally {
-            rule.runOnIdle {
-                context.getSharedPreferences("vela_progress", Context.MODE_PRIVATE)
-                    .edit().remove("collected_v1").commit()
-            }
-        }
-    }
-
-    @Test fun N13_R04_homeRemainsReachableAfterRecreate() {
-        seed()
-        rule.onNodeWithText("Mi colección · 0/30").revealOnScreen().performClick()
-        rule.onNodeWithTag("album_cards").performScrollToNode(hasTestTag("card_VELA-030"))
-        rule.onNodeWithTag("card_VELA-030").assertIsDisplayed()
-        rule.activityRule.scenario.recreate()
-        rule.waitForIdle()
-        rule.onNodeWithTag("album_cards").assertIsDisplayed()
-        rule.onNodeWithText("← Inicio").assertIsDisplayed().performClick()
-        rule.onNodeWithTag("home_play").assertExists()
-    }
-
-    @Test fun REL29_02_freshCardsAndRegataRemainLocked() {
-        seed()
-        assertLockedCollectionAndRegata()
-    }
-
-    @Test fun REL29_02_legacyCardsRemainLockedAndHistoryIsPreserved() {
-        val collected = setOf("VELA-001", "VELA-030", "obsolete.card")
-        val discovered = collected + "VELA-015"
-        seed { editor ->
-            editor.putStringSet("collected_v1", collected)
-                .putStringSet("discovered_v1", discovered)
-                .putInt("wins_v1", 4)
-                .putInt("stars_v1", 12)
-        }
-
-        assertLockedCollectionAndRegata()
-        back()
-        rule.onNodeWithTag("home_play").assertExists()
-
-        val preferences = context.getSharedPreferences("vela_progress", Context.MODE_PRIVATE)
-        assertEquals(collected, preferences.getStringSet("collected_v1", null))
-        assertEquals(discovered, preferences.getStringSet("discovered_v1", null))
-        assertEquals(4, preferences.getInt("wins_v1", 0))
-        assertEquals(12, preferences.getInt("stars_v1", 0))
-    }
-
-    private fun assertLockedCollectionAndRegata() {
-        rule.onNodeWithTag("home_regata").revealOnScreen()
-            .assertTextEquals("Regata · Próximamente").assertIsNotEnabled()
-        rule.onNodeWithText("Mi colección · 0/30").revealOnScreen().performClick()
-        for (number in 1..30) {
-            val id = "VELA-${number.toString().padStart(3, '0')}"
-            rule.onNodeWithTag("album_cards").performScrollToNode(hasTestTag("card_$id"))
-            rule.onNodeWithTag("card_$id").assertTextEquals("$id · Por descubrir")
-                .assertIsNotEnabled()
-        }
+        val p = context.getSharedPreferences("vela_progress", Context.MODE_PRIVATE)
+        assertEquals(earned, p.getStringSet("training_earned_tasks_v2", null))
+        assertEquals(collected, p.getStringSet("collected_v1", null))
+        assertEquals(collected, p.getStringSet("discovered_v1", null))
+        assertEquals("invalid old prototype", p.getString("session_v1", null))
+        assertEquals(43, p.getInt("stars_v1", 0))
+        assertEquals(4, p.getInt("wins_v1", 0))
     }
 }

@@ -23,6 +23,24 @@ class MissionRegistryTest {
         assertEquals(AppRoute.CATALOGUE,AppRoute.MISSION.back())
         AppRoute.entries.forEach{assertEquals(AppRoute.HOME,it.back().back())}
         assertEquals(AppRoute.HOME,AppRoute.restore("unknown"))
+        listOf("ALBUM","LEGACY_RACE","LEGACY_RESULT").forEach { assertEquals(AppRoute.HOME,AppRoute.restore(it)) }
+    }
+    @Test fun REL33_03_regataRequiresEveryOneOf43RealTaskIds() {
+        val counts = listOf(7,6,8,4,8,4,6)
+        val nodes = counts.mapIndexed { i, n ->
+            MissionNode("m$i", if(i==0) emptySet() else setOf("m${i-1}"),
+                (1..n).map { "m$i.task$it" }.toSet())
+        }
+        val graph = MissionGraph(nodes)
+        val ids = nodes.flatMap { it.tasks }.toSet()
+        assertEquals(43, ids.size)
+        assertFalse(graph.regataQualified(emptySet()))
+        assertFalse(graph.regataQualified(nodes.take(6).flatMap { it.tasks }.toSet()))
+        assertFalse(graph.regataQualified(ids - ids.last()))
+        assertFalse(graph.regataQualified((ids - ids.last()) + "unknown.legacy"))
+        assertTrue(graph.regataQualified(ids))
+        assertTrue(graph.regataQualified(ids + "unknown.legacy"))
+        assertFalse(MissionGraph(nodes.take(6)).regataQualified(ids))
     }
     @Test fun G03_completedTaskCannotDebitOrAwardTwice() {
         val p=GameProgress(completed=setOf("a"))

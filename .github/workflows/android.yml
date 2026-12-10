@@ -42,8 +42,8 @@ jobs:
           fi
           test -f "$SDK/platforms/android-36/android.jar"
           test -x "$SDK/build-tools/35.0.0/aapt2"
-      - name: Validate card data
-        run: python3 scripts/validate_cards.py
+      - name: Validate training isolation from retired cards
+        run: python3 scripts/validate_training_isolation.py
       - name: Validate first lesson assets and independent curriculum
         run: python3 scripts/validate_parts.py
       - name: Verify audio manifest, source bytes and replacement isolation
@@ -98,6 +98,7 @@ jobs:
           if grep -F 'android.permission.INTERNET' apk-permissions.txt; then exit 1; fi
           cat apk-certificate.txt apk-sha256.txt >> "$GITHUB_STEP_SUMMARY"
           python3 scripts/verify_audio_apk.py "$APK" | tee audio-package-report.txt
+          python3 scripts/validate_training_isolation.py "$APK"
       - name: Compare previous installed-build certificate
         id: signing
         env:

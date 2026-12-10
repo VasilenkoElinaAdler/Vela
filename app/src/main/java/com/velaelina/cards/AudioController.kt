@@ -17,7 +17,6 @@ internal object AudioEvents {
     const val UPS="seagull.ups"
     const val STREAK="seagull.streak"
     const val COMPLETE="mission.complete"
-    const val LEGACY_WRONG="legacy.race.wrong"
     fun feedback(correct:Boolean,reaction:GameReaction?):String=when(reaction){
         GameReaction.COMPLETE->COMPLETE
         GameReaction.STREAK->STREAK

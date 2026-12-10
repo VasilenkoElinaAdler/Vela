@@ -29,7 +29,6 @@
     "seagull.ups": "feedback.wrong",
     "seagull.streak": "feedback.correct",
     "mission.complete": "rewards.complete",
-    "legacy.race.wrong": "legacy.race.wrong",
     "ui.click": null,
     "reward.star": null,
     "mission.unlock": null,
@@ -231,20 +230,6 @@
         "identifier": "UNKNOWN",
         "source": "repository:vela_parts_assets_v2.zip#finish.ogg",
         "notes": "Original synthesized notes reported in PARTS_PREVIEW.md; provenance and rights evidence pending."
-      },
-      "volume": 1
-    },
-    "legacy.race.wrong": {
-      "source": {
-        "file": "feedback/wrong.ogg",
-        "sha256": "73800f76fc051ceeae79448a234da595c61c6fb93c6ba3c8fe9c57b466299bf5"
-      },
-      "category": "feedback",
-      "license": {
-        "status": "unverified",
-        "identifier": "UNKNOWN",
-        "source": "repository:vela_regata_assets.zip#ups.ogg",
-        "notes": "Original owner-provided race pack; provenance and rights evidence pending."
       },
       "volume": 1
     },
