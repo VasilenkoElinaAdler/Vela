@@ -157,3 +157,49 @@ jobs:
           name: vela-elina-cards-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Prepare verified QA-only APK package
+        if: success() && github.ref == 'refs/heads/qa/vela-stability'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          # The same bytes must survive the Android journey (no post-test rebuild).
+          sha256sum -c apk-sha256.txt
+          "$TOOLS/apksigner" verify "$APK"
+          "$TOOLS/aapt" dump badging "$APK" > qa-apk-badging.txt
+          grep -F "package: name='com.velaelina.cards.debug'" qa-apk-badging.txt
+          mkdir -p qa-apk
+          cp "$APK" qa-apk/app-debug.apk
+          (cd qa-apk && sha256sum app-debug.apk > SHA256SUMS.txt)
+          cp apk-certificate.txt update-compatibility.txt audio-package-report.txt apk-permissions.txt qa-apk-badging.txt qa-apk/
+          {
+            echo "QA ONLY — NOT FOR GOOGLE PLAY OR PUBLIC RELEASE"
+            echo "Commit: $GITHUB_SHA"
+            echo "CI run: $GITHUB_RUN_ID / attempt $GITHUB_RUN_ATTEMPT"
+            grep '^package:' qa-apk-badging.txt
+            echo "APK bytes: $(stat -c %s "$APK")"
+            if [[ -f baseline/app-debug.apk ]]; then
+              echo "Baseline APK bytes: $(stat -c %s baseline/app-debug.apk)"
+              echo "Delta bytes: $(( $(stat -c %s "$APK") - $(stat -c %s baseline/app-debug.apk) ))"
+            else
+              echo "Baseline APK size/delta: unavailable"
+            fi
+            cat update-compatibility.txt
+            echo "Default and Compact Android checks: PASS"
+            echo "Unit tests, Lint, online/offline build, certificate and APK validations: PASS"
+            echo "Use a clean dedicated test device/profile with no previous Vela debug installation."
+            echo "Do not uninstall an existing app, erase its data, or assume an in-place update works."
+            echo "Seven missions / 43 training tasks. Regata is not active."
+            echo "Pedagogical validation, M07 voice recordings and voice behavior verification, audio rights and release gates remain open."
+            echo "Pruebas internas: instalar solo en un dispositivo o perfil de pruebas limpio. No desinstalar versiones anteriores ni borrar datos. No publicar."
+          } | tee qa-apk/QA-README.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload QA-only APK after successful checks
+        if: success() && github.ref == 'refs/heads/qa/vela-stability'
+        uses: actions/upload-artifact@v6
+        with:
+          name: vela-elina-cards-QA-only-${{ github.sha }}
+          path: qa-apk/
+          if-no-files-found: error
+          retention-days: 14
