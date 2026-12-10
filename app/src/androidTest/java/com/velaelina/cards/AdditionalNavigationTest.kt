@@ -1,6 +1,8 @@
 package com.velaelina.cards
 import android.content.Context
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
 import org.junit.Rule
@@ -98,15 +100,71 @@ class AdditionalNavigationTest {
         assertEquals(1,GameProgressStore(context).load().stars)
         assertEquals(3,GameProgressStore(context).load().lives)
     }
+    // Observe the actual semantics tree; never scroll after recreation to repair the assertion.
+    private fun albumEvidence(stage: String): String {
+        val album = rule.onAllNodesWithTag("album_cards").fetchSemanticsNodes()
+        val axis = album.singleOrNull()?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+        val position = axis?.let { "${it.value()}/${it.maxValue()}" } ?: "absent"
+        val visible = rule.onAllNodes(SemanticsMatcher("card tag") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("card_") == true
+        }).fetchSemanticsNodes().joinToString { node ->
+            "${node.config.getOrNull(SemanticsProperties.TestTag)}@${node.boundsInRoot}"
+        }
+        val home = rule.onAllNodesWithTag("home_play").fetchSemanticsNodes().size
+        return "N13 $stage albumNodes=${album.size} homeNodes=$home scroll=$position cards=[$visible]"
+    }
+
+    private fun assertAlbumRestored(cardTag: String, before: String) {
+        rule.waitForIdle()
+        val after = albumEvidence("after recreate")
+        println(before)
+        println(after)
+        try {
+            rule.onNodeWithTag("album_cards").assertIsDisplayed()
+            rule.onNodeWithTag(cardTag).assertIsDisplayed().assertIsNotEnabled()
+        } catch (failure: AssertionError) {
+            throw AssertionError("$before\n$after\n${rule.onRoot().printToString()}", failure)
+        }
+    }
+
     @Test fun N13_albumRetainsScrollAndHome() {
         seed()
         rule.onNodeWithText("Mi colección · 0/30").revealOnScreen().performClick()
         val last=rule.onNodeWithTag("card_VELA-030")
         rule.onNodeWithTag("album_cards").performScrollToNode(hasTestTag("card_VELA-030"))
         last.assertIsDisplayed().assertIsNotEnabled()
+        val before = albumEvidence("before recreate")
         rule.activityRule.scenario.recreate()
+        assertAlbumRestored("card_VELA-030", before)
         last.assertIsDisplayed().assertIsNotEnabled()
         rule.onNodeWithText("← Inicio").performClick()
+        rule.onNodeWithTag("home_play").assertExists()
+    }
+
+    @Test fun N13_R02_middleCardRetainsPosition() {
+        seed()
+        rule.onNodeWithText("Mi colección · 0/30").revealOnScreen().performClick()
+        val tag = "card_VELA-015"
+        rule.onNodeWithTag("album_cards").performScrollToNode(hasTestTag(tag))
+        val card = rule.onNodeWithTag(tag)
+        card.assertIsDisplayed().assertIsNotEnabled()
+        val topBefore = card.fetchSemanticsNode().boundsInRoot.top
+        val before = albumEvidence("middle before recreate")
+        rule.activityRule.scenario.recreate()
+        assertAlbumRestored(tag, before)
+        val topAfter = card.fetchSemanticsNode().boundsInRoot.top
+        assertEquals("Visible card position changed", topBefore, topAfter, 1f)
+    }
+
+    @Test fun N13_R04_homeRemainsReachableAfterRecreate() {
+        seed()
+        rule.onNodeWithText("Mi colección · 0/30").revealOnScreen().performClick()
+        rule.onNodeWithTag("album_cards").performScrollToNode(hasTestTag("card_VELA-030"))
+        rule.onNodeWithTag("card_VELA-030").assertIsDisplayed()
+        rule.activityRule.scenario.recreate()
+        rule.waitForIdle()
+        rule.onNodeWithTag("album_cards").assertIsDisplayed()
+        rule.onNodeWithText("← Inicio").assertIsDisplayed().performClick()
         rule.onNodeWithTag("home_play").assertExists()
     }
 
