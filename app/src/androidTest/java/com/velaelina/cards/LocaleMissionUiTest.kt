@@ -1,0 +1,49 @@
+package com.velaelina.cards
+
+import android.content.Context
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+/** Cross-locale screen smoke and actual Compose text layout; no production fixtures. */
+class LocaleMissionUiTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    @After fun resetLanguage() {
+        check(AppLanguage.select(rule.activity.applicationContext, AppLanguage.ES))
+    }
+
+    private fun journey(language: AppLanguage, gybe: String, tack: String) {
+        val context = rule.activity.applicationContext
+        val prefs = context.getSharedPreferences("vela_progress", Context.MODE_PRIVATE)
+        rule.runOnIdle {
+            check(prefs.edit().clear().putBoolean("training_migrated_v2",true)
+                .putStringSet("training_earned_tasks_v2", MissionRegistry.taskIds).commit())
+            check(AppLanguage.select(context, language))
+        }
+        rule.activityRule.scenario.recreate()
+        for (mission in MissionRegistry.missions) {
+            rule.onNodeWithTag("home_play").performScrollTo().performClick()
+            rule.onNodeWithTag("mission_" + mission.storageKey).performScrollTo().assertIsEnabled().performClick()
+            rule.onNodeWithTag("mission_header").assertExists()
+            if (mission.storageKey == "m06") {
+                rule.onNodeWithText(gybe).assertExists()
+                rule.onNodeWithText(tack).assertExists()
+            }
+            val texts = rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaTextFits), useUnmergedTree = true)
+                .fetchSemanticsNodes()
+            assertTrue("No measured text for " + mission.storageKey, texts.isNotEmpty())
+            texts.forEach { assertTrue(language.tag + "/" + mission.storageKey + ": " + it.config, it.config[VelaTextFits]) }
+            rule.onNodeWithTag("mission_home").performClick()
+        }
+        assertEquals(language, AppLanguage.restore(context))
+    }
+
+    @Test fun ES_all_seven_screens_fit() = journey(AppLanguage.ES, "TRASLUCHADA", "VIRADA")
+    @Test fun EN_all_seven_screens_fit() = journey(AppLanguage.EN, "GYBE", "TACK")
+    @Test fun FR_all_seven_screens_fit() = journey(AppLanguage.FR, "EMPANNAGE", "VIREMENT")
+    @Test fun RU_all_seven_screens_fit() = journey(AppLanguage.RU, "ФОРДЕВИНД", "ОВЕРШТАГ")
+}

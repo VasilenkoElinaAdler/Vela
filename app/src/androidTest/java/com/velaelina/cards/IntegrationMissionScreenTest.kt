@@ -109,8 +109,8 @@ class IntegrationMissionScreenTest {
                 }
             }
         }
-        val bow = rule.onNodeWithText("PROA")
-        val stern = rule.onNodeWithText("POPA")
+        val bow = rule.onNodeWithText("VIRADA")
+        val stern = rule.onNodeWithText("TRASLUCHADA")
         bow.assertIsNotEnabled()
         stern.assertIsNotEnabled()
         rule.onNodeWithText("▶ Ver maniobra").performScrollTo().performClick()
@@ -118,7 +118,7 @@ class IntegrationMissionScreenTest {
         stern.performScrollTo().assertIsDisplayed()
         capture("m06-tack-change.png")
         stern.performClick()
-        rule.onNodeWithText("Estrellas de la misión: 1/4").assertExists()
+        rule.onNodeWithText("Estrellas del intento: 1 de 4").assertExists()
         bow.assertIsNotEnabled()
         stern.assertIsNotEnabled()
     }
