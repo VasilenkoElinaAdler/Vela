@@ -34,7 +34,7 @@ class M04M05JourneyTest {
         rule.onNodeWithTag("mission_m04").performScrollTo().assertIsEnabled().performClick()
         val first=store.resumeAttempt(M04Mission)
         rule.mainClock.advanceTimeBy(2500L)
-        rule.waitUntil(5000){store.introSeen(M04Mission,first.attemptId!!)}
+        rule.waitUntil(5000){store.introSeen(M04Mission,first.attemptId!!) && store.load(M04Mission).timingOpen}
         assertEquals(0,store.load(M04Mission).stars)
         assertEquals(3,store.load(M04Mission).lives)
 

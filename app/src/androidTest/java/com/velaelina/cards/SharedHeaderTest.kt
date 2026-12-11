@@ -109,7 +109,12 @@ class SharedHeaderTest {
             rule.onNodeWithTag("mission_courses").performScrollTo().performClick()
             speaker.assertIsDisplayed().assertIsNotEnabled()
             assertEquals(bounds,speaker.getUnclippedBoundsInRoot())
-            assertEquals(before,store.resumeAttempt(M03Mission))
+            val resumed = store.resumeAttempt(M03Mission)
+            assertEquals(before, resumed.copy(progress = resumed.progress.copy(
+                activeMillis = before.progress.activeMillis,
+                timingOpen = before.progress.timingOpen,
+            )))
+            assertTrue(requireNotNull(resumed.progress.activeMillis) >= requireNotNull(before.progress.activeMillis))
         } finally {
             rule.runOnIdle { audioPrefs.edit().putBoolean("voice_enabled",original).commit() }
         }

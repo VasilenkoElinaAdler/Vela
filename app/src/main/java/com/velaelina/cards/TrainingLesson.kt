@@ -125,11 +125,30 @@ internal fun <Q : Any> TrainingLesson(
         else saveFailed = true
     }
 
+    fun refreshTiming() {
+        val active = foreground && fieldAvailable && !saveFailed &&
+            state.feedback == null && !state.done && !answerVoicePending
+        if (!active) {
+            pauseTiming()
+        } else if (runningSince == null) {
+            val startedAt = clock()
+            val running = state.copy(progress = state.progress.copy(timingOpen = true))
+            if (store.saveTiming(running, mission)) {
+                state = running
+                runningSince = startedAt
+            } else saveFailed = true
+        }
+    }
+
     val latestPause by rememberUpdatedState(::pauseTiming)
+    val latestRefresh by rememberUpdatedState(::refreshTiming)
     DisposableEffect(lifecycle, mission) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> foreground = true
+                Lifecycle.Event.ON_RESUME -> {
+                    foreground = true
+                    latestRefresh()
+                }
                 Lifecycle.Event.ON_PAUSE -> {
                     foreground = false
                     latestPause()
@@ -143,19 +162,7 @@ internal fun <Q : Any> TrainingLesson(
             lifecycle.removeObserver(observer)
         }
     }
-
-    val canAnswer = foreground && fieldAvailable && !saveFailed &&
-        feedback == null && !state.done && !answerVoicePending
-    LaunchedEffect(canAnswer, state.attemptId, state.revision) {
-        if (canAnswer && runningSince == null) {
-            val startedAt = clock()
-            val running = state.copy(progress = state.progress.copy(timingOpen = true))
-            if (store.saveTiming(running, mission)) {
-                state = running
-                runningSince = startedAt
-            } else saveFailed = true
-        } else if (!canAnswer) pauseTiming()
-    }
+    SideEffect { refreshTiming() }
     var showReaction by remember(feedback) { mutableStateOf(reaction != null && !showOutlineBeforeReaction) }
     LaunchedEffect(feedback) {
         if (feedback != null) {
@@ -174,9 +181,12 @@ internal fun <Q : Any> TrainingLesson(
     }
     fun accept(attemptId: String?, revision: Int, correct: Boolean, x: Float, y: Float) {
         if (state.attemptId != attemptId || state.revision != revision ||
-            saveFailed || !foreground || !fieldAvailable || state.feedback != null || state.done
+            saveFailed || !foreground || state.feedback != null || state.done
         ) return
-        val timed = closeInterval()
+        // The field guards its own hit zones and animation. If an event arrives before
+        // a clock interval is established, preserve the answer without claiming a time.
+        val timed = if (runningSince != null) closeInterval()
+            else state.copy(progress = state.progress.copy(activeMillis = null, timingOpen = false))
         val next = timed.answer(correct, x, y)
         if (next == timed) return
         val committed = runCatching { store.commitAnswer(state, next, mission) }.getOrNull()
@@ -259,7 +269,7 @@ internal fun <Q : Any> TrainingLesson(
                         val revision = state.revision
                         CompositionLocalProvider(LocalAnswerAvailability provides { available ->
                             fieldAvailable = available
-                            if (!available) pauseTiming()
+                            refreshTiming()
                         }) {
                             field(question, feedback, attemptId, { correct, x, y ->
                                 accept(attemptId, revision, correct, x, y)

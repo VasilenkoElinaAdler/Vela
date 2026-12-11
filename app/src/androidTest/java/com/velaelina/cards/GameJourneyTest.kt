@@ -221,7 +221,7 @@ class GameJourneyTest {
         rule.onNodeWithTag("home_play").performClick()
         rule.onNodeWithTag("mission_courses").performScrollTo().assertIsEnabled()
         rule.onNodeWithTag("mission_side").performScrollTo().performClick()
-        rule.onNodeWithText("Estrellas de la misión: 1 (-5)").assertIsDisplayed()
+        rule.onNodeWithText("Estrellas de la misión: 1 (-5)").revealOnScreen().assertIsDisplayed()
         rule.onNodeWithText("Jugar otra vez").revealOnScreen().performClick()
         assertEquals(3,progress().lives);assertEquals(0,progress().stars)
         assertEquals(8,progress().permanentStars)

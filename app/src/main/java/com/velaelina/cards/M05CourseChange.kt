@@ -79,7 +79,9 @@ internal fun CourseChangeScreen(
         }
     }
     val task=review.transition.reference
-    val progress = GameProgress(lives = lives, completed = if (correct) setOf(task) else emptySet())
+    val progress = GameProgress(
+        lives = lives, completed = if (correct) setOf(task) else emptySet(), stars = if (correct) 1 else 0,
+    )
     val fraction by animateFloatAsState(if(correct)1f else 0f,tween(),label="course heading")
 
     Column(
