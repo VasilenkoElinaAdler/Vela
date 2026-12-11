@@ -96,4 +96,12 @@
     <string name="progress_attempt_stars">Звёзды попытки: %1$d из %2$d</string>
     <string name="parts_title">Части яхты</string>
     <string name="m04_steer_prompt">ПОВЕРНИ РУМПЕЛЬ\nНОС К ТОЧКЕ</string>
+    <!-- Explicit alternative line layouts, identical wording to Decision 040. -->
+    <string name="layout_mission_restart_confirm">При перезапуске\nты потеряешь звёзды\nв этой миссии: %1$d.</string>
+    <string name="layout_save_error">Не удалось сохранить попытку.\nПерезагрузи миссию.</string>
+    <string name="layout_parts_asset_error">Не удалось загрузить\nизображение и звуки.</string>
+    <string name="layout_mission_prerequisite">Сначала пройди:\n%1$s</string>
+    <string name="layout_m05_title">Приведение\nи уваливание</string>
+    <string name="layout_m06_title">Повороты оверштаг\nи фордевинд</string>
+    <string name="layout_m06_question">Поворот фордевинд\nили оверштаг?</string>
 </resources>

@@ -47,7 +47,7 @@ internal fun HomeLanguageGrid(context: Context, active: AppLanguage, onSelect: (
                             VelaFitText(label, color = ink, fontSize = 20.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
                             VelaFitText(score?.let { "★ $it/${MissionRegistry.taskIds.size}" } ?: stringResource(R.string.save_error),
                                 color = if (selected) VelaPalette.Night else VelaPalette.Gold, fontSize = 18.sp,
-                                textAlign = TextAlign.Center)
+                                textAlign = TextAlign.Center, plannedLines = if (score == null) stringResource(R.string.layout_save_error) else null)
                         }
                     }
                 }

@@ -96,4 +96,12 @@
     <string name="progress_attempt_stars">Étoiles : %1$d sur %2$d</string>
     <string name="parts_title">Parties du voilier</string>
     <string name="m04_steer_prompt">MANŒUVRE LA BARRE\nPROUE VERS LE POINT</string>
+    <!-- Explicit alternative line layouts, identical wording to Decision 040. -->
+    <string name="layout_mission_restart_confirm">Si tu recommences,\ntu perdras %1$d étoiles\ndans cette mission.</string>
+    <string name="layout_save_error">Impossible d’enregistrer\nla tentative.\nRecharge la mission.</string>
+    <string name="layout_parts_asset_error">Impossible de charger\nl’image et les sons.</string>
+    <string name="layout_mission_prerequisite">Termine d’abord :\n%1$s</string>
+    <string name="layout_m05_title">Lofer et abattre</string>
+    <string name="layout_m06_title">Virement de bord\net empannage</string>
+    <string name="layout_m06_question">Empannage ou virement ?</string>
 </resources>

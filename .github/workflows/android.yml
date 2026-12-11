@@ -46,6 +46,9 @@ jobs:
         run: python3 scripts/validate_training_isolation.py
       - name: Validate first lesson assets and independent curriculum
         run: python3 scripts/validate_parts.py
+      - name: Validate approved localization resources
+        if: github.ref == 'refs/heads/development/localization-040' || github.ref == 'refs/heads/development/version-b'
+        run: python3 scripts/validate_localization_resources.py
       - name: Verify audio manifest, source bytes and replacement isolation
         run: |
           python3 scripts/prepare_audio_assets.py

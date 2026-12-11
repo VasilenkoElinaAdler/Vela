@@ -96,4 +96,12 @@
     <string name="progress_attempt_stars">Attempt stars: %1$d of %2$d</string>
     <string name="parts_title">Parts of a sailboat</string>
     <string name="m04_steer_prompt">MOVE THE TILLER\nBOW TO THE MARK</string>
+    <!-- Explicit alternative line layouts, identical wording to Decision 040. -->
+    <string name="layout_mission_restart_confirm">Starting again will cost you\n%1$d stars in this mission.</string>
+    <string name="layout_save_error">Unable to save your attempt.\nReload the mission.</string>
+    <string name="layout_parts_asset_error">Unable to load\nthe image and sounds.</string>
+    <string name="layout_mission_prerequisite">Complete first:\n%1$s</string>
+    <string name="layout_m05_title">Heading up\nand bearing away</string>
+    <string name="layout_m06_title">Tacking and\ngybing</string>
+    <string name="layout_m06_question">Gybe or tack?</string>
 </resources>

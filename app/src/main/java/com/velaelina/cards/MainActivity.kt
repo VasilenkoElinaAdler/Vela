@@ -158,18 +158,19 @@ private fun GameScreenContent(original: Context, language: AppLanguage, onLangua
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=14.dp,vertical=8.dp)
         .verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Text(stringResource(R.string.title),fontSize=30.sp,fontWeight=FontWeight.ExtraBold,color=Gold,modifier=Modifier.fillMaxWidth().testTag("home_title"),textAlign=TextAlign.Center)
+        VelaFitText(stringResource(R.string.title),fontSize=30.sp,fontWeight=FontWeight.ExtraBold,color=Gold,modifier=Modifier.fillMaxWidth().testTag("home_title"),textAlign=TextAlign.Center)
         Box(Modifier.fillMaxWidth().testTag("home_art")) {
             Artwork(art["regata.webp"],stringResource(R.string.regata_art),800f/516f)
         }
         HomeLanguageGrid(original, language, onLanguage)
-        Button(onClick=::catalogue,modifier=Modifier.fillMaxWidth(.86f).align(Alignment.CenterHorizontally).heightIn(min=68.dp).testTag("home_play"),shape=RoundedCornerShape(22.dp),colors=ButtonDefaults.buttonColors(containerColor=Mint,contentColor=Night)){Text(stringResource(R.string.home_play),fontSize=30.sp,fontWeight=FontWeight.ExtraBold)}
-        Button(onClick={if(regataReady)go(AppRoute.REGATA)},enabled=regataReady,modifier=Modifier.fillMaxWidth(.86f).align(Alignment.CenterHorizontally).heightIn(min=56.dp).testTag("home_regata")){Text(stringResource(if(regataReady) R.string.regata else R.string.regata_locked),fontSize=20.sp,fontWeight=FontWeight.Bold)}
+        Button(onClick=::catalogue,modifier=Modifier.fillMaxWidth(.86f).align(Alignment.CenterHorizontally).heightIn(min=68.dp).testTag("home_play"),shape=RoundedCornerShape(22.dp),colors=ButtonDefaults.buttonColors(containerColor=Mint,contentColor=Night)){VelaFitText(stringResource(R.string.home_play),fontSize=30.sp,fontWeight=FontWeight.ExtraBold)}
+        Button(onClick={if(regataReady)go(AppRoute.REGATA)},enabled=regataReady,modifier=Modifier.fillMaxWidth(.86f).align(Alignment.CenterHorizontally).heightIn(min=56.dp).testTag("home_regata")){VelaFitText(stringResource(if(regataReady) R.string.regata else R.string.regata_locked),fontSize=20.sp,fontWeight=FontWeight.Bold)}
         val score = runCatching { trainingStore.totalScore() }.getOrNull()
-        Text(
+        VelaFitText(
             if (score == null) stringResource(R.string.save_error) else stringResource(R.string.progress_permanent_stars, score),
             color = Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+            plannedLines = if (score == null) stringResource(R.string.layout_save_error) else null,
         )
-        OutlinedButton(onClick={showAudioSettings=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("audio_settings")){Text(stringResource(R.string.audio_settings),fontSize=18.sp)}
+        OutlinedButton(onClick={showAudioSettings=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("audio_settings")){VelaFitText(stringResource(R.string.audio_settings),fontSize=18.sp)}
     }
 }
