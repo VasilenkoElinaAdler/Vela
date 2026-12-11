@@ -118,4 +118,12 @@ class GateTest(unittest.TestCase):
         self.write(RES+"/values/strings.xml",'<resources><string name="app_name">Elina Sailing Coach</string><string name="app_name">Elina Sailing Coach</string></resources>')
         audit(self.root,self.r);self.assertIn("SOURCE_DUPLICATE",self.codes())
 
+    def test_quality_diagnostic_runs_on_every_b_pull_request(self):
+        # QC-P1-01: no candidate head may bypass the executed fast check.
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/android.yml").read_text(encoding="utf-8")
+        job = workflow.split("\n  quality-control:\n", 1)[1]
+        condition = next(line.strip() for line in job.splitlines() if line.strip().startswith("if:"))
+        expected = "if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/development/version-b') || (github.event_name == 'pull_request' && github.base_ref == 'development/version-b') }}"
+        self.assertEqual(expected, condition)
+
 if __name__=="__main__": unittest.main()
