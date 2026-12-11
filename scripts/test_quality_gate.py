@@ -1,7 +1,7 @@
 """Independent negative fixtures; no production files modified."""
 import csv, json, tempfile, unittest
 from pathlib import Path
-from quality_gate import (Report, audit, dictionary, resources, audio, junit, steps, artifact, scope, sha, LANGS, RES, AUDIO, PACKAGE, DICTIONARY, REQUIRED_STEPS)
+from quality_gate import (Report, audit, dictionary, resources, audio, junit, steps, artifact, scope, sha, LANGS, RES, AUDIO, PACKAGE, DICTIONARY, REQUIRED_STEPS, context_check, policy, human_gate)
 
 class GateTest(unittest.TestCase):
     def setUp(self):
@@ -93,5 +93,29 @@ class GateTest(unittest.TestCase):
         scope(["app/src/main/res/values/strings.xml"],self.r);self.assertIn("SCOPE_CHANGE",self.codes())
     def test_scope_ok(self):
         scope(["scripts/quality_gate.py","docs/QA_GATE.md"],self.r);self.assertEqual(self.r.status,"PASS")
+
+    def test_wrong_sha(self):
+        context_check("a"*40,{"GITHUB_SHA":"b"*40,"GITHUB_ACTIONS":"true","GITHUB_RUN_ID":"1","GITHUB_RUN_ATTEMPT":"1"},self.r);self.assertIn("CI_ID",self.codes())
+    def test_bad_attempt(self):
+        context_check("a"*40,{"GITHUB_SHA":"a"*40,"GITHUB_ACTIONS":"true","GITHUB_RUN_ID":"1","GITHUB_RUN_ATTEMPT":"0"},self.r);self.assertIn("CI_ID",self.codes())
+    def test_valid_context(self):
+        context_check("a"*40,{"GITHUB_SHA":"a"*40,"GITHUB_ACTIONS":"true","GITHUB_RUN_ID":"1","GITHUB_RUN_ATTEMPT":"1"},self.r);self.assertEqual(self.r.status,"PASS")
+    def test_changed_policy(self):
+        p=self.write("plan.json",'{"source_sha":"bc614b965b3c6dcf4d5ade0e2a2001fad7b44ccf","unit":["fake"],"android":["fake"]}')
+        self.assertIsNone(policy(p,self.r));self.assertIn("POLICY_CHANGED",self.codes())
+    def test_human_gate_blocks(self):
+        human_gate(self.r);self.assertEqual(self.r.status,"BLOCKED");self.assertIn("REVIEW_EVIDENCE",self.codes())
+    def test_relative_artifact_path(self):
+        p=self.write("app.apk","old");c=self.write("sha.txt",sha(p)+"  app.apk")
+        artifact(p,c,self.r,"app.apk");self.assertEqual(self.r.status,"PASS")
+        p.write_text("changed");artifact(p,c,self.r,"app.apk");self.assertIn("ARTIFACT_CHANGED",self.codes())
+    def test_retired_keys_may_be_removed(self):
+        self.source()
+        self.write(RES+"/values/strings.xml",'<resources><string name="app_name">Elina Sailing Coach</string></resources>')
+        audit(self.root,self.r);self.assertEqual(self.r.status,"PASS")
+    def test_duplicate_source_key(self):
+        self.source()
+        self.write(RES+"/values/strings.xml",'<resources><string name="app_name">Elina Sailing Coach</string><string name="app_name">Elina Sailing Coach</string></resources>')
+        audit(self.root,self.r);self.assertIn("SOURCE_DUPLICATE",self.codes())
 
 if __name__=="__main__": unittest.main()

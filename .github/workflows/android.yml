@@ -65,16 +65,24 @@ jobs:
       - name: Unit tests and build
         id: qc_online
         run: |
-          gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+          rc=0
+          gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest || rc=$?
           mkdir -p qa-reports/unit-online
-          cp -r app/build/test-results/testDebugUnitTest/. qa-reports/unit-online/
+          if [[ -d app/build/test-results/testDebugUnitTest ]]; then
+            cp -r app/build/test-results/testDebugUnitTest/. qa-reports/unit-online/
+          fi
+          exit "$rc"
       - name: Verify complete Gradle dependency cache (QA)
         id: qc_offline
         if: (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039')
         run: |
-          gradle --no-daemon --offline --rerun-tasks :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+          rc=0
+          gradle --no-daemon --offline --rerun-tasks :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest || rc=$?
           mkdir -p qa-reports/unit-offline
-          cp -r app/build/test-results/testDebugUnitTest/. qa-reports/unit-offline/
+          if [[ -d app/build/test-results/testDebugUnitTest ]]; then
+            cp -r app/build/test-results/testDebugUnitTest/. qa-reports/unit-offline/
+          fi
+          exit "$rc"
       - name: Record Lint diagnostics
         if: always()
         run: |
@@ -198,6 +206,7 @@ jobs:
           QC_ONLINE: ${{ steps.qc_online.outcome }}
           QC_OFFLINE: ${{ steps.qc_offline.outcome }}
           QC_APK: ${{ steps.qc_apk.outcome }}
+          QC_SIGNING: ${{ steps.signing.outcome }}
           QC_DEFAULT: ${{ steps.qa_default.outcome }}
           QC_COMPACT: ${{ steps.qa_compact.outcome }}
         run: python3 scripts/quality_gate.py ci --out qa-reports/quality-gate.json

@@ -14,8 +14,9 @@ PACKAGE = "app/src/main/java/com/velaelina/cards"
 AUDIO = "app/src/main/audio_library"
 DICTIONARY = "docs/localization/MASTER_DICTIONARY.csv"
 PLAN = "docs/quality/test-plan-039.json"
+PLAN_BLOB = "fad83fc880534c08d614c4af51d9f2d42019413c"
 REQUIRED_STEPS = ("selftest", "isolation", "curriculum", "audio", "geometry", "online",
-                  "offline", "apk", "default", "compact")
+                  "offline", "apk", "signing", "default", "compact")
 SCOPE = frozenset(("AGENTS.md", "DEVELOPMENT_PROTOCOL.md", "docs/PROJECT_CONTRACT.md",
                    "docs/QA_GATE.md", "docs/ACCEPTANCE_MATRIX.csv", "docs/STATUS.md",
                    "docs/QUALITY_GATE_IMPLEMENTATION.md", PLAN, "scripts/quality_gate.py",
@@ -44,9 +45,14 @@ def load_json(p):
 def audit(root, r):
     p = root / RES / "values/strings.xml"
     try:
-        values = {e.get("name"): e.text or "" for e in ET.parse(p).getroot().findall("string")}
+        values = {}
+        for e in ET.parse(p).getroot().findall("string"):
+            k=e.get("name")
+            if not k or k in values:
+                r.add("SOURCE_DUPLICATE","LG-T01",p,"unique string IDs",k,"Fix duplicated or missing ID.")
+            values[k]=e.text or ""
         for k, expected in {"app_name":"Elina Sailing Coach", "title":"Elina Sailing Coach", "regata_locked":"Regata"}.items():
-            if values.get(k) != expected:
+            if (k == "app_name" or k in values) and values.get(k) != expected:
                 r.add("SOURCE_NAME", "LG-08/LG-09/LG-10", f"{p}:{k}", expected, values.get(k), "Reconcile with Decision 038/039.")
     except (OSError, ET.ParseError) as e:
         r.add("SOURCE_READ", "QC-05", p, "readable XML", str(e), "Restore source.", "BLOCKED")
@@ -198,11 +204,11 @@ def steps(outcomes,r):
         if outcomes.get(k)!="success":
             r.add("STEP_NONPASS","QC-05",k,"success",outcomes.get(k,"NOT RUN"),"Inspect CI logs; do not skip.","FAIL" if outcomes.get(k)=="failure" else "BLOCKED")
 
-def artifact(apk, checksum, r):
+def artifact(apk, checksum, r, recorded_path=None):
     try:
         actual=sha(apk)
         fields=checksum.read_text(encoding="utf-8").strip().split()
-        if len(fields)!=2 or not re.fullmatch(r"[0-9a-f]{64}",fields[0]) or fields[0]!=actual or fields[1]!=str(apk):
+        if len(fields)!=2 or not re.fullmatch(r"[0-9a-f]{64}",fields[0]) or fields[0]!=actual or fields[1]!=(recorded_path if recorded_path is not None else str(apk)):
             r.add("ARTIFACT_CHANGED","QC-14/LG-T15",apk,fields,actual,"Use exact pre-Android-tested bytes.")
     except (OSError,ValueError) as e:
         r.add("ARTIFACT_MISSING","QC-14",apk,"APK and prior checksum",str(e),"Restore candidate evidence.","BLOCKED")
@@ -214,31 +220,46 @@ def scope(changes,r):
 def git(root,*args):
     return subprocess.check_output(["git","-C",str(root),*args],text=True).strip()
 
+def context_check(head,env,r):
+    expected={"sha":head,"actions":"true","run_id":"positive integer","run_attempt":"positive integer"}
+    actual={"sha":env.get("GITHUB_SHA"),"actions":env.get("GITHUB_ACTIONS"),"run_id":env.get("GITHUB_RUN_ID"),"run_attempt":env.get("GITHUB_RUN_ATTEMPT")}
+    if not re.fullmatch(r"[0-9a-f]{40}",head) or actual["sha"]!=head or actual["actions"]!="true" or any(not re.fullmatch(r"[1-9][0-9]*",str(actual[k])) for k in ("run_id","run_attempt")):
+        r.add("CI_ID","QC-14","checkout",expected,actual,"Collect actual CI evidence on matching candidate.")
+
+def policy(path,r):
+    data=path.read_bytes()
+    blob=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+    if blob!=PLAN_BLOB:
+        r.add("POLICY_CHANGED","QC-08/QC-12",path,PLAN_BLOB,blob,"Restore frozen baseline plan; intentional updates require separate review.")
+        return None
+    plan=load_json(path)
+    if plan.get("source_sha")!=BASE or any(not isinstance(plan.get(k),list) or len(plan[k])!=n or len(set(plan[k]))!=n for k,n in (("unit",56),("android",43))):
+        r.add("POLICY_INVALID","QC-05/QC-08",path,"56 baseline unit and 43 Android test IDs",plan,"Restore fixed plan.")
+        return None
+    return plan
+
+def human_gate(r):
+    # No trusted independent-review/device evidence adapter has been authorized
+    # or established in this first technical level. A CI PASS is never a QA permit.
+    r.add("REVIEW_EVIDENCE","QC-07/LG-T14","independent review","independent approval for exact candidate","not established","Independent review + trusted approval adapter required.","BLOCKED")
+    r.add("DEVICE_EVIDENCE","LG-T06/LG-T09/QA-03","real Android device","verified UI, audio and TalkBack evidence","not established","Complete separate real-device verification.","BLOCKED")
+
 def ci(root,r):
     # Fixed paths, no user-supplied evidence or success flags. Workflow passes
     # actual steps.*.outcome values. Authentication still depends on protection/review.
     try:
         head=git(root,"rev-parse","HEAD")
-        if head!=os.environ.get("GITHUB_SHA") or not os.environ.get("GITHUB_RUN_ID") or not os.environ.get("GITHUB_RUN_ATTEMPT"):
-            r.add("CI_ID","QC-14","checkout","matching SHA/run/attempt",head,"Collect actual CI evidence.")
+        context_check(head,os.environ,r)
         if os.environ.get("GITHUB_REF")=="refs/heads/qa/quality-control-039":
             scope(git(root,"diff","--name-only",BASE,head).splitlines(),r)
-        plan=load_json(root/PLAN)
-        if plan.get("source_sha")!=BASE: raise ValueError("unexpected test-plan baseline")
-        for label,key,d in (("unit-online","unit","qa-reports/unit-online"),("unit-offline","unit","qa-reports/unit-offline"),("default","android","qa-reports/default/xml"),("compact","android","qa-reports/compact/xml")):
-            ids=plan[key]
-            if not isinstance(ids,list) or not ids or len(ids)!=len(set(ids)): raise ValueError("invalid test plan "+key)
-            junit(root/d,ids,r,label)
+        plan=policy(root/PLAN,r)
+        if plan is not None:
+            for label,key,d in (("unit-online","unit","qa-reports/unit-online"),("unit-offline","unit","qa-reports/unit-offline"),("default","android","qa-reports/default/xml"),("compact","android","qa-reports/compact/xml")):
+                junit(root/d,plan[key],r,label)
         steps({k:os.environ.get("QC_"+k.upper()) for k in REQUIRED_STEPS},r)
         apk=root/"app/build/outputs/apk/debug/app-debug.apk"
         checksum=root/"apk-sha256.txt"
-        # CI writes a repository-relative path; validate it independently of cwd.
-        try:
-            fields=checksum.read_text().strip().split()
-            if len(fields)!=2 or fields[1]!="app/build/outputs/apk/debug/app-debug.apk" or fields[0]!=sha(apk):
-                r.add("ARTIFACT_CHANGED","QC-14",apk,fields,sha(apk),"No post-test rebuild.")
-        except OSError as e:
-            r.add("ARTIFACT_MISSING","QC-14",apk,"pre-test checksum and actual APK",str(e),"Collect actual evidence.","BLOCKED")
+        artifact(apk,checksum,r,"app/build/outputs/apk/debug/app-debug.apk")
         lint=root/"app/build/reports/lint-results-debug.xml"
         for path in (lint,root/"apk-certificate.txt",root/"apk-permissions.txt",root/"audio-package-report.txt"):
             if not path.is_file() or path.stat().st_size==0:
@@ -256,8 +277,22 @@ def main(argv=None):
     audit(root,r)
     if a.mode!="audit":
         rows=dictionary(root,r);resources(root,rows,r);audio(root,rows,r)
-    if a.mode=="ci": ci(root,r)
-    report=dict(schema=1,mode=a.mode,status=r.status,candidate_sha=os.environ.get("GITHUB_SHA"),run_id=os.environ.get("GITHUB_RUN_ID"),run_attempt=os.environ.get("GITHUB_RUN_ATTEMPT"),findings=r.findings,
+    sections={"localization":r.status}
+    evidence={}
+    if a.mode=="ci":
+        technical=Report(); ci(root,technical)
+        sections["technical"]=technical.status; r.findings.extend(technical.findings)
+        manual=Report(); human_gate(manual)
+        sections["manual"]=manual.status; r.findings.extend(manual.findings)
+        paths=[root/PLAN, root/"apk-sha256.txt", root/"apk-certificate.txt",root/"apk-permissions.txt",
+               root/"audio-package-report.txt",root/"update-compatibility.txt",root/"app/build/reports/lint-results-debug.xml"]
+        for d in ("unit-online","unit-offline","default/xml","compact/xml"):
+            paths.extend(sorted((root/"qa-reports"/d).rglob("TEST-*.xml")))
+        try:
+            evidence={str(p.relative_to(root)):{"sha256":sha(p),"bytes":p.stat().st_size} for p in paths if p.is_file()}
+        except OSError as e:
+            r.add("EVIDENCE_HASH","QC-14","CI","readable evidence",str(e),"Restore evidence.","BLOCKED")
+    report=dict(schema=1,mode=a.mode,status=r.status,sections=sections,evidence=evidence,candidate_sha=os.environ.get("GITHUB_SHA"),run_id=os.environ.get("GITHUB_RUN_ID"),run_attempt=os.environ.get("GITHUB_RUN_ATTEMPT"),findings=r.findings,
         limitations=["first-level targeted checks, not complete Android localization proof","independent review, branch protection, manual UX/audio/TalkBack and D1/D2/D3 not established"])
     a.out.parent.mkdir(parents=True,exist_ok=True)
     a.out.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
