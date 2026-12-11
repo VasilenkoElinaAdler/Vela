@@ -34,7 +34,7 @@ internal fun partPoint(word: String, side: Boolean = false): Offset {
     return if (side) Offset(x / 592f, y / 638f) else Offset((x - 66f) / 879f, (y - 589f) / 899f)
 }
 
-internal fun SemanticsNodeInteraction.tapDiagramPoint(point: Offset): Offset {
+internal fun SemanticsNodeInteraction.visibleDiagramPoint(point: Offset): Offset {
     var field = fetchSemanticsNode()
     // The image uses its entire measured size. Compose injects relative to the visible bounds.
     fun targetInRoot() = field.positionInRoot + Offset(point.x * field.size.width, point.y * field.size.height)
@@ -45,7 +45,11 @@ internal fun SemanticsNodeInteraction.tapDiagramPoint(point: Offset): Offset {
     val target = targetInRoot()
     val visible = field.boundsInRoot
     check(visible.contains(target)) { "Diagram point $point at $target is outside visible bounds $visible" }
-    val local = target - visible.topLeft
+    return target - visible.topLeft
+}
+
+internal fun SemanticsNodeInteraction.tapDiagramPoint(point: Offset): Offset {
+    val local = visibleDiagramPoint(point)
     performTouchInput { click(local) }
     return local
 }

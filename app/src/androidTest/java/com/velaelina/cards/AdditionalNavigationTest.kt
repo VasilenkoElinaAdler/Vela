@@ -1,5 +1,6 @@
 package com.velaelina.cards
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
@@ -84,14 +85,26 @@ class AdditionalNavigationTest {
     @Test fun N04_T06_exitDuringAcceptedFeedback() {
         seed()
         catalogue();rule.onNodeWithTag("mission_top").performClick()
-        val previous=word()
-        rule.mainClock.autoAdvance=false
+        val previous = word()
+        val field = rule.onNodeWithTag("parts_field")
+        // Compact may need a scroll to make the answer coordinate visible.
+        val point = field.visibleDiagramPoint(partPoint(previous))
+        val goHome = requireNotNull(rule.onNodeWithTag("mission_home")
+            .fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+        val store = GameProgressStore(context)
+        val revision = store.resumeAttempt(PartsMission.TOP).revision
+        rule.mainClock.autoAdvance = false
         try {
-            rule.onNodeWithTag("parts_field").tapDiagramPoint(partPoint(previous))
+            field.performTouchInput { click(point) }
             rule.mainClock.advanceTimeBy(100)
-            rule.onNodeWithText("← Inicio").performClick()
+            assertEquals(revision + 1, store.resumeAttempt(PartsMission.TOP).revision)
+            rule.onNodeWithText("¡BRAVO!").assertExists()
+            // Invoke the same home action as performClick without an idle wait under the frozen clock.
+            rule.runOnUiThread { assertTrue(goHome()) }
             rule.mainClock.advanceTimeBy(100)
-        }finally{rule.mainClock.autoAdvance=true}
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
         rule.onNodeWithTag("home_play").assertExists()
         catalogue();rule.onNodeWithTag("mission_top").performClick()
         assertNotEquals(previous,word())
