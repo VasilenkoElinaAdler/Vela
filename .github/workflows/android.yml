@@ -2,7 +2,7 @@ name: Android test APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, stabilization/0.3.6, integration/m01-m06, qa/vela-stability]
+    branches: [main, stabilization/0.3.6, integration/m01-m06, qa/vela-stability, development/version-b]
 permissions:
   contents: read
   actions: read
@@ -55,7 +55,7 @@ jobs:
       - name: Unit tests and build
         run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Verify complete Gradle dependency cache (QA)
-        if: github.ref == 'refs/heads/qa/vela-stability'
+        if: github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b'
         run: gradle --no-daemon --offline --rerun-tasks :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Record Lint diagnostics
         if: always()
@@ -108,7 +108,13 @@ jobs:
           APK=app/build/outputs/apk/debug/app-debug.apk
           SIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           STATUS=unavailable
-          if gh run download 46161276018 --name vela-elina-cards-debug --dir baseline && "$SIGNER" verify --print-certs baseline/app-debug.apk > baseline-cert.txt; then
+          BASELINE_RUN=46161276018
+          BASELINE_ARTIFACT=vela-elina-cards-debug
+          if [[ "$GITHUB_REF" == 'refs/heads/development/version-b' ]]; then
+            BASELINE_RUN=48665764568
+            BASELINE_ARTIFACT=vela-elina-cards-QA-only-99c82d7aff79b85ed920ffc1f353768011f75801
+          fi
+          if gh run download "$BASELINE_RUN" --name "$BASELINE_ARTIFACT" --dir baseline && "$SIGNER" verify --print-certs baseline/app-debug.apk > baseline-cert.txt; then
             OLD=$(grep 'certificate SHA-256 digest:' baseline-cert.txt | head -1)
             NEW=$(grep 'certificate SHA-256 digest:' apk-certificate.txt | head -1)
             if [[ -n "$OLD" && "$OLD" == "$NEW" ]]; then STATUS=compatible; else STATUS=incompatible; fi
@@ -126,7 +132,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Automated Android gameplay journey
-        if: github.ref != 'refs/heads/qa/vela-stability'
+        if: github.ref != 'refs/heads/qa/vela-stability' && github.ref != 'refs/heads/development/version-b'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -137,7 +143,7 @@ jobs:
           script: bash scripts/run_android_checks.sh "${{ steps.signing.outputs.status }}"
       - name: QA Android Default on a fresh emulator
         id: qa_default
-        if: success() && github.ref == 'refs/heads/qa/vela-stability'
+        if: success() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b')
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -150,7 +156,7 @@ jobs:
           script: bash scripts/run_qa_android_profile.sh default "${{ steps.signing.outputs.status }}"
       - name: QA Android Compact on a fresh emulator
         id: qa_compact
-        if: ${{ !cancelled() && github.ref == 'refs/heads/qa/vela-stability' && (steps.qa_default.outcome == 'success' || steps.qa_default.outcome == 'failure') }}
+        if: ${{ !cancelled() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b') && (steps.qa_default.outcome == 'success' || steps.qa_default.outcome == 'failure') }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -188,7 +194,7 @@ jobs:
           if-no-files-found: error
 
       - name: Prepare verified QA-only APK package
-        if: success() && github.ref == 'refs/heads/qa/vela-stability'
+        if: success() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b')
         shell: bash
         run: |
           set -euo pipefail
@@ -206,6 +212,7 @@ jobs:
           {
             echo "QA ONLY — NOT FOR GOOGLE PLAY OR PUBLIC RELEASE"
             echo "Commit: $GITHUB_SHA"
+            echo "Ref: $GITHUB_REF"
             echo "CI run: $GITHUB_RUN_ID / attempt $GITHUB_RUN_ATTEMPT"
             grep '^package:' qa-apk-badging.txt
             echo "APK bytes: $(stat -c %s "$APK")"
@@ -225,7 +232,7 @@ jobs:
             echo "Pruebas internas: instalar solo en un dispositivo o perfil de pruebas limpio. No desinstalar versiones anteriores ni borrar datos. No publicar."
           } | tee qa-apk/QA-README.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Upload QA-only APK after successful checks
-        if: success() && github.ref == 'refs/heads/qa/vela-stability'
+        if: success() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b')
         uses: actions/upload-artifact@v6
         with:
           name: vela-elina-cards-QA-only-${{ github.sha }}
