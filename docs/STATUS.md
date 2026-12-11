@@ -166,3 +166,7 @@ CI #51 (3567326) failure: online/offline build, unit, lint, APK certificate/chec
 
 ## QA repeated Compact stall — 10.12.2026
 CI #50 and #52 attempt 1 both completed 37/37 Default, then stopped making progress after Compact 2/37 until cancellation; #51 Compact 37/37. #52 attempt 2 still running, live log unavailable (404). No confirmed specific failing test; suspect shared emulator state or instrumentation/audio interaction, not proven. Investigate with two fresh separate AVDs in QA only, preserve all checks and conditional B01 fixture, same Compact size/density/font, capture TestRunner start/finish, bounded 8-minute Gradle per profile, collect diagnostics and fail on timeout. Both profiles required for QA artifact; main and other branches retain existing gameplay journey, signing and upload conditions. No production changes. New CI pending.
+
+
+## Decision 039 rev.2 — quality and localization control
+VE-QC-039-01 rev.1: владелец разрешил первый технический уровень в отдельной ветке qa/quality-control-039 от bc614b965b3c6dcf4d5ade0e2a2001fad7b44ccf. Продукт не меняется. Локальный исходный прототип — 32 fixture tests PASS; новый интеграционный вариант проверяется отдельным CI, пока NOT RUN на момент записи. Известные расхождения: старые app_name/title, fixed es в TrainingLesson, M03 TalkBack, отсутствующий утверждённый словарь, неполное аудио и права. B01, административная защита веток и независимое ревью открыты. Никакой выдачи APK/AAB, merge или release.
