@@ -55,10 +55,15 @@ internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(
                         }
                         if(!unlocked) {
                             val names=mutableListOf<String>()
-                            mission.prerequisites.mapNotNull(MissionRegistry::find).forEach { m -> names.add(stringResource(m.titleRes)) }
+                            val plannedNames=mutableListOf<String>()
+                            mission.prerequisites.mapNotNull(MissionRegistry::find).forEach { m ->
+                                val name = stringResource(m.titleRes)
+                                names.add(name)
+                                plannedNames.add(plannedMissionTitle(m.titleRes) ?: name)
+                            }
                             val prereq=names.joinToString(", ")
                             VelaFitText(stringResource(R.string.mission_prerequisite,prereq),color=VelaPalette.Lilac,
-                                plannedLines=stringResource(R.string.layout_mission_prerequisite,prereq))
+                                plannedLines=stringResource(R.string.layout_mission_prerequisite,plannedNames.joinToString(",\n")))
                         }
                         Button(onClick={onSelect(mission)},enabled=unlocked,
                             modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("mission_"+mission.storageKey)) {

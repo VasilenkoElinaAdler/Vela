@@ -107,7 +107,7 @@ internal fun TackChangeField(
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val choices = listOf(WindCrossing.POPA, WindCrossing.PROA)
                 val labels = choices.map { stringResource(it.labelRes) }
-                val font = equalLabelFont(labels, (maxWidth - 8.dp) / 2 - 8.dp, 20.sp)
+                val font = equalLabelFont(labels, (maxWidth - 8.dp) / 2 - 8.dp, 20.sp) ?: 14.sp
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 for ((i,choice) in choices.withIndex()) {
                     val selected=feedback!=null && kotlin.math.abs(feedback.x-(i+.5f)/2f)<.01f

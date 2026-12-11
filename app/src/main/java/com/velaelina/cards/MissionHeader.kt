@@ -58,7 +58,7 @@ internal fun MissionNavigation(
             if (onMissions != null) listOf(stringResource(R.string.missions)) else emptyList()
         val gaps = (labels.size + (if (showVoice) 1 else 0) - 1) * 8
         val available = (maxWidth - gaps.dp - (if (showVoice) 52.dp else 0.dp)) / labels.size - 12.dp
-        val font = equalLabelFont(labels, available, 19.sp, FontWeight.Bold)
+        val font = equalLabelFont(labels, available, 19.sp, FontWeight.Bold) ?: 14.sp
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

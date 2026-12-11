@@ -89,7 +89,7 @@ class IntegrationMissionScreenTest {
         capture(if(mirrored) "m05-course-options-mirror.png" else "m05-course-options.png")
 
         left.performClick()
-        val completed = "Estrellas de la misión: 1/8"
+        val completed = "Estrellas del intento: 1 de 8"
         if (rule.onAllNodesWithText(completed).fetchSemanticsNodes().isEmpty()) {
             rule.mainClock.advanceTimeBy(700)
             right.performClick()
@@ -113,7 +113,7 @@ class IntegrationMissionScreenTest {
         val stern = rule.onNodeWithText("TRASLUCHADA")
         bow.assertIsNotEnabled()
         stern.assertIsNotEnabled()
-        rule.onNodeWithText("▶ Ver maniobra").performScrollTo().performClick()
+        rule.onNodeWithText("Ver maniobra").performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(3750)
         stern.performScrollTo().assertIsDisplayed()
         capture("m06-tack-change.png")

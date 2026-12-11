@@ -1,5 +1,8 @@
 package com.velaelina.cards
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -26,7 +29,9 @@ private var SemanticsPropertyReceiver.velaTextFits by VelaTextFits
 
 /** Actual glyph measurement, including font scale. Equal choices share the longest-label font.
  * No soft wrapping, ellipsis, or shrinking below the readable minimum.
- * If the layout cannot accommodate that minimum the measured semantics report false.
+ * A null font means the complete label does not fit at the readable minimum.
+ * In that case preserve all characters in an accessible horizontal scroll and report false;
+ * acceptance requires fitting the supported screen profiles, not just scrollability.
  */
 @Composable
 internal fun labelsFit(labels: List<String>, width: Dp, size: TextUnit,
@@ -44,29 +49,45 @@ internal fun labelsFit(labels: List<String>, width: Dp, size: TextUnit,
 
 @Composable
 internal fun equalLabelFont(labels: List<String>, width: Dp, preferred: TextUnit,
-    weight: FontWeight? = null): TextUnit {
+    weight: FontWeight? = null): TextUnit? {
     val measurer = rememberTextMeasurer()
     val base = LocalTextStyle.current
     val pixels = with(LocalDensity.current) { width.toPx() }
-    if (!pixels.isFinite() || pixels <= 0f) return preferred
+    if (!pixels.isFinite()) return preferred
+    if (pixels <= 0f) return null
     val minimum = minOf(preferred.value, 14f)
     var size = preferred.value
-    while (size > minimum) {
+    while (true) {
         val style = base.merge(TextStyle(fontSize = size.sp, fontWeight = weight))
-        if (labels.all { text -> measurer.measure(AnnotatedString(text), style = style, softWrap = false).size.width <= pixels }) break
+        if (labels.all { text -> measurer.measure(AnnotatedString(text), style = style, softWrap = false).size.width <= pixels }) return size.sp
+        if (size <= minimum) return null
         size = (size - .5f).coerceAtLeast(minimum)
     }
-    return size.sp
 }
 
 @Composable
 internal fun VelaMeasuredText(text: String, modifier: Modifier = Modifier,
     color: Color = Color.Unspecified, fontSize: TextUnit = TextUnit.Unspecified,
     fontWeight: FontWeight? = null, textAlign: TextAlign? = null) {
-    var fits by remember(text, fontSize) { mutableStateOf(false) }
-    Text(text, modifier = modifier.semantics { velaTextFits = fits }, color = color,
-        fontSize = fontSize, fontWeight = fontWeight, textAlign = textAlign, softWrap = false,
-        onTextLayout = { result -> fits = !result.hasVisualOverflow && result.lineCount == text.count { it == '\n' } + 1 })
+    val inherited = LocalTextStyle.current.fontSize
+    val actual = if (fontSize != TextUnit.Unspecified) fontSize
+        else if (inherited != TextUnit.Unspecified) inherited else 16.sp
+    BoxWithConstraints(modifier, contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.CenterStart) {
+        val widthFits = labelsFit(listOf(text), maxWidth, actual, fontWeight)
+        var fits by remember(text, actual, maxWidth, widthFits) { mutableStateOf(false) }
+        val textModifier = Modifier.semantics { velaTextFits = widthFits && fits }
+        if (widthFits) {
+            Text(text, modifier = textModifier, color = color, fontSize = actual,
+                fontWeight = fontWeight, textAlign = textAlign, softWrap = false,
+                onTextLayout = { result -> fits = !result.hasVisualOverflow && result.lineCount == text.count { it == '\n' } + 1 })
+        } else {
+            // Do not clip or pretend that a too-narrow slot meets the no-overflow gate.
+            Box(Modifier.horizontalScroll(rememberScrollState())) {
+                Text(text, modifier = textModifier, color = color, fontSize = actual,
+                    fontWeight = fontWeight, textAlign = textAlign, softWrap = false)
+            }
+        }
+    }
 }
 
 @Composable
@@ -82,7 +103,7 @@ internal fun VelaFitText(text: String, modifier: Modifier = Modifier,
         val minimum = minOf(preferred.value, 14f).sp
         val usePlan = plannedLines != null && !labelsFit(listOf(text), maxWidth, minimum, fontWeight)
         val displayed = if (usePlan) requireNotNull(plannedLines) else text
-        val size = equalLabelFont(listOf(displayed), maxWidth, preferred, fontWeight)
+        val size = equalLabelFont(listOf(displayed), maxWidth, preferred, fontWeight) ?: minimum
         VelaMeasuredText(displayed, color = color, fontSize = size, fontWeight = fontWeight, textAlign = textAlign)
     }
 }

@@ -42,6 +42,26 @@ class LocaleMissionUiTest {
         assertEquals(language, AppLanguage.restore(context))
     }
 
+    @Test fun A08_RU_locked_M07_prerequisite_is_complete_and_fits() {
+        val context = rule.activity.applicationContext
+        rule.runOnIdle {
+            check(context.getSharedPreferences("vela_progress", Context.MODE_PRIVATE).edit().clear()
+                .putBoolean("training_migrated_v2",true).commit())
+            check(AppLanguage.select(context, AppLanguage.RU))
+        }
+        rule.activityRule.scenario.recreate()
+        rule.onNodeWithTag("home_play").performScrollTo().performClick()
+        rule.onNodeWithTag("mission_m07").performScrollTo().assertIsNotEnabled()
+        val prerequisite = SemanticsMatcher("complete Russian M06 prerequisite") { node ->
+            val key = androidx.compose.ui.semantics.SemanticsProperties.Text
+            key in node.config && node.config[key].any {
+                it.text.replace(Regex("\\s+"), " ") == "Сначала пройди: Повороты оверштаг и фордевинд"
+            }
+        }
+        rule.onNode(prerequisite, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(VelaTextFits, true))
+    }
+
     @Test fun ES_all_seven_screens_fit() = journey(AppLanguage.ES, "TRASLUCHADA", "VIRADA")
     @Test fun EN_all_seven_screens_fit() = journey(AppLanguage.EN, "GYBE", "TACK")
     @Test fun FR_all_seven_screens_fit() = journey(AppLanguage.FR, "EMPANNAGE", "VIREMENT")

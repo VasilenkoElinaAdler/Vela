@@ -43,7 +43,7 @@ internal fun M07AnswerField(
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val labels = question.choices.map { stringResource(it.labelRes) }
-            val font = equalLabelFont(labels, (maxWidth - 7.dp) / 2 - 8.dp, 22.sp, FontWeight.Bold)
+            val font = equalLabelFont(labels, (maxWidth - 7.dp) / 2 - 8.dp, 22.sp, FontWeight.Bold) ?: 14.sp
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 for ((index, choice) in question.choices.withIndex()) {
                     val selected = feedback != null &&
