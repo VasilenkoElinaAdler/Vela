@@ -5,16 +5,21 @@ import android.content.SharedPreferences
 import java.util.UUID
 
 /** v5 extends the v4 ordered snapshot with current scores and independent completion records. */
-internal class GameProgressStore(private val prefs: SharedPreferences, private val registry: MissionSet) {
-    constructor(context: Context) : this(context.getSharedPreferences("vela_progress",Context.MODE_PRIVATE), MissionRegistry)
+internal class GameProgressStore(private val prefs: SharedPreferences, private val registry: MissionSet, val language: AppLanguage = AppLanguage.ES) {
+    constructor(context: Context, language: AppLanguage = AppLanguage.ES) : this(context.getSharedPreferences("vela_progress",Context.MODE_PRIVATE), MissionRegistry, language)
+    private fun localeKey(base: String) = if (language == AppLanguage.ES) base else "l10n_v1_" + language.tag + "_" + base
     // Legacy top key suffix is deliberately retained for migration only.
-    private fun key(base:String,mission:TrainingMission<*>)=if(mission.storageKey=="top")base else base+"_"+mission.storageKey
+    private fun key(base:String,mission:TrainingMission<*>)=localeKey(if(mission.storageKey=="top")base else base+"_"+mission.storageKey)
     private fun ids(k:String)=runCatching{prefs.getStringSet(k,emptySet())?.toSet().orEmpty()}.getOrDefault(emptySet())
     private fun string(k:String)=runCatching{prefs.getString(k,null)}.getOrNull()
     private fun int(k:String,default:Int)=runCatching{prefs.getInt(k,default)}.getOrDefault(default)
     private fun rawEarned() = prefs.getStringSet("training_earned_tasks_v2", emptySet()).orEmpty().toSet()
     private fun earned()=rawEarned().intersect(registry.taskIds)
-    private fun ensureMigration() = synchronized(prefs) {
+    private fun ensureMigration(): Unit = synchronized(prefs) {
+        if (language != AppLanguage.ES) {
+            GameProgressStore(prefs, registry, AppLanguage.ES).ensureMigration()
+            return@synchronized
+        }
         if (!prefs.getBoolean("training_migrated_v2", false)) {
             val ordered = prefs.contains("training_schema") || prefs.contains("training_order_v4")
             if (!ordered && !prefs.contains("training_earned_tasks_v2") && !prefs.contains("training_lives_v2")) {
@@ -27,21 +32,25 @@ internal class GameProgressStore(private val prefs: SharedPreferences, private v
     fun nextMission(mission:TrainingMission<*>):TrainingMission<*>? {ensureMigration();return registry.next(mission,earned())}
     fun activeMission():TrainingMission<*> {
         ensureMigration()
-        val selected=registry.find(string("training_active_mission_v3"))
+        val selected=registry.find(string(localeKey("training_active_mission_v3")))
         return selected?.takeIf(::isUnlocked)?:registry.missions.first{isUnlocked(it)}
     }
     fun select(mission:TrainingMission<*>):Boolean {
         if(!isUnlocked(mission))return false
-        prefs.edit().putString("training_active_mission_v3",mission.storageKey).apply()
+        prefs.edit().putString(localeKey("training_active_mission_v3"),mission.storageKey).apply()
         return true
     }
     private fun scoreKey(mission: TrainingMission<*>) = key("training_score_v5", mission)
     private fun legacyScore(mission: TrainingMission<*>) =
         if (prefs.contains(key("training_legacy_score_v5", mission)))
             prefs.getInt(key("training_legacy_score_v5", mission), 0)
-        else earned().intersect(mission.required).size
+        else if (language == AppLanguage.ES) earned().intersect(mission.required).size else 0
     fun score(mission: TrainingMission<*>): Int =
         prefs.getInt(scoreKey(mission), legacyScore(mission)).also { require(it in 0..mission.required.size) }
+    fun masteredInLocale(mission: TrainingMission<*>): Boolean = synchronized(prefs) {
+        ensureMigration()
+        best(mission) != null || legacyScore(mission) == mission.required.size
+    }
     fun totalScore(): Int = synchronized(prefs) {
         ensureMigration()
         registry.missions.sumOf(::score)
@@ -93,12 +102,25 @@ internal class GameProgressStore(private val prefs: SharedPreferences, private v
             timingOpen = timingOpen,
         )
     }
-    private fun editor(progress: GameProgress, mission: TrainingMission<*>) = prefs.edit()
+    private fun editor(progress: GameProgress, mission: TrainingMission<*>): SharedPreferences.Editor {
+        val update = prefs.edit()
+        // Freeze inherited ES scores before the first non-ES write can grow the shared unlock ledger.
+        // Store the freeze and the attempt atomically in the existing preferences transaction.
+        if (language != AppLanguage.ES && !prefs.getBoolean("training_locale_namespace_v1", false)) {
+            val spanish = GameProgressStore(prefs, registry, AppLanguage.ES)
+            registry.missions.forEach { m ->
+                val k = spanish.key("training_legacy_score_v5", m)
+                if (!prefs.contains(k)) update.putInt(k, spanish.legacyScore(m))
+            }
+            update.putBoolean("training_locale_namespace_v1", true)
+        }
+        return update
         .putBoolean("training_migrated_v2", true)
         .putInt(key("training_lives_v2", mission), progress.lives)
         .putStringSet(key("training_attempt_tasks_v2", mission), progress.completed.intersect(mission.required))
         .putStringSet("training_earned_tasks_v2", rawEarned() + progress.earned.intersect(registry.taskIds))
         .putStringSet(key("training_awarded_tasks_v2", mission), progress.awarded.intersect(mission.required))
+    }
     private fun save(progress: GameProgress, mission: TrainingMission<*>) {
         check(persist(editor(progress, mission)))
     }

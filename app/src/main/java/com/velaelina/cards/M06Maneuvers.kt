@@ -24,8 +24,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 internal enum class WindCrossing(val labelRes: Int) {
-    PROA(R.string.m06_bow),
-    POPA(R.string.m06_stern),
+    PROA(R.string.m06_tack),
+    POPA(R.string.m06_gybe),
 }
 
 /** Catalogue references for the handover review, before stable persistence IDs are assigned. */
@@ -103,9 +103,8 @@ internal fun TackChangeField(
         }
         SailingExerciseField(artwork,exercise.course,exercise.course,exercise.previewPose(phase.value),
             exercise.previewPose(1f),reverseArrow=exercise.mirrored) {
-            Text(stringResource(R.string.m05_choose),color=Color.White,textAlign=TextAlign.Center)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                for ((i,choice) in WindCrossing.entries.withIndex()) {
+                for ((i,choice) in listOf(WindCrossing.POPA, WindCrossing.PROA).withIndex()) {
                     val selected=feedback!=null && kotlin.math.abs(feedback.x-(i+.5f)/2f)<.01f
                     val ink=if(!selected) VelaPalette.Lilac else if(feedback?.correct==true) VelaPalette.Correct else VelaPalette.Incorrect
                     OutlinedButton(onClick={
@@ -119,7 +118,7 @@ internal fun TackChangeField(
                         contentPadding=PaddingValues(4.dp)) {
                         Column(horizontalAlignment=Alignment.CenterHorizontally) {
                             SailingBoat(artwork,exercise.previewPose(1f),Modifier.fillMaxWidth())
-                            Text(stringResource(choice.labelRes),color=VelaPalette.Gold)
+                            Text(stringResource(choice.labelRes),color=VelaPalette.Gold, maxLines=1, softWrap=false)
                         }
                     }
                 }

@@ -196,9 +196,9 @@ internal fun <Q : Any> TrainingLesson(
             voiceAttention=false
             if (voiceSequence != null) audio.stop()
             val event=AudioEvents.feedback(correct, next.feedback?.reaction)
-            if (repeatCorrectVoice && correct && correctTerm!=null && audio.canPlayVoice(correctTerm,"es")) {
+            if (repeatCorrectVoice && correct && correctTerm!=null && audio.canPlayVoice(correctTerm,store.language.tag)) {
                 answerVoicePending=true
-                audio.playFeedbackThenVoice(event,correctTerm,"es",onSpeaking) { answerVoicePending=false }
+                audio.playFeedbackThenVoice(event,correctTerm,store.language.tag,onSpeaking) { answerVoicePending=false }
             } else audio.playEffect(event)
         } else {
             audio.stop()
@@ -207,7 +207,7 @@ internal fun <Q : Any> TrainingLesson(
     }
 
     val terms = state.current?.let { q -> voiceSequence?.invoke(q) ?: listOf(voiceId(q)) }.orEmpty()
-    val listen = terms.takeIf { it.isNotEmpty() && !saveFailed && feedback == null && !state.done && it.all { id -> audio.canPlayVoice(id,"es") } }
+    val listen = terms.takeIf { it.isNotEmpty() && !saveFailed && feedback == null && !state.done && it.all { id -> audio.canPlayVoice(id,store.language.tag) } }
     LaunchedEffect(voiceAttention,listen!=null) {
         if (voiceAttention && listen!=null) store.markVoiceHintSeen(mission)
     }
@@ -217,8 +217,8 @@ internal fun <Q : Any> TrainingLesson(
             pulseListen = voiceAttention && listen!=null,
             onListen = listen?.let { ids -> {
                 voiceAttention=false
-                if (voiceSequence != null) audio.playVoiceSequence(ids,"es",onSpeaking)
-                else audio.playVoice(ids.single(),"es")
+                if (voiceSequence != null) audio.playVoiceSequence(ids,store.language.tag,onSpeaking)
+                else audio.playVoice(ids.single(),store.language.tag)
                 Unit
             } })
         val fontScale = LocalDensity.current.fontScale

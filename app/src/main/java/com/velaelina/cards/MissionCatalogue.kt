@@ -32,7 +32,7 @@ internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(
                 val unlocked=store.isUnlocked(mission)
                 val progress = runCatching { store.load(mission) }.getOrNull()
                 val started = progress != null && runCatching { store.started(mission) }.getOrDefault(false)
-                val mastered = progress?.earned?.containsAll(mission.required) == true
+                val mastered = progress != null && runCatching { store.masteredInLocale(mission) }.getOrDefault(false)
                 val active = started && progress?.outcome == null
                 val status=when {
                     !unlocked->R.string.mission_locked

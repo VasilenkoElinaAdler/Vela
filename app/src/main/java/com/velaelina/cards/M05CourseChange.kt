@@ -185,7 +185,7 @@ internal fun SailingExerciseField(
 @Composable
 private fun CourseBoat(artwork: SailingArtwork, course: M03Course, pose: SailingPose, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(course.word, color = VelaPalette.Lilac, textAlign = TextAlign.Center)
+        Text(stringResource(course.labelRes), color = VelaPalette.Lilac, textAlign = TextAlign.Center)
         SailingBoat(artwork, pose, Modifier.fillMaxWidth())
     }
 }
