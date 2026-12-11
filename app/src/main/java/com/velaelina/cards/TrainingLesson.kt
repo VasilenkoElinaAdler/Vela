@@ -70,15 +70,16 @@ internal fun <Q : Any> TrainingLesson(
         Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             MissionHeader(onHome, onMissions)
-            Text(stringResource(mission.titleRes), color = VelaPalette.Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text(stringResource(if (assetsReady) R.string.save_error else R.string.parts_asset_error))
+            VelaFitText(stringResource(mission.titleRes), color = VelaPalette.Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold, plannedLines = plannedMissionTitle(mission.titleRes))
+            VelaFitText(stringResource(if (assetsReady) R.string.save_error else R.string.parts_asset_error),
+                plannedLines = stringResource(if (assetsReady) R.string.layout_save_error else R.string.layout_parts_asset_error))
             Button(onClick = onReload, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.retry_loading))
+                VelaFitText(stringResource(R.string.retry_loading))
             }
             if (assetsReady) {
                 OutlinedButton(onClick = { confirmRestart = true },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("restart_unreadable_attempt")) {
-                    Text(stringResource(R.string.parts_restart))
+                    VelaFitText(stringResource(R.string.parts_restart))
                 }
             }
         }
@@ -199,7 +200,8 @@ internal fun <Q : Any> TrainingLesson(
             if (repeatCorrectVoice && correct && correctTerm!=null && audio.canPlayVoice(correctTerm,store.language.tag)) {
                 answerVoicePending=true
                 audio.playFeedbackThenVoice(event,correctTerm,store.language.tag,onSpeaking) { answerVoicePending=false }
-            } else audio.playEffect(event)
+            } else if (store.language == AppLanguage.ES) audio.playEffect(event)
+            // Other locales are text-only development previews until the final audio catalogue is approved.
         } else {
             audio.stop()
             saveFailed = true
@@ -236,8 +238,8 @@ internal fun <Q : Any> TrainingLesson(
                 val question = state.current
                 when {
                     saveFailed -> {
-                        Text(stringResource(R.string.save_error), textAlign = TextAlign.Center)
-                        Button(onClick = onReload) { Text(stringResource(R.string.retry_loading)) }
+                        VelaFitText(stringResource(R.string.save_error), textAlign = TextAlign.Center, plannedLines = stringResource(R.string.layout_save_error))
+                        Button(onClick = onReload) { VelaFitText(stringResource(R.string.retry_loading)) }
                     }
                     showReaction && reaction != null -> ReactionPanel(reaction, reactionArt[reaction.artwork], body)
                     state.done -> TrainingResult(
@@ -300,20 +302,20 @@ private fun TrainingResult(
         } else {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.parts_no_lives), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold,
+                    VelaFitText(stringResource(R.string.parts_no_lives), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold,
                         color = VelaPalette.Gold, textAlign = TextAlign.Center)
 
                 }
             }
         }
         state.progress.result?.let { result ->
-            Text(stringResource(R.string.mission_result_score, result.score, result.delta),
+            VelaFitText(stringResource(R.string.mission_result_score, result.score, result.delta),
                 fontSize = 18.sp, color = VelaPalette.Gold)
             if (state.won) {
                 result.seconds?.let {
-                    Text(stringResource(R.string.mission_result_time, it / 60, it % 60))
+                    VelaFitText(stringResource(R.string.mission_result_time, it / 60, it % 60))
                 }
-                if (result.record) Text(stringResource(R.string.mission_result_record))
+                if (result.record) VelaFitText(stringResource(R.string.mission_result_record))
             }
         }
         if (onNext != null) {

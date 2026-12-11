@@ -95,7 +95,8 @@ internal fun TackChangeField(
         horizontalAlignment=Alignment.CenterHorizontally,
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
         VelaFitText(stringResource(if (observed && !playing) R.string.m06_question else R.string.m06_observe),
-            color=VelaPalette.Gold,fontSize=24.sp,textAlign=TextAlign.Center)
+            color=VelaPalette.Gold,fontSize=24.sp,textAlign=TextAlign.Center,
+            plannedLines=if(observed && !playing) stringResource(R.string.layout_m06_question) else null)
         Button(onClick={ availability(false);observed=false;playing=true },
             enabled=!playing && !blocked && feedback==null,
             modifier=Modifier.heightIn(min=48.dp).testTag("m06_play")) {
@@ -122,7 +123,7 @@ internal fun TackChangeField(
                         contentPadding=PaddingValues(4.dp)) {
                         Column(horizontalAlignment=Alignment.CenterHorizontally) {
                             SailingBoat(artwork,exercise.previewPose(1f),Modifier.fillMaxWidth())
-                            Text(stringResource(choice.labelRes),color=VelaPalette.Gold, fontSize=font, maxLines=1, softWrap=false)
+                            VelaMeasuredText(stringResource(choice.labelRes),color=VelaPalette.Gold, fontSize=font)
                         }
                     }
                 }
@@ -159,6 +160,6 @@ internal fun TackChangeScreen(
                     audio.playEffect(AudioEvents.feedback(correct,null))
                 }
             },modifier=Modifier.weight(1f).padding(8.dp))
-        if(progress.exhausted)Text(stringResource(R.string.parts_no_lives),color=VelaPalette.Gold)
+        if(progress.exhausted)VelaFitText(stringResource(R.string.parts_no_lives),color=VelaPalette.Gold)
     }
 }

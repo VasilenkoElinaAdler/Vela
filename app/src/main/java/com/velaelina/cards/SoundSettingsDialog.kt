@@ -11,17 +11,17 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun SoundSettingsDialog(settings:SoundPreferences,onChange:(SoundPreferences)->Unit,onClose:()->Unit) {
-    AlertDialog(onDismissRequest=onClose,title={Text(stringResource(R.string.audio_settings))},
+    AlertDialog(onDismissRequest=onClose,title={VelaFitText(stringResource(R.string.audio_settings))},
         text={
             Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                    Text(stringResource(R.string.audio_voice),modifier=Modifier.weight(1f))
+                    VelaFitText(stringResource(R.string.audio_voice),modifier=Modifier.weight(1f))
                     Switch(checked=settings.voice,onCheckedChange={onChange(settings.copy(voice=it))},modifier=Modifier.testTag("audio_voice"))
                 }
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                    Text(stringResource(R.string.audio_effects),modifier=Modifier.weight(1f))
+                    VelaFitText(stringResource(R.string.audio_effects),modifier=Modifier.weight(1f))
                     Switch(checked=settings.effects,onCheckedChange={onChange(settings.copy(effects=it))},modifier=Modifier.testTag("audio_effects"))
                 }
             }
-        },confirmButton={TextButton(onClick=onClose){Text(stringResource(R.string.audio_close))}})
+        },confirmButton={TextButton(onClick=onClose){VelaFitText(stringResource(R.string.audio_close))}})
 }

@@ -76,8 +76,8 @@ internal fun M07AnswerField(
                             disabledContainerColor = surface, disabledContentColor = Color.White),
                         contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
                     ) {
-                        Text(stringResource(choice.labelRes), fontSize = font, softWrap = false,
-                            fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+                        VelaMeasuredText(stringResource(choice.labelRes), fontSize = font,
+                            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     }
                 }
             }

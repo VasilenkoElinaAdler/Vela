@@ -94,7 +94,7 @@ internal fun CourseChangeScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.m05_question), color = VelaPalette.Gold,
+            VelaFitText(stringResource(R.string.m05_question), color = VelaPalette.Gold,
                 fontSize = 24.sp, textAlign = TextAlign.Center)
             SailingExerciseField(
                 artwork,review.transition.from,review.transition.to,
@@ -102,7 +102,7 @@ internal fun CourseChangeScreen(
                 // Mirrored arrow remains a layout review candidate, not final pedagogy.
                 reverseArrow = mirrored,
             ) {
-                Text(stringResource(if (showSeriesReaction) R.string.ups else R.string.m05_choose),
+                VelaFitText(stringResource(if (showSeriesReaction) R.string.ups else R.string.m05_choose),
                     color = Color.White, textAlign = TextAlign.Center)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (left in listOf(true, false)) {
@@ -137,14 +137,14 @@ internal fun CourseChangeScreen(
                 }
             }
             if (correct || lives == 0) {
-                if (lives == 0) Text(stringResource(R.string.parts_no_lives))
+                if (lives == 0) VelaFitText(stringResource(R.string.parts_no_lives))
                 Button(onClick = {
                     audio.stop()
                     lives = GameRules.INITIAL_HEARTS
                     correct = false
                     correctOnLeft = !correctOnLeft
                 }) {
-                    Text(stringResource(R.string.parts_restart))
+                    VelaFitText(stringResource(R.string.parts_restart))
                 }
             }
         }
@@ -170,7 +170,7 @@ internal fun SailingExerciseField(
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         WindArrows(Modifier.width(64.dp).height(28.dp))
-        Text(stringResource(R.string.m05_wind), color = VelaPalette.Gold)
+        VelaFitText(stringResource(R.string.m05_wind), color = VelaPalette.Gold)
         Row(verticalAlignment = Alignment.CenterVertically) {
             CourseBoat(artwork, from, startingPose, Modifier.weight(1f))
             TurnArrow(Modifier.width(40.dp).height(32.dp).graphicsLayer {
@@ -185,7 +185,7 @@ internal fun SailingExerciseField(
 @Composable
 private fun CourseBoat(artwork: SailingArtwork, course: M03Course, pose: SailingPose, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(course.labelRes), color = VelaPalette.Lilac, textAlign = TextAlign.Center)
+        VelaFitText(stringResource(course.labelRes), color = VelaPalette.Lilac, textAlign = TextAlign.Center)
         SailingBoat(artwork, pose, Modifier.fillMaxWidth())
     }
 }
