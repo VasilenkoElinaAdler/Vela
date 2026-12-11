@@ -73,6 +73,8 @@ internal fun TackChangeField(
     var playing by remember(exercise,attemptId) { mutableStateOf(false) }
     var observed by remember(exercise,attemptId) { mutableStateOf(false) }
     val submit by rememberUpdatedState(onAnswer)
+    val availability = LocalAnswerAvailability.current
+    SideEffect { availability(observed && !playing && !blocked) }
     LaunchedEffect(playing,exercise,attemptId) {
         if (playing) {
             phase.snapTo(0f)
@@ -94,7 +96,7 @@ internal fun TackChangeField(
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text(stringResource(if (observed && !playing) R.string.m06_question else R.string.m06_observe),
             color=VelaPalette.Gold,fontSize=24.sp,textAlign=TextAlign.Center)
-        Button(onClick={ observed=false;playing=true },
+        Button(onClick={ availability(false);observed=false;playing=true },
             enabled=!playing && !blocked && feedback==null,
             modifier=Modifier.heightIn(min=48.dp).testTag("m06_play")) {
             Text(stringResource(if (observed) R.string.m06_replay else R.string.m06_play))

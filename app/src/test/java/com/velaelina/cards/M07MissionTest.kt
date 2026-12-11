@@ -91,7 +91,7 @@ class M07MissionTest {
         repeat(6) { n ->
             state=state.answer(true,.5f,.5f)
             assertEquals(state,state.answer(true,.5f,.5f))
-            assertEquals(n+1,state.stars)
+            assertEquals(n,state.stars)
             assertEquals(if(n==5) previous+mission.required else previous,state.progress.earned)
             state=state.advance()
         }
@@ -108,7 +108,7 @@ class M07MissionTest {
         assertTrue(state.done)
         assertFalse(state.won)
         assertEquals(0,state.lives)
-        assertEquals(0,state.stars)
+        assertEquals(1,state.stars)
         assertEquals(earned,state.progress.earned)
     }
 }

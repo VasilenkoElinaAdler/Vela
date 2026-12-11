@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +65,8 @@ internal fun M03Field(
 
     val degrees = rotation.value
     val ready = feedback == null && !rotation.isRunning && shortestRotation(degrees, targetDegrees) == 0f
+    val availability = LocalAnswerAvailability.current
+    SideEffect { availability(ready) }
     val select: (M03Zone) -> Unit = { zone ->
         onAnswer(question.course.accepts(zone.id), zone.anchor.x / m03Canvas.width, zone.anchor.y / m03Canvas.height)
     }

@@ -34,13 +34,13 @@ class NavigationRegressionTest {
         seed(true)
         rule.onNodeWithTag("home_play").revealOnScreen().performClick()
         rule.onNodeWithTag("mission_top").revealOnScreen().assertIsEnabled().performClick()
-        rule.onNodeWithText("Practicar otra vez").revealOnScreen().performClick()
+        rule.onNodeWithText("Jugar otra vez").revealOnScreen().performClick()
         rule.onNodeWithContentDescription("Esquema de un barco visto desde arriba").revealOnScreen()
         rule.onNodeWithTag("missions_back").performClick()
         rule.onNodeWithTag("mission_side").revealOnScreen().assertIsEnabled().performClick()
-        rule.onNodeWithText("Practicar otra vez").revealOnScreen().performClick()
+        rule.onNodeWithText("Jugar otra vez").revealOnScreen().performClick()
         rule.onNodeWithContentDescription("Esquema de un barco visto de lado").revealOnScreen()
         rule.onNodeWithText("← Inicio").performClick()
-        rule.onNodeWithText("Estrellas conseguidas: 13").assertExists()
+        rule.onNodeWithText("Estrellas actuales: 13").assertExists()
     }
 }

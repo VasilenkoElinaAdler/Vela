@@ -25,19 +25,18 @@
     <string name="locked">Por descubrir</string>
     <string name="parts_title">Partes del barco</string>
     <string name="progress_lives">Vidas: %1$d de %2$d</string>
-    <string name="progress_tasks">Tareas completadas: %1$d de %2$d</string>
+    <string name="progress_tasks">Estrellas del intento: %1$d de %2$d</string>
     <string name="progress_stars">Estrellas: %1$d</string>
     <string name="parts_asset_error">No se pudieron cargar la imagen y los sonidos del nivel.</string>
     <string name="parts_completed">¡MISIÓN CUMPLIDA!</string>
     <string name="parts_no_lives">¡Inténtalo de nuevo!</string>
-    <string name="parts_practice">Practicar otra vez</string>
+    <string name="parts_practice">Jugar otra vez</string>
     <string name="parts_restart">Empezar de nuevo</string>
     <string name="parts_exit">Salir</string>
     <string name="parts_listen">Escuchar</string>
     <string name="parts_instruction">Toca la parte correcta del barco.</string>
     <string name="parts_diagram">Esquema de un barco visto desde arriba</string>
     <string name="home_play">Jugar</string>
-    <string name="parts_practice_note">Practicar no da más estrellas por las mismas tareas.</string>
     <string name="regata">Regata</string>
     <string name="regata_locked">Regata · Próximamente</string>
     <string name="regata_deferred">Primero, aprende las partes del barco.</string>
@@ -45,7 +44,7 @@
     <string name="reaction_streak_art">Gaviota volando con un pez hacia la derecha</string>
     <string name="reaction_finish_art">Gaviota volando con un pez hacia la izquierda</string>
     <string name="progress_attempt_stars">Estrellas de la misión: %1$d/%2$d</string>
-    <string name="progress_permanent_stars">Estrellas conseguidas: %1$d</string>
+    <string name="progress_permanent_stars">Estrellas actuales: %1$d</string>
     <string name="progress_new_stars">Nuevas estrellas: +%1$d</string>
     <string name="next_mission">Siguiente misión →</string>
     <string name="parts_side_diagram">Esquema de un barco visto de lado</string>
@@ -58,10 +57,10 @@
     <string name="mission_mastered">Completada</string>
     <string name="mission_failed">Inténtalo de nuevo</string>
     <string name="mission_available">Disponible</string>
-    <string name="mission_permanent">Estrellas conseguidas: %1$d/%2$d</string>
+    <string name="mission_permanent">Estrellas actuales: %1$d/%2$d</string>
     <string name="mission_prerequisite">Completa primero: %1$s</string>
     <string name="mission_view_result">Ver resultado</string>
-    <string name="mission_restart_confirm">Se perderá solo el progreso de este intento. Tus estrellas conseguidas se conservan.</string>
+    <string name="mission_restart_confirm">Si empiezas de nuevo, perderás %1$d estrellas en esta misión.</string>
     <string name="cancel">Cancelar</string>
     <string name="retry_loading">Volver a cargar</string>
     <string name="save_error">No se pudo guardar el intento. Vuelve a cargar la misión.</string>
@@ -92,4 +91,7 @@
     <string name="m07_intermedia">INTERMEDIA</string>
     <string name="m07_lascada">LASCADA</string>
     <string name="m07_field_description">Esquema de la vela</string>
+    <string name="mission_result_score">Estrellas de la misión: %1$d (%2$+d)</string>
+    <string name="mission_result_time">Tiempo activo: %1$02d:%2$02d</string>
+    <string name="mission_result_record">Nuevo récord</string>
 </resources>

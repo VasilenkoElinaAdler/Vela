@@ -100,7 +100,7 @@ internal fun GameScreen(regataContent: (@Composable (() -> Unit) -> Unit)? = nul
         onChange={audioSettings=it;audio.setSettings(it)},onClose={showAudioSettings=false})
     val scroll=rememberScrollState()
     LaunchedEffect(screen){scroll.scrollTo(0)}
-    val regataReady = regataContent != null && MissionRegistry.graph.regataQualified(trainingStore.load().earned)
+    val regataReady = regataContent != null && MissionRegistry.graph.regataQualified(trainingStore.earnedTaskIds())
     BackHandler(enabled=screen!=AppRoute.HOME){
         if(screen.back()==AppRoute.CATALOGUE)catalogue()
         else home()
@@ -148,8 +148,11 @@ internal fun GameScreen(regataContent: (@Composable (() -> Unit) -> Unit)? = nul
         Button(onClick=::catalogue,modifier=Modifier.fillMaxWidth(.86f).align(Alignment.CenterHorizontally).heightIn(min=68.dp).testTag("home_play"),shape=RoundedCornerShape(22.dp),colors=ButtonDefaults.buttonColors(containerColor=Pink,contentColor=Night)){Text(stringResource(R.string.home_play),fontSize=30.sp,fontWeight=FontWeight.ExtraBold)}
         Button(onClick={if(regataReady)go(AppRoute.REGATA)},enabled=regataReady,modifier=Modifier.fillMaxWidth(.86f).align(Alignment.CenterHorizontally).heightIn(min=56.dp).testTag("home_regata")){Text(stringResource(if(regataReady) R.string.regata else R.string.regata_locked),fontSize=20.sp,fontWeight=FontWeight.Bold)}
         Text(stringResource(R.string.draft),color=Lilac,fontSize=13.sp)
-        val training=trainingStore.load()
-        Text(stringResource(R.string.progress_permanent_stars,training.permanentStars),color=Gold,fontSize=18.sp,fontWeight=FontWeight.Bold)
+        val score = runCatching { trainingStore.totalScore() }.getOrNull()
+        Text(
+            if (score == null) stringResource(R.string.save_error) else stringResource(R.string.progress_permanent_stars, score),
+            color = Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+        )
         OutlinedButton(onClick={showAudioSettings=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("audio_settings")){Text(stringResource(R.string.audio_settings),fontSize=18.sp)}
     }
 }

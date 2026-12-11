@@ -1,5 +1,6 @@
 package com.velaelina.cards
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -7,6 +8,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -23,6 +27,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+
+// Only fields with a blocking demonstration supply their answer availability.
+internal val LocalAnswerAvailability = compositionLocalOf<(Boolean) -> Unit> { {} }
 
 @Composable
 internal fun <Q : Any> TrainingLesson(
@@ -48,12 +55,13 @@ internal fun <Q : Any> TrainingLesson(
     compactChoiceLayout: Boolean = false,
     repeatCorrectVoice: Boolean = false,
     firstVoiceHint: Boolean = false,
+    clock: () -> Long = SystemClock::elapsedRealtime,
     field: @Composable (Q, TrainingFeedback?, String?, (Boolean, Float, Float) -> Unit, Modifier) -> Unit,
 ) {
     DisposableEffect(audio) { onDispose { audio.stop() } }
     var initial by remember(mission, assetsReady) {
         mutableStateOf(if (!assetsReady) null
-        else runCatching { if (fresh) store.newAttempt(mission) else store.resumeAttempt(mission) }.getOrNull())
+        else runCatching { if (fresh) store.newAttempt(mission) else store.resumeAttempt(mission, recoverInterruptedTiming = true) }.getOrNull())
     }
     LaunchedEffect(initial) { if (initial != null && fresh) onFreshStarted() }
     val restored = initial
@@ -79,7 +87,7 @@ internal fun <Q : Any> TrainingLesson(
                 onDismiss = { confirmRestart = false },
                 onConfirm = {
                     confirmRestart = false
-                    initial = runCatching { store.newAttempt(mission) }.getOrNull()
+                    initial = runCatching { store.newAttempt(mission, replaceUnreadable = true) }.getOrNull()
                 },
             )
         }
@@ -92,6 +100,62 @@ internal fun <Q : Any> TrainingLesson(
     var voiceAttention by remember(mission) { mutableStateOf(firstVoiceHint && !store.voiceHintSeen(mission)) }
     val feedback = state.feedback
     val reaction = feedback?.reaction
+    val fieldReportsAvailability = mission == M03Mission || mission == M04Mission || mission is M06Mission
+    var fieldAvailable by remember(state.current, state.attemptId) { mutableStateOf(!fieldReportsAvailability) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var foreground by remember(lifecycle) {
+        mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+    var runningSince by remember(state.attemptId) { mutableStateOf<Long?>(null) }
+
+    fun closeInterval(): TrainingAttempt<Q> {
+        val since = runningSince ?: return state
+        val now = clock()
+        runningSince = null
+        return state.copy(progress = state.progress.copy(
+            activeMillis = state.progress.activeMillis?.takeIf { now >= since }?.plus(now - since),
+            timingOpen = false,
+        ))
+    }
+
+    fun pauseTiming() {
+        if (runningSince == null) return
+        val paused = closeInterval()
+        if (store.saveTiming(paused, mission)) state = paused
+        else saveFailed = true
+    }
+
+    val latestPause by rememberUpdatedState(::pauseTiming)
+    DisposableEffect(lifecycle, mission) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> foreground = true
+                Lifecycle.Event.ON_PAUSE -> {
+                    foreground = false
+                    latestPause()
+                }
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            latestPause()
+            lifecycle.removeObserver(observer)
+        }
+    }
+
+    val canAnswer = foreground && fieldAvailable && !saveFailed &&
+        feedback == null && !state.done && !answerVoicePending
+    LaunchedEffect(canAnswer, state.attemptId, state.revision) {
+        if (canAnswer && runningSince == null) {
+            val startedAt = clock()
+            val running = state.copy(progress = state.progress.copy(timingOpen = true))
+            if (store.saveTiming(running, mission)) {
+                state = running
+                runningSince = startedAt
+            } else saveFailed = true
+        } else if (!canAnswer) pauseTiming()
+    }
     var showReaction by remember(feedback) { mutableStateOf(reaction != null && !showOutlineBeforeReaction) }
     LaunchedEffect(feedback) {
         if (feedback != null) {
@@ -108,13 +172,17 @@ internal fun <Q : Any> TrainingLesson(
             state = state.advance()
         }
     }
-    fun accept(correct: Boolean, x: Float, y: Float) {
-        if (saveFailed) return
-        val next = state.answer(correct, x, y)
-        if (next == state) return
-        if (store.saveAccepted(state, next, mission)) {
+    fun accept(attemptId: String?, revision: Int, correct: Boolean, x: Float, y: Float) {
+        if (state.attemptId != attemptId || state.revision != revision ||
+            saveFailed || !foreground || !fieldAvailable || state.feedback != null || state.done
+        ) return
+        val timed = closeInterval()
+        val next = timed.answer(correct, x, y)
+        if (next == timed) return
+        val committed = runCatching { store.commitAnswer(state, next, mission) }.getOrNull()
+        if (committed != null) {
             val correctTerm=state.current?.let(voiceId)
-            state = next
+            state = committed
             voiceAttention=false
             if (voiceSequence != null) audio.stop()
             val event=AudioEvents.feedback(correct, next.feedback?.reaction)
@@ -187,7 +255,16 @@ internal fun <Q : Any> TrainingLesson(
                             val answer = prompt?.let { stringResource(it) }
                             if (answer == null) body else body.semantics { stateDescription = answer }
                         }
-                        field(question, feedback, state.attemptId, ::accept, fieldModifier)
+                        val attemptId = state.attemptId
+                        val revision = state.revision
+                        CompositionLocalProvider(LocalAnswerAvailability provides { available ->
+                            fieldAvailable = available
+                            if (!available) pauseTiming()
+                        }) {
+                            field(question, feedback, attemptId, { correct, x, y ->
+                                accept(attemptId, revision, correct, x, y)
+                            }, fieldModifier)
+                        }
                     }
                 }
             }
@@ -209,15 +286,24 @@ private fun TrainingResult(
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.won) {
             ReactionPanel(GameReaction.COMPLETE, reactionArt[GameReaction.COMPLETE.artwork], Modifier.weight(1f).fillMaxWidth())
-            Text(stringResource(R.string.progress_new_stars, state.progress.newStars), fontSize = 18.sp, color = VelaPalette.Gold)
-            Text(stringResource(R.string.parts_practice_note), textAlign = TextAlign.Center, fontSize = 16.sp)
+
         } else {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.parts_no_lives), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold,
                         color = VelaPalette.Gold, textAlign = TextAlign.Center)
-                    Text(stringResource(R.string.progress_new_stars, 0), fontSize = 22.sp, color = VelaPalette.Gold)
+
                 }
+            }
+        }
+        state.progress.result?.let { result ->
+            Text(stringResource(R.string.mission_result_score, result.score, result.delta),
+                fontSize = 18.sp, color = VelaPalette.Gold)
+            if (state.won) {
+                result.seconds?.let {
+                    Text(stringResource(R.string.mission_result_time, it / 60, it % 60))
+                }
+                if (result.record) Text(stringResource(R.string.mission_result_record))
             }
         }
         if (onNext != null) {
@@ -226,7 +312,7 @@ private fun TrainingResult(
             }
         }
         Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-            Text(stringResource(if (state.won) R.string.parts_practice else R.string.parts_restart), fontSize = 22.sp)
+            Text(stringResource(R.string.parts_practice), fontSize = 22.sp)
         }
         OutlinedButton(onClick = onMissions, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("terminal_missions")) {
             Text(stringResource(R.string.missions), fontSize = 20.sp)

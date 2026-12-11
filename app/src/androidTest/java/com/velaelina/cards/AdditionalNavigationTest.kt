@@ -56,7 +56,7 @@ class AdditionalNavigationTest {
         catalogue();rule.onNodeWithTag("mission_side").performScrollTo().performClick()
         assertEquals("VELA MAYOR",word())
         val p=GameProgressStore(context).load(PartsMission.SIDE)
-        assertEquals(2,p.lives);assertEquals(1,p.stars);assertEquals(7,p.permanentStars)
+        assertEquals(2,p.lives);assertEquals(0,p.stars);assertTrue(p.transition);assertEquals(7,p.permanentStars)
     }
     private fun tapTop(term:String) {
         rule.onNodeWithTag("parts_field").tapDiagramPoint(partPoint(term))
@@ -67,19 +67,19 @@ class AdditionalNavigationTest {
         seed{p->p.putStringSet("training_earned_tasks_v2",top+side).putStringSet("training_attempt_tasks_v2",top)
             .putStringSet("training_attempt_tasks_v2_side",side).putStringSet("training_awarded_tasks_v2",top)}
         catalogue();rule.onNodeWithTag("mission_top").performClick()
-        rule.onNodeWithText("Nuevas estrellas: +0").assertExists()
-        rule.onNodeWithText("Practicar otra vez").revealOnScreen().performClick()
+        rule.onNodeWithText("Estrellas de la misión: 7 (+0)").assertExists()
+        rule.onNodeWithText("Jugar otra vez").revealOnScreen().performClick()
         tapTop(word())
         repeat(3){tapTop(if(word()=="PROA")"POPA" else "PROA")}
         rule.onNodeWithText("¡Inténtalo de nuevo!").assertExists()
-        assertEquals(13,GameProgressStore(context).load(PartsMission.TOP).permanentStars)
+        assertEquals(7,GameProgressStore(context).load(PartsMission.TOP).permanentStars)
         rule.onNodeWithText("← Inicio").performClick()
         catalogue();rule.onNodeWithTag("mission_side").performScrollTo().assertIsEnabled().performClick()
         rule.onNodeWithText("¡MISIÓN CUMPLIDA!").assertExists()
-        rule.onNodeWithText("Nuevas estrellas: +0").assertExists()
+        rule.onNodeWithText("Estrellas de la misión: 6 (+0)").assertExists()
         rule.onNodeWithTag("missions_back").performClick()
         rule.onNodeWithTag("mission_top").assertIsEnabled()
-        assertEquals(13,GameProgressStore(context).load().permanentStars)
+        assertEquals(7,GameProgressStore(context).load().permanentStars)
     }
     @Test fun N04_T06_exitDuringAcceptedFeedback() {
         seed()
@@ -119,7 +119,7 @@ class AdditionalNavigationTest {
             .putStringSet("discovered_v1", collected)
             .putString("session_v1", "invalid old prototype")
             .putInt("stars_v1", 43).putInt("wins_v1", 4) }
-        rule.onNodeWithText("Estrellas conseguidas: 7").revealOnScreen().assertIsDisplayed()
+        rule.onNodeWithText("Estrellas actuales: 7").revealOnScreen().assertIsDisplayed()
         rule.onNodeWithTag("home_regata").revealOnScreen().assertIsNotEnabled()
         rule.onNodeWithText("Mi colección", substring = true).assertDoesNotExist()
         catalogue()

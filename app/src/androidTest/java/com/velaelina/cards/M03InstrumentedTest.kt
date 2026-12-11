@@ -114,17 +114,17 @@ class M03InstrumentedTest {
             tapBoat(boats[correctBoat], question.rotationStep)
             rule.waitUntil(5000) { store.resumeAttempt(M03Mission).revision == before.revision + 1 }
             val persisted = store.resumeAttempt(M03Mission)
-            assertEquals(answer + 1, persisted.stars)
-            assertEquals(2, persisted.lives)
+            assertEquals(answer, persisted.stars)
+            assertEquals(if (answer == 0) 2 else 3, persisted.lives)
             assertEquals(initial.questions, persisted.questions)
-            assertEquals(if (answer == 7) 21 else 13, persisted.progress.permanentStars)
+            assertEquals(if (answer == 7) 20 else 13, persisted.progress.permanentStars)
             rule.mainClock.advanceTimeBy(3500)
         }
         assertTrue(store.resumeAttempt(M03Mission).won)
         voice.assertIsDisplayed().assertIsNotEnabled()
         assertEquals(voiceBounds, voice.getUnclippedBoundsInRoot())
         rule.onNodeWithText("← Inicio").performClick()
-        rule.onNodeWithText("Estrellas conseguidas: 21").assertExists()
+        rule.onNodeWithText("Estrellas actuales: 20").assertExists()
     }
 
     @Test

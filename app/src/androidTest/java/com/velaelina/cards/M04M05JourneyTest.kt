@@ -67,7 +67,7 @@ class M04M05JourneyTest {
         assertEquals(0,store.load(M04Mission).stars)
         for((i,q) in first.questions.withIndex()) {
             steer(q,true)
-            assertEquals(i+1,store.load(M04Mission).stars)
+            assertEquals(i,store.load(M04Mission).stars)
             if(i==0) {
                 rule.activityRule.scenario.recreate()
                 val restored=store.resumeAttempt(M04Mission)
@@ -76,8 +76,8 @@ class M04M05JourneyTest {
                 assertTrue(store.introSeen(M04Mission,first.attemptId!!))
             }
         }
-        assertEquals(25,store.load(M04Mission).permanentStars)
-        rule.onNodeWithText("Nuevas estrellas: +4").performScrollTo().assertIsDisplayed()
+        assertEquals(24,store.load(M04Mission).permanentStars)
+        rule.onNodeWithText("Estrellas de la misión: 3 (+3)").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("next_mission").performScrollTo().performClick()
         rule.onNodeWithTag("m05_choice_0").assertExists()
     }
@@ -100,7 +100,7 @@ class M04M05JourneyTest {
         assertEquals(0,store.load(M05Mission).stars)
         for((i,q) in first.questions.withIndex()) {
             answer(q,true)
-            assertEquals(i+1,store.load(M05Mission).stars)
+            assertEquals(i,store.load(M05Mission).stars)
             if(i==0) {
                 rule.activityRule.scenario.recreate()
                 val restored=store.resumeAttempt(M05Mission)
@@ -112,14 +112,14 @@ class M04M05JourneyTest {
                 rule.onNodeWithTag("mission_m05").performScrollTo().performClick()
             }
         }
-        assertEquals(33,store.load(M05Mission).permanentStars)
-        rule.onNodeWithText("Nuevas estrellas: +8").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Practicar otra vez").performScrollTo().performClick()
+        assertEquals(32,store.load(M05Mission).permanentStars)
+        rule.onNodeWithText("Estrellas de la misión: 7 (+7)").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Jugar otra vez").performScrollTo().performClick()
         val replay=store.resumeAttempt(M05Mission)
         assertNotEquals(first.attemptId,replay.attemptId)
         for(q in replay.questions)answer(q,true)
         assertEquals(33,store.load(M05Mission).permanentStars)
-        rule.onNodeWithText("Nuevas estrellas: +0").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Estrellas de la misión: 8 (+1)").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("next_mission").performScrollTo().performClick()
         rule.onNodeWithTag("m06_play").assertExists()
     }

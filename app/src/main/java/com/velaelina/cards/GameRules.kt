@@ -14,20 +14,50 @@ internal object GameRules {
         awardOnCompletion: Boolean = true,
     ): GameProgress {
         require(required.isNotEmpty() && taskId in required)
-        if (progress.exhausted || progress.mastered(required) || taskId in progress.completed) return progress
+        if (progress.outcome != null || progress.exhausted || progress.mastered(required) || taskId in progress.completed) return progress
         if (!correct) {
             val lives = (progress.lives - ERROR_HEART_COST).coerceAtLeast(0)
-            return if (lives == 0) progress.copy(lives=0,completed=emptySet(),awarded=emptySet())
-            else progress.copy(lives=lives)
+            return progress.copy(
+                lives = lives,
+                taskHadError = true,
+                outcome = AttemptOutcome.LOSS.takeIf { lives == 0 },
+            )
         }
+        val clean = !progress.taskHadError
         val completed = progress.completed + taskId
-        if (!awardOnCompletion || !completed.containsAll(required)) return progress.copy(completed=completed)
-        // Atomically finalize only a successfully completed mission, once per stable task ID.
-        val awarded = required - progress.earned
-        return progress.copy(completed=completed,earned=progress.earned + required,awarded=awarded)
+        val won = completed.containsAll(required)
+        return progress.copy(
+            lives = if (clean) (progress.lives + 1).coerceAtMost(INITIAL_HEARTS) else progress.lives,
+            completed = completed,
+            stars = progress.stars + if (clean && !progress.transition) STAR_PER_TASK else 0,
+            taskHadError = false,
+            outcome = AttemptOutcome.WIN.takeIf { won },
+            earned = if (won && awardOnCompletion) progress.earned + required else progress.earned,
+            awarded = if (won && awardOnCompletion) required - progress.earned else emptySet(),
+        )
     }
 
-    fun newAttempt(progress: GameProgress): GameProgress = GameProgress(earned=progress.earned)
+    fun newAttempt(progress: GameProgress): GameProgress =
+        GameProgress(earned = progress.earned, totalScore = progress.totalScore)
+
+    fun result(previousScore: Int, progress: GameProgress, best: SuccessfulRun?, milliseconds: Long?): MissionResult {
+        val outcome = requireNotNull(progress.outcome)
+        val score = when {
+            progress.transition -> previousScore
+            outcome == AttemptOutcome.WIN -> progress.stars
+            else -> minOf(previousScore, progress.stars)
+        }
+        val run = if (outcome == AttemptOutcome.WIN && !progress.transition) {
+            SuccessfulRun(progress.stars, milliseconds?.div(1000))
+        } else null
+        val sameStars = run != null && best != null && run.stars == best.stars
+        val faster = sameStars && run?.seconds != null && best?.seconds != null && run.seconds < best.seconds
+        val moreStars = run != null && best != null && run.stars > best.stars
+        val firstComparableTime = sameStars && run?.seconds != null && best?.seconds == null
+        val record = moreStars || faster
+        val bestRun = if (best == null || record || firstComparableTime) run else best
+        return MissionResult(outcome, score, score - previousScore, run?.seconds, record, bestRun)
+    }
 
     /**
      * The old preview did not distinguish attempt/achievement. A complete seven-task
@@ -44,11 +74,31 @@ internal data class GameProgress(
     val lives: Int = GameRules.INITIAL_HEARTS,
     val completed: Set<String> = emptySet(),
     val earned: Set<String> = emptySet(),
-    val awarded: Set<String> = emptySet()
+    val awarded: Set<String> = emptySet(),
+    val stars: Int = 0,
+    val taskHadError: Boolean = false,
+    val transition: Boolean = false,
+    val outcome: AttemptOutcome? = null,
+    val result: MissionResult? = null,
+    val totalScore: Int? = null,
+    val activeMillis: Long? = 0L,
+    val timingOpen: Boolean = false,
 ) {
-    val stars: Int get() = completed.size * GameRules.STAR_PER_TASK
-    val permanentStars: Int get() = earned.size * GameRules.STAR_PER_TASK
-    val newStars: Int get() = awarded.size * GameRules.STAR_PER_TASK
+    val permanentStars: Int get() = totalScore ?: earned.size * GameRules.STAR_PER_TASK
+    val newStars: Int get() = result?.delta ?: awarded.size * GameRules.STAR_PER_TASK
     val exhausted: Boolean get() = lives == 0
     fun mastered(required: Set<String>): Boolean = !exhausted && completed.containsAll(required)
 }
+
+internal enum class AttemptOutcome { WIN, LOSS }
+
+internal data class SuccessfulRun(val stars: Int, val seconds: Long?)
+
+internal data class MissionResult(
+    val outcome: AttemptOutcome,
+    val score: Int,
+    val delta: Int,
+    val seconds: Long?,
+    val record: Boolean,
+    val best: SuccessfulRun?,
+)

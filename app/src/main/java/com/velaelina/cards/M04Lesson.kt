@@ -73,6 +73,8 @@ internal fun M04Lesson(store:GameProgressStore,audio:AudioController,onHome:()->
 private fun SteeringLessonField(question:SteeringTask,attemptId:String,store:GameProgressStore,
     feedback:TrainingFeedback?,onAnswer:(Boolean,Float,Float)->Unit,modifier:Modifier) {
     var demo by remember(attemptId){mutableStateOf(!store.introSeen(M04Mission,attemptId))}
+    val availability = LocalAnswerAvailability.current
+    SideEffect { availability(!demo) }
     val phase=remember(attemptId){Animatable(0f)}
     LaunchedEffect(attemptId) {
         if(demo) {

@@ -89,7 +89,7 @@ class M04M05M06ModelTest {
         assertEquals(2,state.lives)
         repeat(4){i->
             state=state.answer(true,.5f,.5f)
-            assertEquals(i+1,state.stars)
+            assertEquals(i,state.stars)
             assertEquals(if(i==3)prior+m.required else prior,state.progress.earned)
             state=state.advance()
         }
@@ -101,7 +101,7 @@ class M04M05M06ModelTest {
         state=TrainingAttempt(m,m.newOrder(state.questions,Random(7)),GameRules.newAttempt(state.progress))
         state=state.answer(true,.5f,.5f).advance()
         repeat(3){state=state.answer(false,.5f,.5f).advance()}
-        assertTrue(state.done);assertFalse(state.won);assertEquals(0,state.stars)
+        assertTrue(state.done);assertFalse(state.won);assertEquals(1,state.stars)
         assertEquals(earned,state.progress.earned)
     }
 }

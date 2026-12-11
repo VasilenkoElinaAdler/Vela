@@ -44,7 +44,8 @@ class GameJourneyTest {
         tapPart("POPA")
         rule.mainClock.advanceTimeBy(800)
         assertEquals(3, progress().lives)
-        assertEquals(4, progress().stars)
+        assertEquals(0, progress().stars)
+        assertTrue(progress().transition)
         assertEquals(0, progress().permanentStars)
         assertEquals(4, prefs.getInt("training_revision_v4", -1))
         assertEquals("PROA", word())
@@ -97,7 +98,7 @@ class GameJourneyTest {
                 )
             }
         }
-        rule.onNodeWithText("Practicar otra vez").revealOnScreen()
+        rule.onNodeWithText("Jugar otra vez").revealOnScreen()
         rule.onNodeWithText("¡MISIÓN CUMPLIDA!").revealOnScreen()
         rule.onNodeWithContentDescription("Gaviota volando con un pez hacia la izquierda").revealOnScreen()
         return order
@@ -112,9 +113,7 @@ class GameJourneyTest {
             rule.waitForIdle()
         }
         rule.onNodeWithText("¡Inténtalo de nuevo!").revealOnScreen()
-        rule.onNodeWithText("Estrellas de la misión: 0/${mission.parts.size}").revealOnScreen()
-        rule.onNodeWithText("Nuevas estrellas: +0").revealOnScreen()
-        assertEquals(0,progress().lives);assertEquals(0,progress().stars)
+        assertEquals(0,progress().lives)
     }
     @Test fun mainJourney() {
         rule.runOnIdle {
@@ -150,31 +149,31 @@ class GameJourneyTest {
         rule.mainClock.autoAdvance=true
         rule.waitUntil(5000){progress().lives==1}
         assertEquals(0,progress().stars)
-        // Earn a provisional star, then lose the last heart.
+        // Correct the twice-missed task, then lose the last heart.
         tapPart(word())
         rule.mainClock.advanceTimeBy(800)
-        assertEquals(1,progress().stars);assertEquals(0,progress().permanentStars)
+        assertEquals(0,progress().stars);assertEquals(0,progress().permanentStars)
         failAttempt()
         assertEquals(0,progress().permanentStars)
-        rule.onNodeWithText("Empezar de nuevo").revealOnScreen().performClick()
+        rule.onNodeWithText("Jugar otra vez").revealOnScreen().performClick()
         assertEquals(3,progress().lives);assertEquals(0,progress().stars)
         val a=completeRound()
         assertEquals(7,a.toSet().size)
         assertEquals(7,progress().permanentStars)
-        rule.onNodeWithText("Nuevas estrellas: +7").revealOnScreen()
-        rule.onNodeWithText("Practicar otra vez").revealOnScreen().performClick()
+        rule.onNodeWithText("Estrellas de la misión: 7 (+7)").revealOnScreen()
+        rule.onNodeWithText("Jugar otra vez").revealOnScreen().performClick()
         assertEquals(3,progress().lives);assertEquals(0,progress().stars)
         assertEquals(7,progress().permanentStars)
         val b=completeRound()
         assertNotEquals(a,b)
         assertEquals(7,progress().permanentStars)
-        rule.onNodeWithText("Nuevas estrellas: +0").revealOnScreen()
+        rule.onNodeWithText("Estrellas de la misión: 7 (+0)").revealOnScreen()
         // Regression: previously successful mission, then fail a new replay.
-        rule.onNodeWithText("Practicar otra vez").revealOnScreen().performClick()
+        rule.onNodeWithText("Jugar otra vez").revealOnScreen().performClick()
         failAttempt()
-        assertEquals(7,progress().permanentStars)
+        assertEquals(0,progress().permanentStars)
         rule.onNodeWithText("← Inicio").performClick()
-        rule.onNodeWithText("Estrellas conseguidas: 7").assertExists()
+        rule.onNodeWithText("Estrellas actuales: 0").assertExists()
         rule.onNodeWithTag("home_play").performClick()
         rule.onNodeWithTag("mission_top").revealOnScreen().performClick()
         rule.onNodeWithText("¡Inténtalo de nuevo!").revealOnScreen()
@@ -183,10 +182,10 @@ class GameJourneyTest {
         rule.waitForIdle()
         // Activity recreation restores the existing mission route.
         rule.onNodeWithText("¡Inténtalo de nuevo!").revealOnScreen()
-        assertEquals(0,progress().stars);assertEquals(7,progress().permanentStars)
-        rule.onNodeWithText("Empezar de nuevo").revealOnScreen().performClick()
+        assertEquals(0,progress().stars);assertEquals(0,progress().permanentStars)
+        rule.onNodeWithText("Jugar otra vez").revealOnScreen().performClick()
         assertEquals(3,progress().lives);assertEquals(0,progress().stars)
-        assertEquals(7,progress().permanentStars)
+        assertEquals(0,progress().permanentStars)
         // The original journey above already tested retry, failure, replay and restart.
         completeRound()
         rule.onNodeWithTag("next_mission").revealOnScreen().performClick()
@@ -204,27 +203,27 @@ class GameJourneyTest {
         // Complete the remaining five tasks, preserving the first provisional star.
         repeat(5) { tapPart(word());rule.mainClock.advanceTimeBy(1800);rule.waitForIdle() }
         rule.onNodeWithText("¡MISIÓN CUMPLIDA!").revealOnScreen()
-        rule.onNodeWithText("Nuevas estrellas: +6").revealOnScreen()
+        rule.onNodeWithText("Estrellas de la misión: 6 (+6)").revealOnScreen()
         assertEquals(13,progress().permanentStars)
         rule.onNodeWithTag("next_mission").assertIsEnabled()
-        rule.onNodeWithText("Practicar otra vez").revealOnScreen().performClick()
+        rule.onNodeWithText("Jugar otra vez").revealOnScreen().performClick()
         completeRound(6)
         assertEquals(13,progress().permanentStars)
-        rule.onNodeWithText("Nuevas estrellas: +0").revealOnScreen()
-        // Fail a side replay after gaining a provisional star; retain all 13 permanent stars.
-        rule.onNodeWithText("Practicar otra vez").revealOnScreen().performClick()
+        rule.onNodeWithText("Estrellas de la misión: 6 (+0)").revealOnScreen()
+        // Fail a side replay after gaining a provisional star; retain the completion proof and reduce the current score.
+        rule.onNodeWithText("Jugar otra vez").revealOnScreen().performClick()
         tapPart(word());rule.mainClock.advanceTimeBy(800)
         assertEquals(1,progress().stars)
         failAttempt()
-        assertEquals(13,progress().permanentStars)
+        assertEquals(8,progress().permanentStars)
         rule.onNodeWithText("← Inicio").performClick()
-        rule.onNodeWithText("Estrellas conseguidas: 13").assertExists()
+        rule.onNodeWithText("Estrellas actuales: 8").assertExists()
         rule.onNodeWithTag("home_play").performClick()
         rule.onNodeWithTag("mission_courses").performScrollTo().assertIsEnabled()
         rule.onNodeWithTag("mission_side").performScrollTo().performClick()
-        rule.onNodeWithText("Estrellas de la misión: 0/6").assertIsDisplayed()
-        rule.onNodeWithText("Empezar de nuevo").revealOnScreen().performClick()
+        rule.onNodeWithText("Estrellas de la misión: 1 (-5)").assertIsDisplayed()
+        rule.onNodeWithText("Jugar otra vez").revealOnScreen().performClick()
         assertEquals(3,progress().lives);assertEquals(0,progress().stars)
-        assertEquals(13,progress().permanentStars)
+        assertEquals(8,progress().permanentStars)
     }
 }

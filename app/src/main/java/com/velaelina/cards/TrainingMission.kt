@@ -42,6 +42,7 @@ internal data class TrainingAttempt<Q : Any>(
         val question = current ?: return this
         if (done || feedback != null) return this
         val next = GameRules.answer(progress, mission.taskId(question), correct, mission.required)
+        if (next == progress) return this
         val completed = correct && index == questions.lastIndex && next.mastered(mission.required)
         val (nextSeries, reaction) = series.accept(correct, completed)
         return copy(progress = next, series = nextSeries, revision = revision + 1,

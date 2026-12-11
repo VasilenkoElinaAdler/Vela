@@ -25,18 +25,21 @@ internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(
         MissionNavigation(onHome)
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.missions),color=VelaPalette.Gold,fontSize=30.sp,fontWeight=FontWeight.ExtraBold)
-            Text(stringResource(R.string.progress_permanent_stars,store.load().permanentStars),color=VelaPalette.Gold,fontSize=18.sp)
+            val total = runCatching { store.totalScore() }.getOrNull()
+            Text(if (total == null) stringResource(R.string.save_error)
+                else stringResource(R.string.progress_permanent_stars, total),color=VelaPalette.Gold,fontSize=18.sp)
             MissionRegistry.missions.forEach { mission ->
                 val unlocked=store.isUnlocked(mission)
-                val p=store.load(mission)
-                val started=store.started(mission)
-                val mastered=p.earned.containsAll(mission.required)
-                val active=started&&!p.exhausted&&!p.mastered(mission.required)
+                val progress = runCatching { store.load(mission) }.getOrNull()
+                val started = progress != null && runCatching { store.started(mission) }.getOrDefault(false)
+                val mastered = progress?.earned?.containsAll(mission.required) == true
+                val active = started && progress?.outcome == null
                 val status=when {
                     !unlocked->R.string.mission_locked
+                    progress == null -> R.string.save_error
                     active->R.string.mission_in_progress
+                    progress.outcome == AttemptOutcome.LOSS->R.string.mission_failed
                     mastered->R.string.mission_mastered
-                    p.exhausted->R.string.mission_failed
                     else->R.string.mission_available
                 }
                 Surface(color=VelaPalette.Purple,shape=RoundedCornerShape(18.dp),border=BorderStroke(2.dp,VelaPalette.Pink)) {
@@ -44,7 +47,9 @@ internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(
                         Text(stringResource(mission.titleRes),color=VelaPalette.Gold,fontSize=23.sp,fontWeight=FontWeight.Bold)
                         Text(stringResource(status),color=VelaPalette.Lilac)
                         if(mastered&&active)Text(stringResource(R.string.mission_mastered),color=VelaPalette.Mint)
-                        Text(stringResource(R.string.mission_permanent,p.earned.intersect(mission.required).size,mission.required.size),color=VelaPalette.Gold)
+                        runCatching { store.score(mission) }.getOrNull()?.let { score ->
+                            Text(stringResource(R.string.mission_permanent, score,mission.required.size),color=VelaPalette.Gold)
+                        }
                         if(!unlocked) {
                             val names=mutableListOf<String>()
                             mission.prerequisites.mapNotNull(MissionRegistry::find).forEach { m -> names.add(stringResource(m.titleRes)) }
@@ -68,16 +73,16 @@ internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(
         }
     }
     reset?.let { mission ->
-        MissionRestartDialog(onDismiss = { reset = null }, onConfirm = { reset = null; onRestart(mission) })
+        MissionRestartDialog(onDismiss = { reset = null }, onConfirm = { reset = null; onRestart(mission) }, loss = store.restartLoss(mission))
     }
 }
 
 @Composable
-internal fun MissionRestartDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun MissionRestartDialog(onDismiss: () -> Unit, onConfirm: () -> Unit, loss: Int = 0) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.parts_restart)) },
-        text = { Text(stringResource(R.string.mission_restart_confirm)) },
+        text = { Text(stringResource(R.string.mission_restart_confirm, loss)) },
         confirmButton = {
             TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm_restart")) {
                 Text(stringResource(R.string.parts_restart))

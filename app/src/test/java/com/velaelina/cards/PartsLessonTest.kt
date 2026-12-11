@@ -53,7 +53,7 @@ class PartsLessonTest {
         val partial=fresh.answer(BoatHit(fresh.current),.5f,.5f).advance()
         assertEquals(1,partial.stars)
         val lost=fail(partial)
-        assertFalse(lost.won);assertEquals(0,lost.lives);assertEquals(0,lost.stars)
+        assertFalse(lost.won);assertEquals(0,lost.lives);assertEquals(1,lost.stars)
         assertEquals(0,lost.progress.permanentStars);assertEquals(0,lost.progress.newStars)
         val won=finish(PartsState.practice(lost.progress))
         assertEquals(7,won.progress.permanentStars)
