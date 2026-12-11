@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
@@ -73,12 +74,28 @@ private fun Artwork(bytes:ByteArray?,description:String,ratio:Float) {
 
 @Composable
 internal fun GameScreen(regataContent: (@Composable (() -> Unit) -> Unit)? = null) {
+    val original = LocalContext.current
+    val configuration = LocalConfiguration.current
+    var language by remember { mutableStateOf(AppLanguage.restore(original)) }
+    val localized = remember(original, language, configuration) { language.localizedContext(original) }
+    key(language) {
+        CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides localized.resources.configuration) {
+            GameScreenContent(original, language, { requested ->
+                if (AppLanguage.select(original, requested)) language = requested
+            }, regataContent)
+        }
+    }
+}
+
+@Composable
+private fun GameScreenContent(original: Context, language: AppLanguage, onLanguage: (AppLanguage) -> Unit,
+    regataContent: (@Composable (() -> Unit) -> Unit)? = null) {
     val context=LocalContext.current
     var routeName by rememberSaveable { mutableStateOf(AppRoute.HOME.name) }
     var selectedMissionId by rememberSaveable { mutableStateOf<String?>(null) }
     var restartMissionId by rememberSaveable { mutableStateOf<String?>(null) }
     val screen=AppRoute.restore(routeName)
-    val trainingStore=remember { GameProgressStore(context.applicationContext) }
+    val trainingStore=remember(language) { GameProgressStore(original.applicationContext, language) }
     fun go(route:AppRoute) { routeName=route.name }
     fun home(){selectedMissionId=null;restartMissionId=null;go(AppRoute.HOME)}
     fun catalogue(){selectedMissionId=null;restartMissionId=null;go(AppRoute.CATALOGUE)}
@@ -89,7 +106,7 @@ internal fun GameScreen(regataContent: (@Composable (() -> Unit) -> Unit)? = nul
     val audio=remember{AudioController(context)}
     var showAudioSettings by rememberSaveable{mutableStateOf(false)}
     var audioSettings by remember{mutableStateOf(audio.settings)}
-    val activity=context as? ComponentActivity
+    val activity=original as? ComponentActivity
     DisposableEffect(audio,activity){
         val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_PAUSE||event==Lifecycle.Event.ON_STOP)audio.stop()}
         activity?.lifecycle?.addObserver(observer)
@@ -145,9 +162,9 @@ internal fun GameScreen(regataContent: (@Composable (() -> Unit) -> Unit)? = nul
         Box(Modifier.fillMaxWidth().testTag("home_art")) {
             Artwork(art["regata.webp"],stringResource(R.string.regata_art),800f/516f)
         }
-        Button(onClick=::catalogue,modifier=Modifier.fillMaxWidth(.86f).align(Alignment.CenterHorizontally).heightIn(min=68.dp).testTag("home_play"),shape=RoundedCornerShape(22.dp),colors=ButtonDefaults.buttonColors(containerColor=Pink,contentColor=Night)){Text(stringResource(R.string.home_play),fontSize=30.sp,fontWeight=FontWeight.ExtraBold)}
+        HomeLanguageGrid(original, language, onLanguage)
+        Button(onClick=::catalogue,modifier=Modifier.fillMaxWidth(.86f).align(Alignment.CenterHorizontally).heightIn(min=68.dp).testTag("home_play"),shape=RoundedCornerShape(22.dp),colors=ButtonDefaults.buttonColors(containerColor=Mint,contentColor=Night)){Text(stringResource(R.string.home_play),fontSize=30.sp,fontWeight=FontWeight.ExtraBold)}
         Button(onClick={if(regataReady)go(AppRoute.REGATA)},enabled=regataReady,modifier=Modifier.fillMaxWidth(.86f).align(Alignment.CenterHorizontally).heightIn(min=56.dp).testTag("home_regata")){Text(stringResource(if(regataReady) R.string.regata else R.string.regata_locked),fontSize=20.sp,fontWeight=FontWeight.Bold)}
-        Text(stringResource(R.string.draft),color=Lilac,fontSize=13.sp)
         val score = runCatching { trainingStore.totalScore() }.getOrNull()
         Text(
             if (score == null) stringResource(R.string.save_error) else stringResource(R.string.progress_permanent_stars, score),

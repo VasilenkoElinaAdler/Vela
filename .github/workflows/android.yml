@@ -2,7 +2,7 @@ name: Android test APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, stabilization/0.3.6, integration/m01-m06, qa/vela-stability, development/version-b]
+    branches: [main, stabilization/0.3.6, integration/m01-m06, qa/vela-stability, development/version-b, development/localization-040]
 permissions:
   contents: read
   actions: read
@@ -55,7 +55,7 @@ jobs:
       - name: Unit tests and build
         run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Verify complete Gradle dependency cache (QA)
-        if: github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b'
+        if: github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/development/localization-040'
         run: gradle --no-daemon --offline --rerun-tasks :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Record Lint diagnostics
         if: always()
@@ -132,7 +132,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Automated Android gameplay journey
-        if: github.ref != 'refs/heads/qa/vela-stability' && github.ref != 'refs/heads/development/version-b'
+        if: github.ref != 'refs/heads/qa/vela-stability' && github.ref != 'refs/heads/development/version-b' && github.ref != 'refs/heads/development/localization-040'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -143,7 +143,7 @@ jobs:
           script: bash scripts/run_android_checks.sh "${{ steps.signing.outputs.status }}"
       - name: QA Android Default on a fresh emulator
         id: qa_default
-        if: success() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b')
+        if: success() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/development/localization-040')
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -156,7 +156,7 @@ jobs:
           script: bash scripts/run_qa_android_profile.sh default "${{ steps.signing.outputs.status }}"
       - name: QA Android Compact on a fresh emulator
         id: qa_compact
-        if: ${{ !cancelled() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b') && (steps.qa_default.outcome == 'success' || steps.qa_default.outcome == 'failure') }}
+        if: ${{ !cancelled() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/development/localization-040') && (steps.qa_default.outcome == 'success' || steps.qa_default.outcome == 'failure') }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35

@@ -94,17 +94,21 @@ internal fun TackChangeField(
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         horizontalAlignment=Alignment.CenterHorizontally,
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(if (observed && !playing) R.string.m06_question else R.string.m06_observe),
+        VelaFitText(stringResource(if (observed && !playing) R.string.m06_question else R.string.m06_observe),
             color=VelaPalette.Gold,fontSize=24.sp,textAlign=TextAlign.Center)
         Button(onClick={ availability(false);observed=false;playing=true },
             enabled=!playing && !blocked && feedback==null,
             modifier=Modifier.heightIn(min=48.dp).testTag("m06_play")) {
-            Text(stringResource(if (observed) R.string.m06_replay else R.string.m06_play))
+            VelaFitText(stringResource(if (observed) R.string.m06_replay else R.string.m06_play))
         }
         SailingExerciseField(artwork,exercise.course,exercise.course,exercise.previewPose(phase.value),
             exercise.previewPose(1f),reverseArrow=exercise.mirrored) {
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                for ((i,choice) in listOf(WindCrossing.POPA, WindCrossing.PROA).withIndex()) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val choices = listOf(WindCrossing.POPA, WindCrossing.PROA)
+                val labels = choices.map { stringResource(it.labelRes) }
+                val font = equalLabelFont(labels, (maxWidth - 8.dp) / 2 - 8.dp, 20.sp)
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                for ((i,choice) in choices.withIndex()) {
                     val selected=feedback!=null && kotlin.math.abs(feedback.x-(i+.5f)/2f)<.01f
                     val ink=if(!selected) VelaPalette.Lilac else if(feedback?.correct==true) VelaPalette.Correct else VelaPalette.Incorrect
                     OutlinedButton(onClick={
@@ -118,14 +122,15 @@ internal fun TackChangeField(
                         contentPadding=PaddingValues(4.dp)) {
                         Column(horizontalAlignment=Alignment.CenterHorizontally) {
                             SailingBoat(artwork,exercise.previewPose(1f),Modifier.fillMaxWidth())
-                            Text(stringResource(choice.labelRes),color=VelaPalette.Gold, maxLines=1, softWrap=false)
+                            Text(stringResource(choice.labelRes),color=VelaPalette.Gold, fontSize=font, maxLines=1, softWrap=false)
                         }
                     }
+                }
                 }
             }
         }
         if(feedback?.correct==true || blocked && observed) {
-            Text(stringResource(if(exercise.crossing==WindCrossing.PROA) R.string.m06_tack else R.string.m06_gybe),
+            VelaFitText(stringResource(if(exercise.crossing==WindCrossing.PROA) R.string.m06_tack else R.string.m06_gybe),
                 color=VelaPalette.Gold)
         }
     }

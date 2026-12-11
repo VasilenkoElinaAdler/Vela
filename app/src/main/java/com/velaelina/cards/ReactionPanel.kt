@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.sp
 internal fun ReactionPanel(kind:GameReaction, bitmap:ImageBitmap?, modifier:Modifier=Modifier) {
     Column(modifier.testTag("reaction_"+kind.name.lowercase(java.util.Locale.ROOT)),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(when(kind){
+        VelaFitText(stringResource(when(kind){
             GameReaction.ERROR -> R.string.ups
             GameReaction.STREAK -> R.string.reaction_streak
             GameReaction.COMPLETE -> R.string.parts_completed

@@ -119,6 +119,6 @@ private fun NavigationButton(label: Int, onClick: () -> Unit, modifier: Modifier
         colors = ButtonDefaults.outlinedButtonColors(containerColor = VelaPalette.Purple, contentColor = Color.White),
         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
     ) {
-        Text(stringResource(label), fontSize = 19.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        VelaFitText((if (label == R.string.home) "← " else "") + stringResource(label), fontSize = 19.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     }
 }

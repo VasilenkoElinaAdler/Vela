@@ -249,7 +249,7 @@ internal fun <Q : Any> TrainingLesson(
                     )
                     question != null -> {
                         val heading = word(question)
-                        if (heading.isNotEmpty()) Text(heading, modifier = Modifier.testTag("parts_word"), color = if (compactChoiceLayout) Color(0xFFFFF0D0) else VelaPalette.Gold,
+                        if (heading.isNotEmpty()) VelaFitText(heading, modifier = Modifier.testTag("parts_word"), color = if (compactChoiceLayout) Color(0xFFFFF0D0) else VelaPalette.Gold,
                             fontSize = if (compactChoiceLayout) 24.sp else 34.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
                         val prompt = when (feedback?.correct) {
                             true -> R.string.bravo
@@ -257,7 +257,7 @@ internal fun <Q : Any> TrainingLesson(
                             null -> instruction
                         }
                         val fieldModifier = if (instruction != null && prompt != null) {
-                            Text(stringResource(prompt),
+                            VelaFitText(stringResource(prompt),
                                 color = if (feedback?.correct == true) VelaPalette.Gold else Color.White, fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
                             body
@@ -318,14 +318,14 @@ private fun TrainingResult(
         }
         if (onNext != null) {
             Button(onClick = onNext, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("next_mission")) {
-                Text(stringResource(R.string.next_mission), fontSize = 22.sp)
+                VelaFitText(stringResource(R.string.next_mission) + " →", fontSize = 22.sp)
             }
         }
         Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-            Text(stringResource(R.string.parts_practice), fontSize = 22.sp)
+            VelaFitText(stringResource(R.string.parts_practice), fontSize = 22.sp)
         }
         OutlinedButton(onClick = onMissions, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("terminal_missions")) {
-            Text(stringResource(R.string.missions), fontSize = 20.sp)
+            VelaFitText(stringResource(R.string.missions), fontSize = 20.sp)
         }
     }
 }
