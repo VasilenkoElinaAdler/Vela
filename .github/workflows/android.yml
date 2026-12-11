@@ -1,6 +1,8 @@
 name: Android test APK
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [development/version-b]
   push:
     branches: [main, stabilization/0.3.6, integration/m01-m06, qa/vela-stability, development/version-b, qa/quality-control-039]
 permissions:
@@ -8,6 +10,9 @@ permissions:
   actions: read
 jobs:
   build:
+    # Preserve full checks for legacy QA refs and this control-system candidate.
+    # B pushes and B PRs are fast-only. Full B checks require explicit dispatch.
+    if: ${{ github.event_name != 'pull_request' && (github.ref != 'refs/heads/development/version-b' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -283,7 +288,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   quality-control:
-    if: (github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039')
+    # Candidate push already runs the full job; do not duplicate it on PR sync.
+    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/development/version-b') || (github.event_name == 'pull_request' && github.base_ref == 'development/version-b' && github.head_ref != 'qa/quality-control-039') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

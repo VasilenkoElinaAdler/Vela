@@ -8,3 +8,18 @@ Scope: this candidate's diff limited to listed technical files. Dictionary forma
 Run: python3 -m unittest discover -s scripts -p 'test_quality_gate.py' -v; python3 scripts/quality_gate.py localization --out qc-diagnostics/localization.json. CI-only: python3 scripts/quality_gate.py ci --out qa-reports/quality-gate.json. Rollback via approved revert of technical commit; no force push, no data change. Independent reviewer checks diff, actual CI, scope and negative tests; do not merge until accepted. Product localization incomplete remains blocked, independent technical tasks may proceed.
 
 Hardening before independent review: fixed Git blob identity of the test plan (does not protect a modified validator; admin controls still required), CI identity validation, shared checksum function exercised with repository-relative paths, structured section states and hashes of evidence files, preservation of failed Gradle JUnit reports. Manual gate explicitly returns BLOCKED until independent approval and real-device evidence can be verified; no caller flag can promote it. Retired title/regata_locked resource keys may be removed rather than reintroduced; if retained must match canonical text. The new negative fixtures cover wrong candidate SHA/attempt, policy substitution and absence of independent evidence. These changes do not authorize a new APK. 
+
+### Cadence — minimize time to product
+Decision 039 requires strict evidence at acceptance, not full Android regression for each ordinary edit. In VE-QC-039-01 scope, B pushes and future PRs targeting B run only the fast validator/self-tests and save the localization diagnostic; incomplete localization remains visibly FAIL/BLOCKED. No APK upload on this path. Full online/offline Gradle, Default/Compact and evidence gate on B require explicit workflow_dispatch as an authorized integration/QA run. Existing other QA/legacy refs are unchanged. The qa/quality-control-039 candidate push intentionally runs the complete integration trial once on each candidate SHA; its PR event skips duplicate work and never issues APK. No change to release predicates, mandatory test identities, validators, licensing, or manual gate. The manual gate remains BLOCKED until a trusted independent review/device evidence route is established; this is a release/acceptance blocker, not a reason to stop independent dictionary and UI work. No claim that this scheduling is globally enforced without branch protection.
+
+Expected event routing (to be verified by actual CI and independent review):
+| Event/ref | Fast job | Full job | Artifact |
+|---|---|---|---|
+| push development/version-b | run | skip | diagnostic only |
+| PR from other branch to development/version-b | run | skip | diagnostic only |
+| push qa/quality-control-039 | skip (full includes self-tests and audit) | run | reports only |
+| PR from qa/quality-control-039 to development/version-b | skip | skip (push provides candidate evidence) | none |
+| authorized workflow_dispatch development/version-b | skip | run | QA only if existing final gate and authorization allow |
+| existing other supported push/dispatch | unchanged | run | existing conditions unchanged |
+
+CI #60 (72c7223) completed online/offline and both Android profiles successfully per GitHub step results; gate correctly failed localization. CI #61 (3ab3101) confirmed 38/38 validator tests but Gradle lintAnalyzeDebug could not fetch Groovy, kotlin-reflect and httpclient dependencies (Maven Central HTTP 429); Android and APK checks skipped. No dependency or retry-policy change is warranted on that evidence alone. Full verification of the optimized candidate and independent review remain required.
