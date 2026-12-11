@@ -74,7 +74,10 @@ private fun SteeringLessonField(question:SteeringTask,attemptId:String,store:Gam
     feedback:TrainingFeedback?,onAnswer:(Boolean,Float,Float)->Unit,modifier:Modifier) {
     var demo by remember(attemptId){mutableStateOf(!store.introSeen(M04Mission,attemptId))}
     val availability = LocalAnswerAvailability.current
-    SideEffect { availability(!demo) }
+    // Read the state in this composition. BoxWithConstraints has its own composition,
+    // so reading it only inside that field would not rerun this availability effect.
+    val answerAvailable = !demo
+    SideEffect { availability(answerAvailable) }
     val phase=remember(attemptId){Animatable(0f)}
     LaunchedEffect(attemptId) {
         if(demo) {
@@ -97,7 +100,7 @@ private fun SteeringLessonField(question:SteeringTask,attemptId:String,store:Gam
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
             val width=minOf(maxWidth,maxHeight*(767f/1014f))
             val field=Modifier.width(width)
-            if(demo) {
+            if(!answerAvailable) {
                 SteeringField(-25f*phase.value,if(phase.value in 0.01f..0.99f)35f else 0f,
                     -25f,field,demoArrow=true)
             } else {
