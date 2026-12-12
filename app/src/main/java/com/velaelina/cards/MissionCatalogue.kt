@@ -88,16 +88,20 @@ internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(
 
 @Composable
 internal fun MissionRestartDialog(onDismiss: () -> Unit, onConfirm: () -> Unit, loss: Int = 0) {
+    // Resolve resources in the owning app locale before entering the dialog window.
+    val restart = stringResource(R.string.parts_restart)
+    val message = stringResource(R.string.mission_restart_confirm, loss)
+    val messageLines = stringResource(R.string.layout_mission_restart_confirm, loss)
+    val cancel = stringResource(R.string.cancel)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { VelaFitText(stringResource(R.string.parts_restart)) },
-        text = { VelaFitText(stringResource(R.string.mission_restart_confirm, loss),
-            plannedLines = stringResource(R.string.layout_mission_restart_confirm, loss)) },
+        title = { VelaFitText(restart) },
+        text = { VelaFitText(message, plannedLines = messageLines) },
         confirmButton = {
             TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm_restart")) {
-                VelaFitText(stringResource(R.string.parts_restart))
+                VelaFitText(restart)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { VelaFitText(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { VelaFitText(cancel) } },
     )
 }

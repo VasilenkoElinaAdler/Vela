@@ -1,6 +1,7 @@
 package com.velaelina.cards
 
 import android.content.Context
+import androidx.activity.compose.setContent
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.After
@@ -60,6 +61,34 @@ class LocaleMissionUiTest {
         }
         rule.onNode(prerequisite, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
             .assert(SemanticsMatcher.expectValue(VelaTextFits, true))
+    }
+
+    @Test fun A08_long_M05_course_captions_fit_in_EN_and_FR() {
+        val context = rule.activity.applicationContext
+        for ((language, from, to) in listOf(
+            Triple(AppLanguage.EN, "BROAD REACH", "CLOSE-HAULED"),
+            Triple(AppLanguage.FR, "GRAND LARGUE", "PRÈS")
+        )) {
+            rule.activityRule.scenario.recreate()
+            val localized = language.localizedContext(rule.activity)
+            val audio = AudioController(localized)
+            rule.runOnIdle {
+                rule.activity.setContent {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalContext provides localized,
+                        androidx.compose.ui.platform.LocalConfiguration provides localized.resources.configuration
+                    ) {
+                        androidx.compose.material3.MaterialTheme(typography = VelaTypography) {
+                            CourseChangeScreen(audio, {}, {})
+                        }
+                    }
+                }
+            }
+            for (label in listOf(from, to)) {
+                val caption = rule.onNodeWithText(label, useUnmergedTree = true)
+                caption.assertIsDisplayed().assert(SemanticsMatcher.expectValue(VelaTextFits, true))
+            }
+        }
     }
 
     @Test fun ES_all_seven_screens_fit() = journey(AppLanguage.ES, "TRASLUCHADA", "VIRADA")

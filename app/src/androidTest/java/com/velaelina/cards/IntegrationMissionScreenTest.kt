@@ -2,7 +2,6 @@ package com.velaelina.cards
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.mutableFloatStateOf
@@ -31,7 +30,7 @@ class IntegrationMissionScreenTest {
         val target = mutableFloatStateOf(-25f)
         var wentHome = false
         rule.runOnIdle {
-            rule.activity.setContent {
+            rule.activity.setSpanishPreviewContent {
                 MaterialTheme(colorScheme = darkColorScheme(), typography = VelaTypography) {
                     SteeringScreen(heading.floatValue, rudder.floatValue, target.floatValue,
                         onHome = { wentHome = true }, onMissions = {})
@@ -74,7 +73,7 @@ class IntegrationMissionScreenTest {
     private fun checkCourseChange(mirrored:Boolean) {
         val audio = AudioController(rule.activity)
         rule.runOnIdle {
-            rule.activity.setContent {
+            rule.activity.setSpanishPreviewContent {
                 MaterialTheme(colorScheme = darkColorScheme(), typography = VelaTypography) {
                     CourseChangeScreen(audio, onHome = {}, onMissions = {}, mirrored=mirrored)
                 }
@@ -103,7 +102,7 @@ class IntegrationMissionScreenTest {
     fun tackChangeShowsChoicesOnlyAfterViewingAndAwardsOneProvisionalStar() {
         val audio = AudioController(rule.activity)
         rule.runOnIdle {
-            rule.activity.setContent {
+            rule.activity.setSpanishPreviewContent {
                 MaterialTheme(colorScheme = darkColorScheme(), typography = VelaTypography) {
                     TackChangeScreen(TackChangeExercise.TRASLUCHADA_MIRRORED, audio, onHome = {}, onMissions = {})
                 }

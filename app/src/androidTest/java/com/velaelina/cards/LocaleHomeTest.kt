@@ -24,6 +24,32 @@ class LocaleHomeTest {
         }
     }
 
+    @Test fun A09_dialogs_follow_the_explicit_app_language() {
+        val context = rule.activity.applicationContext
+        val prefs = context.getSharedPreferences("vela_progress", Context.MODE_PRIVATE)
+        val expected = listOf(
+            Triple(AppLanguage.ES, "Cerrar", "Cancelar"),
+            Triple(AppLanguage.EN, "Close", "Cancel"),
+            Triple(AppLanguage.FR, "Fermer", "Annuler"),
+            Triple(AppLanguage.RU, "Закрыть", "Отмена")
+        )
+        for ((language, close, cancel) in expected) {
+            rule.runOnIdle {
+                check(prefs.edit().clear().putBoolean("training_migrated_v2",true).commit())
+                check(AppLanguage.select(context, language))
+                GameProgressStore(context, language).newAttempt(PartsMission.TOP)
+            }
+            rule.activityRule.scenario.recreate()
+            rule.onNodeWithTag("audio_settings").performScrollTo().performClick()
+            rule.onNodeWithText(close).assertIsDisplayed().performClick()
+            rule.onNodeWithTag("home_play").performScrollTo().performClick()
+            rule.onNodeWithTag("restart_top").performScrollTo().performClick()
+            rule.onNodeWithText(cancel).assertIsDisplayed().performClick()
+            rule.onNodeWithTag("mission_top").assertExists()
+            rule.onNodeWithTag("mission_home").performClick()
+        }
+    }
+
     @Test fun four_explicit_languages_on_home_and_catalogue() {
         val context = rule.activity.applicationContext
         val prefs = context.getSharedPreferences("vela_progress", Context.MODE_PRIVATE)
