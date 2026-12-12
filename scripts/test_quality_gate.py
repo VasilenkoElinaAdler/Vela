@@ -55,6 +55,26 @@ class GateTest(unittest.TestCase):
         self.translations();self.write(RES+"/values-fr-rFR/strings.xml",'<resources><string name="home_play">Jugar</string></resources>');resources(self.root,self.rows(),self.r);self.assertIn("RESOURCE_OVERRIDE",self.codes())
     def test_correct_resources(self):
         self.translations();resources(self.root,self.rows(),self.r);self.assertEqual(self.r.status,"PASS")
+    def test_decision040_reference_alias_and_layout_exact(self):
+        rows=self.rows()
+        rows["label_current_stars"]={"kind":"text","runtime_use":"reference_only_no_extra_label","visibility":"reference",**{l:"Reference" for l in LANGS}}
+        rows["m06_question"]={"kind":"text",**{l:"Approved question" for l in LANGS}}
+        rows["mission_view_result"]={"kind":"text",**{l:"Result" for l in LANGS}}
+        for lang in LANGS:
+            d="values" if lang=="es" else "values-"+lang
+            self.write(RES+"/"+d+"/strings.xml",'<resources><string name="home_play">'+rows["home_play"][lang]+'</string><string name="m06_question">Approved question</string><string name="layout_m06_question">Approved\\nquestion</string><string name="mission_view_result">Result</string><string name="finish">Result</string></resources>')
+        resources(self.root,rows,self.r);self.assertEqual(self.r.status,"PASS")
+        p=self.root/RES/"values-fr/strings.xml"
+        p.write_text(p.read_text().replace("Approved\\nquestion","Changed\\nquestion").replace('name="finish">Result','name="finish">Wrong'),encoding="utf-8")
+        resources(self.root,rows,self.r);self.assertEqual(2,sum(f["check"]=="RESOURCE_MISMATCH" for f in self.r.findings))
+    def test_unapproved_reference_and_layout_still_fail(self):
+        rows=self.rows()
+        rows["home_play"].update(runtime_use="reference_only_no_extra_label",visibility="reference")
+        self.translations()
+        p=self.root/RES/"values-en/strings.xml"
+        p.write_text(p.read_text().replace("</resources>",'<string name="layout_home_play">Play</string></resources>'),encoding="utf-8")
+        resources(self.root,rows,self.r)
+        self.assertIn("RESOURCE_REFERENCE",self.codes());self.assertIn("RESOURCE_UNREGISTERED",self.codes())
     def test_wrong_audio(self):
         self.manifest(wrong=True);audio(self.root,self.rows(),self.r);self.assertIn("AUDIO_ROUTE",self.codes())
     def test_rights(self):

@@ -98,9 +98,30 @@ def dictionary(root, r):
         r.add("DICT_READ","QC-05/QC-08",p,"approved canonical dictionary",str(e),"Supply approved inventory, not fixtures.","BLOCKED")
         return None
 
+# Decision 040 explicitly classifies these seven entries as reference-only.
+# Do not accept arbitrary rows or layouts as exceptions to exact wording.
+REFERENCE_ONLY = frozenset(("label_current_stars","label_mission_stars","label_active_time",
+    "label_prerequisite_example","label_lives","label_attempt_stars","label_boat"))
+ALIASES = {"title":"app_name","regata_locked":"regata","mission_failed":"parts_no_lives",
+    "finish":"mission_view_result","retry":"parts_practice",
+    "progress_attempt_stars":"progress_tasks","parts_title":"mission_top_title"}
+LAYOUTS = frozenset(("mission_restart_confirm","save_error","parts_asset_error",
+    "mission_prerequisite","m05_title","m06_title","m06_question"))
+
+def decoded_resource(text):
+    return (text or "").replace(r"\n","\n").replace(r"\'","'").replace(r'\"','"')
+
 def resources(root, rows, r):
     if rows is None: return
-    expected={k:v for k,v in rows.items() if v["kind"]=="text"}
+    expected={}
+    for k,v in rows.items():
+        if v["kind"]!="text": continue
+        reference=v.get("runtime_use","").startswith("reference_only")
+        if reference and k in REFERENCE_ONLY and v.get("visibility")=="reference":
+            continue
+        if reference:
+            r.add("RESOURCE_REFERENCE","LG-T01/QC-08",k,"approved reference-only ID and visibility",v.get("runtime_use"),"Reconcile dictionary classification.")
+        expected[k]=v
     allowed={"values","values-en","values-fr","values-ru"}
     for lang in LANGS:
         d=root/RES/("values" if lang=="es" else "values-"+lang)
@@ -114,14 +135,26 @@ def resources(root, rows, r):
                     k=e.get("name")
                     if not k or k in actual or len(e):
                         r.add("RESOURCE_FORMAT","LG-T01",p,"unique plain string",k,"Review duplicate/styled resources.")
-                    else: actual[k]=(e.text or "",p)
+                    else: actual[k]=(decoded_resource(e.text),p)
             except (OSError,ET.ParseError) as e:
                 r.add("RESOURCE_READ","QC-05",p,"valid XML",str(e),"Repair XML.")
-        for k,row in expected.items():
+        values={k:row[lang] for k,row in expected.items()}
+        # Aliases/layouts are allowed only for explicitly approved canonical keys.
+        # The Decision 040 parity step independently requires the complete runtime set.
+        for alias,key in ALIASES.items():
+            if key in values and alias in actual:
+                values[alias]=values[key]
+        if "m04_steer_move" in values and "m04_steer_target" in values and "m04_steer_prompt" in actual:
+            values["m04_steer_prompt"]=values["m04_steer_move"]+"\n"+values["m04_steer_target"]
+        layout_keys={"layout_"+k:k for k in LAYOUTS if k in values and "layout_"+k in actual}
+        for alias,key in layout_keys.items(): values[alias]=values[key]
+        for k,value in values.items():
             val=actual.get(k)
-            if val is None or val[0]!=row[lang]:
-                r.add("RESOURCE_MISSING" if val is None else "RESOURCE_MISMATCH","LG-T01/LG-T03",f"{d}:{k}",row[lang],None if val is None else val[0],"Use approved value; no fallback.")
-        for k in actual.keys()-expected.keys():
+            comparable=None if val is None else val[0]
+            if comparable is not None and k in layout_keys: comparable=comparable.replace("\n"," ")
+            if comparable!=value:
+                r.add("RESOURCE_MISSING" if val is None else "RESOURCE_MISMATCH","LG-T01/LG-T03",f"{d}:{k}",value,None if val is None else val[0],"Use approved value; no fallback.")
+        for k in actual.keys()-values.keys():
             r.add("RESOURCE_UNREGISTERED","LG-14",f"{actual[k][1]}:{k}","approved entry",actual[k][0],"Classify or approve resource.")
     for d in (root/RES).glob("values-*"):
         if d.name in allowed: continue
