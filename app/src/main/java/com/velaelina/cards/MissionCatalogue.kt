@@ -24,15 +24,16 @@ internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
         MissionNavigation(onHome)
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.missions),color=VelaPalette.Gold,fontSize=30.sp,fontWeight=FontWeight.ExtraBold)
+            VelaFitText(stringResource(R.string.missions),color=VelaPalette.Gold,fontSize=30.sp,fontWeight=FontWeight.ExtraBold)
             val total = runCatching { store.totalScore() }.getOrNull()
-            Text(if (total == null) stringResource(R.string.save_error)
-                else stringResource(R.string.progress_permanent_stars, total),color=VelaPalette.Gold,fontSize=18.sp)
+            VelaFitText(if (total == null) stringResource(R.string.save_error)
+                else stringResource(R.string.progress_permanent_stars, total),color=VelaPalette.Gold,fontSize=18.sp,
+                plannedLines = if (total == null) stringResource(R.string.layout_save_error) else null)
             MissionRegistry.missions.forEach { mission ->
                 val unlocked=store.isUnlocked(mission)
                 val progress = runCatching { store.load(mission) }.getOrNull()
                 val started = progress != null && runCatching { store.started(mission) }.getOrDefault(false)
-                val mastered = progress?.earned?.containsAll(mission.required) == true
+                val mastered = progress != null && runCatching { store.masteredInLocale(mission) }.getOrDefault(false)
                 val active = started && progress?.outcome == null
                 val status=when {
                     !unlocked->R.string.mission_locked
@@ -44,28 +45,36 @@ internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(
                 }
                 Surface(color=VelaPalette.Purple,shape=RoundedCornerShape(18.dp),border=BorderStroke(2.dp,VelaPalette.Pink)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                        Text(stringResource(mission.titleRes),color=VelaPalette.Gold,fontSize=23.sp,fontWeight=FontWeight.Bold)
-                        Text(stringResource(status),color=VelaPalette.Lilac)
-                        if(mastered&&active)Text(stringResource(R.string.mission_mastered),color=VelaPalette.Mint)
+                        VelaFitText(stringResource(mission.titleRes),color=VelaPalette.Gold,fontSize=23.sp,fontWeight=FontWeight.Bold,
+                            plannedLines=plannedMissionTitle(mission.titleRes))
+                        VelaFitText(stringResource(status),color=VelaPalette.Lilac,
+                            plannedLines=if(status==R.string.save_error) stringResource(R.string.layout_save_error) else null)
+                        if(mastered&&active)VelaFitText(stringResource(R.string.mission_mastered),color=VelaPalette.Mint)
                         runCatching { store.score(mission) }.getOrNull()?.let { score ->
-                            Text(stringResource(R.string.mission_permanent, score,mission.required.size),color=VelaPalette.Gold)
+                            VelaFitText(stringResource(R.string.mission_permanent, score,mission.required.size),color=VelaPalette.Gold)
                         }
                         if(!unlocked) {
                             val names=mutableListOf<String>()
-                            mission.prerequisites.mapNotNull(MissionRegistry::find).forEach { m -> names.add(stringResource(m.titleRes)) }
+                            val plannedNames=mutableListOf<String>()
+                            mission.prerequisites.mapNotNull(MissionRegistry::find).forEach { m ->
+                                val name = stringResource(m.titleRes)
+                                names.add(name)
+                                plannedNames.add(plannedMissionTitle(m.titleRes) ?: name)
+                            }
                             val prereq=names.joinToString(", ")
-                            Text(stringResource(R.string.mission_prerequisite,prereq),color=VelaPalette.Lilac)
+                            VelaFitText(stringResource(R.string.mission_prerequisite,prereq),color=VelaPalette.Lilac,
+                                plannedLines=stringResource(R.string.layout_mission_prerequisite,plannedNames.joinToString(",\n")))
                         }
                         Button(onClick={onSelect(mission)},enabled=unlocked,
                             modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("mission_"+mission.storageKey)) {
-                            Text(stringResource(when {
+                            VelaFitText(stringResource(when {
                                 active->R.string.continue_game
                                 started->R.string.mission_view_result
                                 else->R.string.home_play
                             }),fontSize=20.sp,fontWeight=FontWeight.Bold)
                         }
                         if(unlocked&&active) OutlinedButton(onClick={reset=mission},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("restart_"+mission.storageKey)) {
-                            Text(stringResource(R.string.parts_restart))
+                            VelaFitText(stringResource(R.string.parts_restart))
                         }
                     }
                 }
@@ -79,15 +88,20 @@ internal fun MissionCatalogue(store:GameProgressStore,onHome:()->Unit,onSelect:(
 
 @Composable
 internal fun MissionRestartDialog(onDismiss: () -> Unit, onConfirm: () -> Unit, loss: Int = 0) {
+    // Resolve resources in the owning app locale before entering the dialog window.
+    val restart = stringResource(R.string.parts_restart)
+    val message = stringResource(R.string.mission_restart_confirm, loss)
+    val messageLines = stringResource(R.string.layout_mission_restart_confirm, loss)
+    val cancel = stringResource(R.string.cancel)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.parts_restart)) },
-        text = { Text(stringResource(R.string.mission_restart_confirm, loss)) },
+        title = { VelaFitText(restart) },
+        text = { VelaFitText(message, plannedLines = messageLines) },
         confirmButton = {
             TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm_restart")) {
-                Text(stringResource(R.string.parts_restart))
+                VelaFitText(restart)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { VelaFitText(cancel) } },
     )
 }

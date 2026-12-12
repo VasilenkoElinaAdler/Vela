@@ -3,7 +3,6 @@ package com.velaelina.cards
 import android.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -25,7 +24,7 @@ class M07FieldTest {
     @Test fun M07_02_sixNativePosesUseFixedMastSheetAndBoomEndpoints() {
         val question = mutableStateOf(M07Question.CAZADA_BABOR)
         rule.runOnIdle {
-            rule.activity.setContent {
+            rule.activity.setSpanishPreviewContent {
                 MaterialTheme(colorScheme=darkColorScheme(), typography=VelaTypography) {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
                         MissionHeader({}, {}, GameProgress(), taskCount=6)

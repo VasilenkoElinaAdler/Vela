@@ -95,7 +95,7 @@ private fun SteeringLessonField(question:SteeringTask,attemptId:String,store:Gam
             false->R.string.ups
             null->R.string.m04_steer_prompt
         }
-        Text(stringResource(prompt),color=VelaPalette.Gold,
+        VelaFitText(stringResource(prompt),color=VelaPalette.Gold,
             fontSize=24.sp,textAlign=TextAlign.Center)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
             val width=minOf(maxWidth,maxHeight*(767f/1014f))

@@ -12,6 +12,12 @@ internal enum class M03Course(
     LARGO("largo", "LARGO", setOf("boat_01", "boat_07")),
     EMPOPADA("empopada", "EMPOPADA", setOf("boat_08"));
 
+    val labelRes: Int get() = when (this) {
+        CENIDA -> R.string.term_cenida
+        TRAVES -> R.string.term_traves
+        LARGO -> R.string.term_largo
+        EMPOPADA -> R.string.term_empopada
+    }
     fun taskId(block: Int): String = "courses.$voiceId.$block"
 
     fun accepts(boatId: String): Boolean = boatId in boats

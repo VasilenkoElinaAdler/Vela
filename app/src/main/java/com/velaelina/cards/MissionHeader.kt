@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -52,12 +53,18 @@ internal fun MissionNavigation(
     onListen: (() -> Unit)? = null,
     pulseListen: Boolean = false,
 ) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        NavigationButton(R.string.home, onHome, Modifier.weight(1f).testTag("mission_home"))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val labels = listOf("← " + stringResource(R.string.home)) +
+            if (onMissions != null) listOf(stringResource(R.string.missions)) else emptyList()
+        val gaps = (labels.size + (if (showVoice) 1 else 0) - 1) * 8
+        val available = (maxWidth - gaps.dp - (if (showVoice) 52.dp else 0.dp)) / labels.size - 12.dp
+        val font = equalLabelFont(labels, available, 19.sp, FontWeight.Bold) ?: 14.sp
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+        NavigationButton(R.string.home, onHome, Modifier.weight(1f).testTag("mission_home"), font)
         if (showVoice) {
             val label = stringResource(R.string.parts_listen)
             val pulse=remember { Animatable(1f) }
@@ -105,13 +112,14 @@ internal fun MissionNavigation(
             }
         }
         if (onMissions != null) {
-            NavigationButton(R.string.missions, onMissions, Modifier.weight(1f).testTag("missions_back"))
+            NavigationButton(R.string.missions, onMissions, Modifier.weight(1f).testTag("missions_back"), font)
+        }
         }
     }
 }
 
 @Composable
-private fun NavigationButton(label: Int, onClick: () -> Unit, modifier: Modifier) {
+private fun NavigationButton(label: Int, onClick: () -> Unit, modifier: Modifier, font: TextUnit) {
     OutlinedButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp),
@@ -119,6 +127,6 @@ private fun NavigationButton(label: Int, onClick: () -> Unit, modifier: Modifier
         colors = ButtonDefaults.outlinedButtonColors(containerColor = VelaPalette.Purple, contentColor = Color.White),
         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
     ) {
-        Text(stringResource(label), fontSize = 19.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        VelaMeasuredText((if (label == R.string.home) "← " else "") + stringResource(label), fontSize = font, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     }
 }

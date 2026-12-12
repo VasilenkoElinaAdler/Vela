@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -55,6 +56,7 @@ internal fun M03Field(
     modifier: Modifier,
     initialStep: Int = question.rotationStep,
 ) {
+    val localizedContext = LocalContext.current
     val targetDegrees = question.rotationStep * 45f
     val rotation = remember { Animatable(initialStep * 45f) }
     LaunchedEffect(targetDegrees) {
@@ -123,7 +125,7 @@ internal fun M03Field(
                         .size(48.dp)
                         .testTag("m03_${zone.id}")
                         .semantics {
-                            contentDescription = "Barco ${zone.id.takeLast(1)}"
+                            contentDescription = localizedContext.getString(R.string.boat_number, zone.id.takeLast(1).toInt())
                             role = Role.Button
                             if (ready) onClick { select(zone); true } else disabled()
                         }

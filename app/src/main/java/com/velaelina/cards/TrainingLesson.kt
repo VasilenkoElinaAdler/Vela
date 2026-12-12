@@ -70,15 +70,16 @@ internal fun <Q : Any> TrainingLesson(
         Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             MissionHeader(onHome, onMissions)
-            Text(stringResource(mission.titleRes), color = VelaPalette.Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text(stringResource(if (assetsReady) R.string.save_error else R.string.parts_asset_error))
+            VelaFitText(stringResource(mission.titleRes), color = VelaPalette.Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold, plannedLines = plannedMissionTitle(mission.titleRes))
+            VelaFitText(stringResource(if (assetsReady) R.string.save_error else R.string.parts_asset_error),
+                plannedLines = stringResource(if (assetsReady) R.string.layout_save_error else R.string.layout_parts_asset_error))
             Button(onClick = onReload, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.retry_loading))
+                VelaFitText(stringResource(R.string.retry_loading))
             }
             if (assetsReady) {
                 OutlinedButton(onClick = { confirmRestart = true },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("restart_unreadable_attempt")) {
-                    Text(stringResource(R.string.parts_restart))
+                    VelaFitText(stringResource(R.string.parts_restart))
                 }
             }
         }
@@ -196,10 +197,11 @@ internal fun <Q : Any> TrainingLesson(
             voiceAttention=false
             if (voiceSequence != null) audio.stop()
             val event=AudioEvents.feedback(correct, next.feedback?.reaction)
-            if (repeatCorrectVoice && correct && correctTerm!=null && audio.canPlayVoice(correctTerm,"es")) {
+            if (repeatCorrectVoice && correct && correctTerm!=null && audio.canPlayVoice(correctTerm,store.language.tag)) {
                 answerVoicePending=true
-                audio.playFeedbackThenVoice(event,correctTerm,"es",onSpeaking) { answerVoicePending=false }
-            } else audio.playEffect(event)
+                audio.playFeedbackThenVoice(event,correctTerm,store.language.tag,onSpeaking) { answerVoicePending=false }
+            } else if (store.language == AppLanguage.ES) audio.playEffect(event)
+            // Other locales are text-only development previews until the final audio catalogue is approved.
         } else {
             audio.stop()
             saveFailed = true
@@ -207,7 +209,7 @@ internal fun <Q : Any> TrainingLesson(
     }
 
     val terms = state.current?.let { q -> voiceSequence?.invoke(q) ?: listOf(voiceId(q)) }.orEmpty()
-    val listen = terms.takeIf { it.isNotEmpty() && !saveFailed && feedback == null && !state.done && it.all { id -> audio.canPlayVoice(id,"es") } }
+    val listen = terms.takeIf { it.isNotEmpty() && !saveFailed && feedback == null && !state.done && it.all { id -> audio.canPlayVoice(id,store.language.tag) } }
     LaunchedEffect(voiceAttention,listen!=null) {
         if (voiceAttention && listen!=null) store.markVoiceHintSeen(mission)
     }
@@ -217,8 +219,8 @@ internal fun <Q : Any> TrainingLesson(
             pulseListen = voiceAttention && listen!=null,
             onListen = listen?.let { ids -> {
                 voiceAttention=false
-                if (voiceSequence != null) audio.playVoiceSequence(ids,"es",onSpeaking)
-                else audio.playVoice(ids.single(),"es")
+                if (voiceSequence != null) audio.playVoiceSequence(ids,store.language.tag,onSpeaking)
+                else audio.playVoice(ids.single(),store.language.tag)
                 Unit
             } })
         val fontScale = LocalDensity.current.fontScale
@@ -236,8 +238,8 @@ internal fun <Q : Any> TrainingLesson(
                 val question = state.current
                 when {
                     saveFailed -> {
-                        Text(stringResource(R.string.save_error), textAlign = TextAlign.Center)
-                        Button(onClick = onReload) { Text(stringResource(R.string.retry_loading)) }
+                        VelaFitText(stringResource(R.string.save_error), textAlign = TextAlign.Center, plannedLines = stringResource(R.string.layout_save_error))
+                        Button(onClick = onReload) { VelaFitText(stringResource(R.string.retry_loading)) }
                     }
                     showReaction && reaction != null -> ReactionPanel(reaction, reactionArt[reaction.artwork], body)
                     state.done -> TrainingResult(
@@ -249,7 +251,7 @@ internal fun <Q : Any> TrainingLesson(
                     )
                     question != null -> {
                         val heading = word(question)
-                        if (heading.isNotEmpty()) Text(heading, modifier = Modifier.testTag("parts_word"), color = if (compactChoiceLayout) Color(0xFFFFF0D0) else VelaPalette.Gold,
+                        if (heading.isNotEmpty()) VelaFitText(heading, modifier = Modifier.testTag("parts_word"), color = if (compactChoiceLayout) Color(0xFFFFF0D0) else VelaPalette.Gold,
                             fontSize = if (compactChoiceLayout) 24.sp else 34.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
                         val prompt = when (feedback?.correct) {
                             true -> R.string.bravo
@@ -257,7 +259,7 @@ internal fun <Q : Any> TrainingLesson(
                             null -> instruction
                         }
                         val fieldModifier = if (instruction != null && prompt != null) {
-                            Text(stringResource(prompt),
+                            VelaFitText(stringResource(prompt),
                                 color = if (feedback?.correct == true) VelaPalette.Gold else Color.White, fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
                             body
@@ -300,32 +302,32 @@ private fun TrainingResult(
         } else {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.parts_no_lives), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold,
+                    VelaFitText(stringResource(R.string.parts_no_lives), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold,
                         color = VelaPalette.Gold, textAlign = TextAlign.Center)
 
                 }
             }
         }
         state.progress.result?.let { result ->
-            Text(stringResource(R.string.mission_result_score, result.score, result.delta),
+            VelaFitText(stringResource(R.string.mission_result_score, result.score, result.delta),
                 fontSize = 18.sp, color = VelaPalette.Gold)
             if (state.won) {
                 result.seconds?.let {
-                    Text(stringResource(R.string.mission_result_time, it / 60, it % 60))
+                    VelaFitText(stringResource(R.string.mission_result_time, it / 60, it % 60))
                 }
-                if (result.record) Text(stringResource(R.string.mission_result_record))
+                if (result.record) VelaFitText(stringResource(R.string.mission_result_record))
             }
         }
         if (onNext != null) {
             Button(onClick = onNext, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("next_mission")) {
-                Text(stringResource(R.string.next_mission), fontSize = 22.sp)
+                VelaFitText(stringResource(R.string.next_mission) + " →", fontSize = 22.sp)
             }
         }
         Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-            Text(stringResource(R.string.parts_practice), fontSize = 22.sp)
+            VelaFitText(stringResource(R.string.parts_practice), fontSize = 22.sp)
         }
         OutlinedButton(onClick = onMissions, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("terminal_missions")) {
-            Text(stringResource(R.string.missions), fontSize = 20.sp)
+            VelaFitText(stringResource(R.string.missions), fontSize = 20.sp)
         }
     }
 }

@@ -1,6 +1,5 @@
 package com.velaelina.cards
 
-import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.geometry.Offset
@@ -17,7 +16,7 @@ class M04TouchPreviewTest {
         var heading=0f
         var rudder=0f
         rule.runOnIdle {
-            rule.activity.setContent {
+            rule.activity.setSpanishPreviewContent {
                 MaterialTheme(colorScheme=darkColorScheme(),typography=VelaTypography) {
                     SteeringTouchPreview(0f,-25f,{},{}){h,r->heading=h;rudder=r}
                 }
@@ -41,6 +40,6 @@ class M04TouchPreviewTest {
             assertTrue("Caña right should turn bow left: $heading",heading<0f)
             assertEquals(0f,rudder,.001f)
         }
-        rule.onNodeWithText("Estrellas de la misión: 0/4").assertExists()
+        rule.onNodeWithText("Estrellas del intento: 0 de 4").assertExists()
     }
 }

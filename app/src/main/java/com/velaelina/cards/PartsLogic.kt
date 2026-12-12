@@ -7,6 +7,19 @@ internal enum class BoatPart(val word: String) {
     VELA_MAYOR("VELA MAYOR"),
     CASCO("CASCO"), ORZA("ORZA"),
     BOTAVARA("BOTAVARA"), MASTIL("MÁSTIL");
+    val labelRes: Int get() = when (this) {
+        PROA -> R.string.term_proa
+        POPA -> R.string.term_popa
+        BABOR -> R.string.term_babor
+        ESTRIBOR -> R.string.term_estribor
+        TIMON -> R.string.term_timon
+        FOQUE -> R.string.term_foque
+        VELA_MAYOR -> R.string.term_vela_mayor
+        CASCO -> R.string.term_casco
+        ORZA -> R.string.term_orza
+        BOTAVARA -> R.string.term_botavara
+        MASTIL -> R.string.term_mastil
+    }
     val voiceId: String get() = name.lowercase(java.util.Locale.ROOT)
     val taskId: String get() = "parts." + voiceId
 }

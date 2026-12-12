@@ -91,11 +91,11 @@ private fun CourseExerciseField(question:CoursePrompt,feedback:TrainingFeedback?
         tween(1000),label="course change")
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.m05_question),color=VelaPalette.Gold,fontSize=24.sp,textAlign=TextAlign.Center)
+        VelaFitText(stringResource(R.string.m05_question),color=VelaPalette.Gold,fontSize=24.sp,textAlign=TextAlign.Center)
         SailingExerciseField(art,task.transition.from,task.transition.to,
             task.transition.pose(fraction,task.mirrored),task.transition.target(task.mirrored),
             reverseArrow=(task.transition.cazar==task.mirrored)) {
-            Text(stringResource(R.string.m05_choose),color=Color.White,textAlign=TextAlign.Center)
+            VelaFitText(stringResource(R.string.m05_choose),color=Color.White,textAlign=TextAlign.Center)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 repeat(2){index ->
                     val correct=question.isCorrect(index)
