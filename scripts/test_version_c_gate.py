@@ -1,0 +1,58 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+import quality_gate as qc
+from version_c_gate import BASE, C00_PATHS, check_paths, package_scope, outcomes, release_report
+from qa_gate_041 import review_state
+
+class VersionCChecks(unittest.TestCase):
+    def test_foundation_diff_excludes_android(self):
+        check_paths(["AGENTS.md",".github/workflows/version-c.yml"],C00_PATHS)
+        for path in ["app/src/main/java/com/velaelina/cards/MainActivity.kt","app/build.gradle.kts",".github/workflows/android.yml","docs/localization/MASTER_DICTIONARY.csv"]:
+            with self.assertRaises(ValueError):check_paths([path],C00_PATHS)
+    def test_package_scope_requires_explicit_approval_and_exact_paths(self):
+        good={"authorized":True,"decision":"DXXX","revision":1,"base_sha":BASE,"paths":["app/src/main/java/com/velaelina/cards/Example.kt"]}
+        self.assertEqual((BASE,good["paths"]),package_scope(good))
+        for bad in (None,{},dict(good,authorized=False),dict(good,base_sha="latest"),dict(good,paths=["app/**"]),dict(good,paths=[".github/workflows/version-c.yml"]),dict(good,paths=["app/build.gradle.kts"])):
+            with self.assertRaises(ValueError):package_scope(bad)
+        with self.assertRaises(ValueError):check_paths(["app/src/main/res/values/strings.xml"],good["paths"])
+    def test_step_outcomes_never_treat_skips_as_success(self):
+        outcomes({"A":"success"},("A",))
+        for value in (None,"skipped","failure","cancelled","timeout"):
+            with self.assertRaises(ValueError):outcomes({"A":value},("A",))
+    def test_release_diagnostic_must_be_same_sha_and_blocked(self):
+        data={"candidate_sha":BASE,"run_id":"8","run_attempt":"1","mode":"ci","status":"FAIL","sections":{"technical":"PASS","manual":"BLOCKED"}}
+        release_report(data,BASE,"8","1")
+        for changed in (dict(data,candidate_sha="a"*40),dict(data,run_attempt="2"),dict(data,status="PASS"),dict(data,sections={"technical":"FAIL","manual":"BLOCKED"}),dict(data,sections={"technical":"PASS","manual":"PASS"})):
+            with self.assertRaises(ValueError):release_report(changed,BASE,"8","1")
+    def test_review_requires_real_clean_exact_candidate(self):
+        state={"commit_sha":BASE,"status":"completed","has_any_findings":False,"has_unresolved_findings":False}
+        def c(**change):
+            return {"id":1,"updated_at":"2026-12-12","user":{"id":199175422,"login":"chatgpt-codex-connector[bot]"},"body":"<!-- codex-review-state:v1 "+json.dumps({"code_review":dict(state,**change)})+" -->"}
+        self.assertEqual(1,review_state([c()],BASE)["comment_id"])
+        for comments in ([],[c(commit_sha="b"*40)],[c(status="running")],[c(has_unresolved_findings=True)]):
+            with self.assertRaises(ValueError):review_state(comments,BASE)
+    def test_actual_evidence_missing_or_tampered_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            r=qc.Report();qc.junit(root,["example.C.test"],r,"fixture");self.assertNotEqual("PASS",r.status)
+            (root/"TEST-x.xml").write_text('<testsuite tests="1" failures="0" errors="0" skipped="1"><testcase classname="example.C" name="test"><skipped/></testcase></testsuite>')
+            r=qc.Report();qc.junit(root,["example.C.test"],r,"fixture");self.assertNotEqual("PASS",r.status)
+            apk=root/"x.apk";apk.write_bytes(b"fixture"); checksum=root/"hash";checksum.write_text("0"*64+"  "+str(apk))
+            r=qc.Report();qc.artifact(apk,checksum,r);self.assertNotEqual("PASS",r.status)
+    def test_report_only_workflow_has_no_apk_upload(self):
+        path=Path(__file__).resolve().parents[1]/".github/workflows/version-c.yml"
+        workflow=path.read_text()
+        # Check each upload step's actual path list, not the name of the artifact.
+        import re
+        uploads=re.findall(r"(?m)^\s+- name:[^\n]+\n(?:.*\n)*?\s+uses: actions/upload-artifact@v6\n(?:.*\n)*?(?=^\s+- name:|^  [a-z][a-z-]+:|\Z)",workflow)
+        self.assertTrue(uploads,"No report upload step")
+        for step in uploads:
+            after=step.split("uses: actions/upload-artifact@v6",1)[1]
+            self.assertNotIn(".apk",after)
+            self.assertNotIn("qa-apk/",after)
+            self.assertNotIn("app/build/outputs/",after)
+        self.assertNotIn("Upload QA-only APK",workflow)
+        self.assertNotIn("Prepare verified QA-only APK package",workflow)
+if __name__=="__main__":unittest.main()

@@ -1,0 +1,372 @@
+name: Version C report-only checks
+on:
+  push:
+    branches:
+      - development/version-c
+      - feature/c00-foundation
+      - feature/c01-ui
+      - feature/c02-menu
+      - fix/c03-m05
+      - fix/c04-m04
+      - feature/c05-m06
+  pull_request:
+    branches: [development/version-c]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  full:
+    if: ${{ github.event_name == 'push' && (github.ref_name == 'development/version-c' || github.ref_name == 'feature/c00-foundation') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+          # Only trusted long-lived integration and QA refs may populate their branch-scoped cache.
+          cache-read-only: true
+      - name: Check frozen refs and approved scope
+        id: c_scope
+        env:
+          C_BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: python3 scripts/version_c_gate.py scope --branch "$C_BRANCH"
+      - name: Version C infrastructure and negative fixtures
+        id: c_selftest
+        run: python3 -m unittest discover -s scripts -p 'test_version_c_gate.py' -v
+      - name: Install Android SDK
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          if [[ -f "$SDK/platforms/android-36/android.jar" && -x "$SDK/build-tools/35.0.0/aapt2" ]]; then
+            echo 'Required Android SDK packages already installed.'
+          else
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            if [[ ! -x "$MANAGER" ]]; then
+              MANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+            fi
+            if [[ -z "$MANAGER" || ! -x "$MANAGER" ]]; then
+              echo '::error::Android SDK command-line tools not found'
+              exit 1
+            fi
+            "$MANAGER" --sdk_root="$SDK" 'platforms;android-36' 'build-tools;35.0.0'
+          fi
+          test -f "$SDK/platforms/android-36/android.jar"
+          test -x "$SDK/build-tools/35.0.0/aapt2"
+      - name: Quality control self-tests
+        id: qc_selftest
+        run: python3 -m unittest discover -s scripts -p 'test_quality_gate.py' -v
+      - name: Validate training isolation from retired cards
+        id: qc_isolation
+        run: python3 scripts/validate_training_isolation.py
+      - name: Validate first lesson assets and independent curriculum
+        id: qc_curriculum
+        run: python3 scripts/validate_parts.py
+      - name: Validate approved localization resources
+        id: qc_localization
+        run: python3 scripts/validate_localization_resources.py
+      - name: Generate temporary four-language QA speech (Decision 041)
+        id: qa_voice
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v espeak || ! command -v ffmpeg; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends espeak ffmpeg
+          fi
+          python3 scripts/qa_voice_041.py generate --output qa-reports/voice-library
+          python3 scripts/qa_voice_041.py verify --output qa-reports/voice-library
+          echo "ORG_GRADLE_PROJECT_velaQaVoiceLibrary=$GITHUB_WORKSPACE/qa-reports/voice-library" >> "$GITHUB_ENV"
+      - name: QA voice and review gate negative tests
+        id: qa_tests
+        run: python3 scripts/test_qa_041.py
+      - name: Verify audio manifest, source bytes and replacement isolation
+        id: qc_audio
+        run: |
+          python3 scripts/prepare_audio_assets.py
+          python3 -m unittest discover -s scripts -p 'test_audio_assets.py'
+          python3 scripts/prepare_audio_assets.py --qa-library qa-reports/voice-library
+      - name: Verify M04 handover artwork and geometry findings
+        id: qc_geometry
+        run: python3 -m unittest discover -s scripts -p 'test_m04_handover.py'
+      - name: Unit tests and build
+        id: qc_online
+        run: |
+          rc=0
+          gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest || rc=$?
+          mkdir -p qa-reports/unit-online
+          if [[ -d app/build/test-results/testDebugUnitTest ]]; then
+            cp -r app/build/test-results/testDebugUnitTest/. qa-reports/unit-online/
+          fi
+          exit "$rc"
+      - name: Verify complete Gradle dependency cache (QA)
+        id: qc_offline
+        run: |
+          rc=0
+          gradle --no-daemon --offline --rerun-tasks :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest || rc=$?
+          mkdir -p qa-reports/unit-offline
+          if [[ -d app/build/test-results/testDebugUnitTest ]]; then
+            cp -r app/build/test-results/testDebugUnitTest/. qa-reports/unit-offline/
+          fi
+          exit "$rc"
+      - name: Record Lint diagnostics
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          path=Path('app/build/reports/lint-results-debug.xml')
+          if path.exists():
+              for issue in ET.parse(path).getroot().findall('issue'):
+                  loc=issue.find('location')
+                  print(issue.get('severity'),issue.get('id'),issue.get('message'),loc.attrib if loc is not None else '')
+          else:
+              print('Lint XML unavailable; inspect build logs')
+          PY
+      - name: Report APK size
+        run: |
+          python3 - <<'PY'
+          import os, zipfile
+          from collections import defaultdict
+          apk = 'app/build/outputs/apk/debug/app-debug.apk'
+          buckets = defaultdict(int)
+          with zipfile.ZipFile(apk) as z:
+              for f in z.infolist():
+                  n = f.filename
+                  k = 'DEX' if n.endswith('.dex') else 'Assets' if n.startswith('assets/') else 'Native libraries' if n.startswith('lib/') else 'Resources' if n.startswith('res/') or n == 'resources.arsc' else 'Other'
+                  buckets[k] += f.compress_size
+          lines = ['## APK size (debug)', f'Commit: {os.environ.get("GITHUB_SHA","")}', f'APK: {os.path.getsize(apk):,} bytes', 'Compressed ZIP entry sizes:'] + [f'- {k}: {v:,} bytes' for k,v in sorted(buckets.items())]
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: f.write('\n'.join(lines)+'\n')
+          print('\n'.join(lines))
+          PY
+      - name: Verify APK manifest, certificate and checksum
+        id: qc_apk
+        shell: bash
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$TOOLS/apksigner" verify --print-certs "$APK" | tee apk-certificate.txt
+          sha256sum "$APK" | tee apk-sha256.txt
+          "$TOOLS/aapt" dump permissions "$APK" | tee apk-permissions.txt
+          if grep -F 'android.permission.INTERNET' apk-permissions.txt; then exit 1; fi
+          cat apk-certificate.txt apk-sha256.txt >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/verify_audio_apk.py "$APK" --qa-library qa-reports/voice-library | tee audio-package-report.txt
+          python3 scripts/validate_training_isolation.py "$APK"
+      - name: Compare exact B CI75 installed-build certificate
+        id: signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          SIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          STATUS=unavailable
+          if gh run download 48957950476 --name vela-elina-cards-QA-only-9147d0a662ac00e6d6b94d7843d54d625fbcd66d --dir baseline; then
+            echo "085e2ee86fc53935bc08838f8266646afbefc10608245e2b8e43a7cb2b665288  baseline/app-debug.apk" | sha256sum -c -
+            "$SIGNER" verify --print-certs baseline/app-debug.apk > baseline-cert.txt
+            OLD=$(grep 'certificate SHA-256 digest:' baseline-cert.txt | head -1)
+            NEW=$(grep 'certificate SHA-256 digest:' apk-certificate.txt | head -1)
+            [[ "$OLD" == *62964615a5d2c5fd518cb05e1eab3c85d2946c3768346e84b5d88e2dc3d2f991* ]]
+            if [[ -n "$OLD" && "$OLD" == "$NEW" ]]; then STATUS=compatible; else STATUS=incompatible; fi
+          fi
+          printf 'Previous debug APK certificate (B CI75): %s\n' "$STATUS" | tee update-compatibility.txt
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+          cat update-compatibility.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Validate emulator check script syntax
+        run: |
+          bash -n scripts/run_android_checks.sh
+          bash -n scripts/run_qa_android_profile.sh
+          python3 scripts/test_qa_android_profile.py
+      - name: Enable KVM for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: QA Android Default on a fresh emulator
+        id: qa_default
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          avd-name: vela-qa-default
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/run_qa_android_profile.sh default "${{ steps.signing.outputs.status }}"
+      - name: QA Android Compact on a fresh emulator
+        id: qa_compact
+        if: ${{ !cancelled() && (steps.qa_default.outcome == 'success' || steps.qa_default.outcome == 'failure') }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          avd-name: vela-qa-compact
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/run_qa_android_profile.sh compact "${{ steps.signing.outputs.status }}"
+      - name: Record final release gate separately (not a QA permit)
+        id: c_release_report
+        if: always()
+        env:
+          QC_SELFTEST: ${{ steps.qc_selftest.outcome }}
+          QC_ISOLATION: ${{ steps.qc_isolation.outcome }}
+          QC_CURRICULUM: ${{ steps.qc_curriculum.outcome }}
+          QC_AUDIO: ${{ steps.qc_audio.outcome }}
+          QC_GEOMETRY: ${{ steps.qc_geometry.outcome }}
+          QC_ONLINE: ${{ steps.qc_online.outcome }}
+          QC_OFFLINE: ${{ steps.qc_offline.outcome }}
+          QC_APK: ${{ steps.qc_apk.outcome }}
+          QC_SIGNING: ${{ steps.signing.outcome }}
+          QC_DEFAULT: ${{ steps.qa_default.outcome }}
+          QC_COMPACT: ${{ steps.qa_compact.outcome }}
+        run: |
+          rc=0
+          python3 scripts/quality_gate.py ci --out qa-reports/quality-gate.json || rc=$?
+          test "$rc" = 1 || test "$rc" = 2
+          test -s qa-reports/quality-gate.json
+          echo "Final release gate remains FAIL/BLOCKED; no production authorization"
+      - name: C report-only technical and independent review gate
+        id: c_gate
+        if: always()
+        env:
+          C_SCOPE: ${{ steps.c_scope.outcome }}
+          C_SELFTEST: ${{ steps.c_selftest.outcome }}
+          C_RELEASE_REPORT: ${{ steps.c_release_report.outcome }}
+          QC_SELFTEST: ${{ steps.qc_selftest.outcome }}
+          QC_ISOLATION: ${{ steps.qc_isolation.outcome }}
+          QC_CURRICULUM: ${{ steps.qc_curriculum.outcome }}
+          QC_AUDIO: ${{ steps.qc_audio.outcome }}
+          QC_GEOMETRY: ${{ steps.qc_geometry.outcome }}
+          QC_ONLINE: ${{ steps.qc_online.outcome }}
+          QC_OFFLINE: ${{ steps.qc_offline.outcome }}
+          QC_APK: ${{ steps.qc_apk.outcome }}
+          QC_SIGNING: ${{ steps.signing.outcome }}
+          QC_DEFAULT: ${{ steps.qa_default.outcome }}
+          QC_COMPACT: ${{ steps.qa_compact.outcome }}
+          QC_LOCALIZATION: ${{ steps.qc_localization.outcome }}
+          QC_QA_VOICE: ${{ steps.qa_voice.outcome }}
+          QC_QA_TESTS: ${{ steps.qa_tests.outcome }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/version_c_gate.py full --branch "$GITHUB_REF_NAME"
+      - name: Upload Android test reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: version-c-full-reports
+          path: |
+            app/build/reports/androidTests/connected/
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.xml
+            apk-certificate.txt
+            apk-sha256.txt
+            apk-permissions.txt
+            audio-package-report.txt
+            update-compatibility.txt
+            baseline-cert.txt
+            qa-reports/
+            !qa-reports/voice-library/**/*.ogg
+          if-no-files-found: warn
+  fast:
+    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_name != 'development/version-c' && github.ref_name != 'feature/c00-foundation') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+          # Only trusted long-lived integration and QA refs may populate their branch-scoped cache.
+          cache-read-only: true
+      - name: Reject external candidate repository
+        env:
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        run: test "$HEAD_REPOSITORY" = "$GITHUB_REPOSITORY"
+      - name: Check frozen refs and approved scope
+        id: c_scope
+        env:
+          C_BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: python3 scripts/version_c_gate.py scope --branch "$C_BRANCH"
+      - name: Version C infrastructure and negative fixtures
+        id: c_selftest
+        run: python3 -m unittest discover -s scripts -p 'test_version_c_gate.py' -v
+      - name: Install Android SDK
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          if [[ -f "$SDK/platforms/android-36/android.jar" && -x "$SDK/build-tools/35.0.0/aapt2" ]]; then
+            echo 'Required Android SDK packages already installed.'
+          else
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            if [[ ! -x "$MANAGER" ]]; then
+              MANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+            fi
+            if [[ -z "$MANAGER" || ! -x "$MANAGER" ]]; then
+              echo '::error::Android SDK command-line tools not found'
+              exit 1
+            fi
+            "$MANAGER" --sdk_root="$SDK" 'platforms;android-36' 'build-tools;35.0.0'
+          fi
+          test -f "$SDK/platforms/android-36/android.jar"
+          test -x "$SDK/build-tools/35.0.0/aapt2"
+      - name: Quality control self-tests
+        id: qc_selftest
+        run: python3 -m unittest discover -s scripts -p 'test_quality_gate.py' -v
+      - name: Validate training isolation from retired cards
+        id: qc_isolation
+        run: python3 scripts/validate_training_isolation.py
+      - name: Validate first lesson assets and independent curriculum
+        id: qc_curriculum
+        run: python3 scripts/validate_parts.py
+      - name: Validate approved localization resources
+        id: qc_localization
+        run: python3 scripts/validate_localization_resources.py
+      - name: Verify audio manifest, source bytes and replacement isolation
+        id: qc_audio
+        run: |
+          python3 scripts/prepare_audio_assets.py
+          python3 -m unittest discover -s scripts -p 'test_audio_assets.py'
+      - name: Verify M04 handover artwork and geometry findings
+        id: qc_geometry
+        run: python3 -m unittest discover -s scripts -p 'test_m04_handover.py'
+      - name: Ordinary debug unit tests
+        run: |
+          rc=0
+          gradle --no-daemon :app:testDebugUnitTest || rc=$?
+          mkdir -p qa-reports/unit-fast
+          if [[ -d app/build/test-results/testDebugUnitTest ]]; then
+            cp -r app/build/test-results/testDebugUnitTest/. qa-reports/unit-fast/
+          fi
+          exit "$rc"
+      - name: Report-only fast diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: version-c-fast-reports
+          path: qa-reports/
+          if-no-files-found: warn

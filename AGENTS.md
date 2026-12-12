@@ -14,3 +14,7 @@
 
 ## Decision 039 rev.2 — quality and localization control
 Обязательно прочитать Decision 039, `docs/QUALITY_GATE_IMPLEMENTATION.md`, канонический словарь (когда утверждён) и матрицу. Код не заменяет утверждённые требования. Диагностика, независимый воспроизводящий тест, исправление, регрессия и независимое ревью; отсутствие доказательств блокирует допуск. Не менять словарь/проверки ради зелёного CI. Отдельная авторизация scope обязательна; LG/QC не дают разрешения на продуктовые изменения. Для первой технической интеграции VE-QC-039-01 действуют её scope и кандидатная ветка; без выдачи APK/AAB.
+
+
+## Decision 042 rev.2 — Version C
+For C tasks read docs/VERSION_C_CONTROL.md first, then all existing canonical documents. Verify actual HEAD/Issue/revision/authorization before writing. C packages only in their assigned candidate branch, PR into development/version-c after scope and independent review; never alter baseline/version-a, baseline/version-b, development/version-b, qa/vela-b-041 or main. C00 authorizes infrastructure only. No APK/AAB or publication without separate approval. Handover in Issue/PR; central integrator updates registry. Do not publish private test photos.
