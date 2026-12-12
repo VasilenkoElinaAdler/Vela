@@ -106,3 +106,15 @@ QC039-03;QC-04/QC-05/LG-T11;P0;Candidate;Fixed existing test IDs online/offline 
 QC039-04;QC-08/QC-09;P0;Control system;Protect policy and require independent review;Protection and independent review established;GitHub admin and PR;BLOCKED outside current scope
 QC039-05;LG-T01–15/QC-10;P0;Four-language QA;Full approved dictionary and language/rights evidence;No missing or unauthorized resource;Static + device + independent review;BLOCKED dictionary/audio/device
 QC039-06;QC-06/QC-12;P0;Control system;Negative gate trials and recovery;Each violation detected and restored;Fixtures + independent review;NOT RUN candidate
+
+C00-T01;D042;P0;CI75 and frozen refs;Compare refs before and after;A/B/main/QA75 unchanged and B baseline exact CI75;git;NOT RUN
+C00-T02;D042;P0;Original CI75 artifacts;Compare ZIP CRC SHA and APK hash;Matching original archived bytes;artifact;CI75 verified separately
+C00-T03;D042;P1;C registry;Search Issues by ID;Exactly one each C00 to C05 and links;GitHub;NOT RUN
+C00-T04;D042;P0;Candidate diff;Compare changed paths;Only authorized docs CI and test tooling no product change;git;NOT RUN
+C00-T05;D042;P0;Workflow events;Run fast package and full C checks;Legacy unaffected and no APK delivery;CI;NOT RUN
+C00-T06;QC-05 QC-14;P0;Negative fixtures;Missing failed skipped tests wrong SHA or hash and review absent;No acceptance PASS;unit;NOT RUN
+C00-T07;D041 D042;P0;QA and release;Validate 116 voices and 3 effects and release rejection;QA overlay not release approval;CI;NOT RUN
+C00-T08;D042;P0;C00 full candidate;Run online offline lint unit Default Compact increased font;All mandatory test evidence on matching SHA;CI;NOT RUN
+C00-T09;D042;P0;Candidate PR;Review exact diff;Independent review completed no open findings;review;NOT RUN
+C00-T10;QA-06 D042;P0;B archive and data;Check cert and recovery plan;No destructive update data preserved actual C update separately verified;storage;NOT RUN
+C00-T11;D042;P1;Handover;Read registry and actual links;Issue PR CI SHA evidence limitations visible;documentation;NOT RUN
