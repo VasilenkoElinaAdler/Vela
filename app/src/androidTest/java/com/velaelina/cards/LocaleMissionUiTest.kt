@@ -34,7 +34,10 @@ class LocaleMissionUiTest {
             rule.onNodeWithTag("home_play").performScrollTo().performClick()
             rule.onNodeWithTag("mission_" + mission.storageKey).performScrollTo().assertIsEnabled().performClick()
             rule.onNodeWithTag("mission_header").assertExists()
-            rule.onNodeWithTag("mission_listen").assertIsEnabled().performClick()
+            val speaker=rule.onNodeWithTag("mission_listen")
+            val baselineSpeech=language==AppLanguage.ES && mission.storageKey in setOf("top","side","courses")
+            if(expectsQaVoicePack() || baselineSpeech) speaker.assertIsEnabled().performClick()
+            else speaker.assertIsNotEnabled()
             if (mission.storageKey == "m06") {
                 rule.onNodeWithText(gybe).assertExists()
                 rule.onNodeWithText(tack).assertExists()

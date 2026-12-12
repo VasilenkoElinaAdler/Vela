@@ -36,6 +36,8 @@ android {
         minSdk = 24
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Explicit test contract, selected by the build invocation, never inferred from packaged assets.
+        testInstrumentationRunnerArguments["velaQaVoicePack"] = qaVoiceLibrary.isPresent.toString()
         versionCode = 11
         versionName = "0.3.8-ve-b3"
     }

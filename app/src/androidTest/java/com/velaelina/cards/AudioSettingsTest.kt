@@ -87,21 +87,29 @@ class AudioSettingsTest {
         val events=java.util.concurrent.CopyOnWriteArrayList<String>()
         val terms=listOf("m04.question","m04.target")
         try {
+            val qa=expectsQaVoicePack()
             for(lang in listOf("es","en","fr","ru")) {
                 rule.runOnIdle {
                     events.clear()
                     audio.setSettings(SoundPreferences(true,true))
-                    assertTrue(terms.all{audio.canPlayVoice(it,lang)})
-                    assertTrue(audio.playVoiceSequence(terms,lang){events.add(it?:"end")})
+                    if(qa) {
+                        assertTrue(terms.all{audio.canPlayVoice(it,lang)})
+                        assertTrue(audio.playVoiceSequence(terms,lang){events.add(it?:"end")})
+                    } else {
+                        assertTrue(terms.none{audio.canPlayVoice(it,lang)})
+                        assertFalse(audio.playVoiceSequence(terms,lang){events.add(it?:"end")})
+                    }
                 }
-                rule.waitUntil(15000){events.lastOrNull()=="end"}
-                assertEquals(listOf("m04.question","m04.target","end"),events.toList())
-                rule.runOnIdle {
-                    events.clear()
-                    assertTrue(audio.playVoiceSequence(terms,lang){events.add(it?:"end")})
-                    audio.stop()
-                }
-                assertEquals(listOf("m04.question","end"),events.toList())
+                if(qa) {
+                    rule.waitUntil(15000){events.lastOrNull()=="end"}
+                    assertEquals(listOf("m04.question","m04.target","end"),events.toList())
+                    rule.runOnIdle {
+                        events.clear()
+                        assertTrue(audio.playVoiceSequence(terms,lang){events.add(it?:"end")})
+                        audio.stop()
+                    }
+                    assertEquals(listOf("m04.question","end"),events.toList())
+                } else assertTrue(events.isEmpty())
             }
             rule.runOnIdle {
                 assertFalse(audio.playVoice("proa","zz"))
