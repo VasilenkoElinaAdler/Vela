@@ -6,6 +6,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -108,18 +110,23 @@ class IntegrationMissionScreenTest {
                 }
             }
         }
-        val bow = rule.onNodeWithText("VIRADA")
-        val stern = rule.onNodeWithText("TRASLUCHADA")
-        bow.assertIsNotEnabled()
-        stern.assertIsNotEnabled()
+        // Correct-answer feedback also contains TRASLUCHADA. Locate the buttons
+        // by their stable IDs, and check the approved labels on those exact nodes.
+        val bow = rule.onNodeWithTag("m06_choice_proa")
+        val stern = rule.onNodeWithTag("m06_choice_popa")
+        bow.assertTextContains("VIRADA", substring = false).assertIsNotEnabled()
+        stern.assertTextContains("TRASLUCHADA", substring = false).assertIsNotEnabled()
+        rule.onNodeWithText("Estrellas del intento: 0 de 4").assertExists()
         rule.onNodeWithText("Ver maniobra").performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(3750)
-        stern.performScrollTo().assertIsDisplayed()
+        rule.waitForIdle()
+        bow.assertIsEnabled()
+        stern.performScrollTo().assertIsDisplayed().assertIsEnabled()
         capture("m06-tack-change.png")
         stern.performClick()
         rule.onNodeWithText("Estrellas del intento: 1 de 4").assertExists()
-        bow.assertIsNotEnabled()
-        stern.assertIsNotEnabled()
+        bow.assertTextContains("VIRADA", substring = false).assertIsNotEnabled()
+        stern.assertTextContains("TRASLUCHADA", substring = false).assertIsNotEnabled()
     }
 
     private fun capture(name: String, inspect: (Bitmap) -> Unit = {}) {
