@@ -61,7 +61,7 @@ internal fun SteeringScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                Text(stringResource(R.string.m04_steer_prompt), color = VelaPalette.Gold,
+                VelaFitText(stringResource(R.string.m04_steer_prompt), color = VelaPalette.Gold,
                     fontSize = 24.sp, textAlign = TextAlign.Center)
                 SteeringField(heading, rudder, targetHeading, Modifier.widthIn(max = fieldWidth).fillMaxWidth().then(input))
             }

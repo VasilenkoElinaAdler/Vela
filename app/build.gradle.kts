@@ -4,17 +4,27 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 val generatedVelaAssets = layout.buildDirectory.dir("generated/velaAssets")
+val qaVoiceLibrary = providers.gradleProperty("velaQaVoiceLibrary")
 val prepareVelaAssets by tasks.registering(Exec::class) {
     val script = rootProject.file("scripts/prepare_audio_assets.py")
     inputs.file(script)
     inputs.file(rootProject.file("design/VELA_M03_HANDOVER_v1.0.0.zip"))
     inputs.dir("src/main/assets")
     inputs.dir("src/main/audio_library")
+    inputs.property("qaVoiceLibrary", qaVoiceLibrary.orElse(""))
+    if (qaVoiceLibrary.isPresent) {
+        inputs.dir(rootProject.file(qaVoiceLibrary.get()))
+        inputs.file(rootProject.file("scripts/qa_voice_041.py"))
+        inputs.file(rootProject.file("docs/localization/MASTER_DICTIONARY.csv"))
+    }
     outputs.dir(generatedVelaAssets)
     workingDir(rootProject.projectDir)
-    commandLine("python3", script.absolutePath, "--output", generatedVelaAssets.get().asFile.absolutePath)
+    val args = mutableListOf("python3", script.absolutePath, "--output", generatedVelaAssets.get().asFile.absolutePath)
+    if (qaVoiceLibrary.isPresent) args.addAll(listOf("--qa-library", rootProject.file(qaVoiceLibrary.get()).absolutePath))
+    commandLine(args)
 }
 val verifyLicensedAudio by tasks.registering(Exec::class) {
+    doFirst { check(!qaVoiceLibrary.isPresent) { "Release blocked: QA-only voice overlay" } }
     workingDir(rootProject.projectDir)
     commandLine("python3", rootProject.file("scripts/prepare_audio_assets.py").absolutePath, "--require-licensed")
 }
@@ -26,6 +36,8 @@ android {
         minSdk = 24
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Explicit test contract, selected by the build invocation, never inferred from packaged assets.
+        testInstrumentationRunnerArguments["velaQaVoicePack"] = qaVoiceLibrary.isPresent.toString()
         versionCode = 11
         versionName = "0.3.8-ve-b3"
     }

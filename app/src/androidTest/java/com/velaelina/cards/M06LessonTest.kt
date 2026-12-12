@@ -47,6 +47,14 @@ class M06LessonTest {
             rule.waitForIdle()
         }
         watch()
+        rule.onNodeWithText("¿Trasluchada o virada?").assertExists()
+        rule.onNodeWithText("VIRADA").assertExists()
+        rule.onNodeWithText("TRASLUCHADA").assertExists()
+        rule.onNodeWithText("PROA").assertDoesNotExist()
+        rule.onNodeWithText("POPA").assertDoesNotExist()
+        val fitted = rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaTextFits), useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue(fitted.isNotEmpty())
+        fitted.forEach { assertTrue("Unexpected text wrap/clip: " + it.config, it.config[VelaTextFits]) }
         val before=store.load(mission)
         rule.onNodeWithTag("m06_play").performScrollTo().assertIsDisplayed().performClick()
         rule.mainClock.advanceTimeBy(3800L)

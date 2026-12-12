@@ -31,8 +31,24 @@ finish() {
     exit "$rc"
 }
 trap finish EXIT
-adb shell svc wifi disable
-adb shell svc data disable
+# The emulator runner may return before Android's services are published (CI #68).
+# Wait for the boot flag and both services, with a bounded, fail-closed deadline.
+ready=0
+for attempt in $(seq 1 30); do
+    if [[ "$(timeout 5s adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] &&
+       timeout 5s adb shell service check phone | grep -q 'Service phone: found' &&
+       timeout 5s adb shell service check wifi | grep -q 'Service wifi: found'; then
+        ready=1
+        break
+    fi
+    sleep 2
+done
+if [[ "$ready" != 1 ]]; then
+    echo "Android boot/phone/wifi services not ready; offline test cannot start" >&2
+    exit 20
+fi
+timeout 15s adb shell svc wifi disable
+timeout 15s adb shell svc data disable
 if [[ "$profile" == default ]]; then
     if [[ "$signing_status" == compatible ]]; then
         adb install baseline/app-debug.apk

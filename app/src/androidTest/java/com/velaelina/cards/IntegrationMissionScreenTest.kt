@@ -2,11 +2,12 @@ package com.velaelina.cards
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -31,7 +32,7 @@ class IntegrationMissionScreenTest {
         val target = mutableFloatStateOf(-25f)
         var wentHome = false
         rule.runOnIdle {
-            rule.activity.setContent {
+            rule.activity.setSpanishPreviewContent {
                 MaterialTheme(colorScheme = darkColorScheme(), typography = VelaTypography) {
                     SteeringScreen(heading.floatValue, rudder.floatValue, target.floatValue,
                         onHome = { wentHome = true }, onMissions = {})
@@ -74,7 +75,7 @@ class IntegrationMissionScreenTest {
     private fun checkCourseChange(mirrored:Boolean) {
         val audio = AudioController(rule.activity)
         rule.runOnIdle {
-            rule.activity.setContent {
+            rule.activity.setSpanishPreviewContent {
                 MaterialTheme(colorScheme = darkColorScheme(), typography = VelaTypography) {
                     CourseChangeScreen(audio, onHome = {}, onMissions = {}, mirrored=mirrored)
                 }
@@ -89,7 +90,7 @@ class IntegrationMissionScreenTest {
         capture(if(mirrored) "m05-course-options-mirror.png" else "m05-course-options.png")
 
         left.performClick()
-        val completed = "Estrellas de la misión: 1/8"
+        val completed = "Estrellas del intento: 1 de 8"
         if (rule.onAllNodesWithText(completed).fetchSemanticsNodes().isEmpty()) {
             rule.mainClock.advanceTimeBy(700)
             right.performClick()
@@ -103,24 +104,29 @@ class IntegrationMissionScreenTest {
     fun tackChangeShowsChoicesOnlyAfterViewingAndAwardsOneProvisionalStar() {
         val audio = AudioController(rule.activity)
         rule.runOnIdle {
-            rule.activity.setContent {
+            rule.activity.setSpanishPreviewContent {
                 MaterialTheme(colorScheme = darkColorScheme(), typography = VelaTypography) {
                     TackChangeScreen(TackChangeExercise.TRASLUCHADA_MIRRORED, audio, onHome = {}, onMissions = {})
                 }
             }
         }
-        val bow = rule.onNodeWithText("PROA")
-        val stern = rule.onNodeWithText("POPA")
-        bow.assertIsNotEnabled()
-        stern.assertIsNotEnabled()
-        rule.onNodeWithText("▶ Ver maniobra").performScrollTo().performClick()
+        // Correct-answer feedback also contains TRASLUCHADA. Locate the buttons
+        // by their stable IDs, and check the approved labels on those exact nodes.
+        val bow = rule.onNodeWithTag("m06_choice_proa")
+        val stern = rule.onNodeWithTag("m06_choice_popa")
+        bow.assertTextContains("VIRADA", substring = false).assertIsNotEnabled()
+        stern.assertTextContains("TRASLUCHADA", substring = false).assertIsNotEnabled()
+        rule.onNodeWithText("Estrellas del intento: 0 de 4").assertExists()
+        rule.onNodeWithText("Ver maniobra").performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(3750)
-        stern.performScrollTo().assertIsDisplayed()
+        rule.waitForIdle()
+        bow.assertIsEnabled()
+        stern.performScrollTo().assertIsDisplayed().assertIsEnabled()
         capture("m06-tack-change.png")
         stern.performClick()
-        rule.onNodeWithText("Estrellas de la misión: 1/4").assertExists()
-        bow.assertIsNotEnabled()
-        stern.assertIsNotEnabled()
+        rule.onNodeWithText("Estrellas del intento: 1 de 4").assertExists()
+        bow.assertTextContains("VIRADA", substring = false).assertIsNotEnabled()
+        stern.assertTextContains("TRASLUCHADA", substring = false).assertIsNotEnabled()
     }
 
     private fun capture(name: String, inspect: (Bitmap) -> Unit = {}) {

@@ -99,7 +99,14 @@ def mission_art(assets=ASSETS):
             files[path] = data
     return files
 
-def prepare(library=LIBRARY, assets=ASSETS, output=None, require_licensed=False):
+def prepare(library=LIBRARY, assets=ASSETS, output=None, require_licensed=False, qa=False):
+    require(not (qa and require_licensed), "Release blocked: QA-only voice overlay")
+    required_terms = TERMS
+    if qa:
+        from qa_voice_041 import dictionary, verify
+        rows = dictionary(ROOT / "docs/localization/MASTER_DICTIONARY.csv")
+        verify(LIBRARY, library, rows)
+        required_terms = set(rows)
     graphics = mission_art(assets)
     m = json.loads((library / "audio_manifest.json").read_text(encoding="utf-8"))
     require(m["schema"] == 1 and m["planned_language_count"] == 4, "Unknown audio manifest schema")
@@ -109,9 +116,9 @@ def prepare(library=LIBRARY, assets=ASSETS, output=None, require_licensed=False)
     require("es" in active and set(active) <= set(voices), "Spanish baseline missing")
     for lang, words in voices.items():
         require(re.fullmatch(r"[a-z]{2,3}(?:-[a-zA-Z0-9]+)*", lang), f"Invalid language: {lang}")
-        require(set(words) <= TERMS, f"Unexpected term IDs: {lang}")
+        require(set(words) <= required_terms, f"Unexpected term IDs: {lang}")
         if lang in active:
-            require(set(words) == TERMS, f"Incomplete active language: {lang}")
+            require(set(words) == required_terms, f"Incomplete active language: {lang}")
     require(ACTIVE_EVENTS <= set(events) and all(events[x] is not None for x in ACTIVE_EVENTS), "Required event missing")
     selected = set(x for lang in active for x in voices[lang].values()) | {x for x in events.values() if x is not None}
     require(selected <= set(clips), "Unknown selected clip")
@@ -171,5 +178,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--output", type=Path)
     p.add_argument("--require-licensed", action="store_true")
+    p.add_argument("--qa-library", type=Path)
     args = p.parse_args()
-    prepare(output=args.output, require_licensed=args.require_licensed)
+    prepare(library=args.qa_library or LIBRARY, output=args.output, require_licensed=args.require_licensed, qa=args.qa_library is not None)

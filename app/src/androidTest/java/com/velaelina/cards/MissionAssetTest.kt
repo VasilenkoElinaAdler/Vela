@@ -18,6 +18,28 @@ class MissionAssetTest {
         assertTrue(runCatching{readMissionAssets(PartsMission.SIDE,missingSide)}.isFailure)
         assertEquals(setOf("boat_side.webp","reaction_error.webp","reaction_streak.webp","reaction_finish.webp"),readMissionAssets(PartsMission.SIDE){context.assets.open(it)}.keys)
     }
+    @Test fun QAV01_allFourLanguagesHaveAll29StableVoiceIds() {
+        val lib=AudioLibrary.read(context)
+        val terms=setOf("proa","popa","babor","estribor","timon","foque","vela_mayor","casco","orza","botavara","mastil",
+            "cenida","traves","largo","empopada","m04.question","m04.target","m05.question","m05.choose","m06.question",
+            "m06.virada","m06.trasluchada","m07.cazada","m07.intermedia","m07.lascada",
+            "reaction.bravo","reaction.ups","reaction.streak","reaction.complete")
+        val baselineTerms=setOf("proa","popa","babor","estribor","timon","foque","vela_mayor","casco","orza","botavara","mastil",
+            "cenida","traves","largo","empopada")
+        val qa=expectsQaVoicePack()
+        assertEquals(if(qa) setOf("es","en","fr","ru") else setOf("es"),lib.languages)
+        for(lang in listOf("es","en","fr","ru")) for(term in terms) {
+            val clip=lib.voice(term,lang)
+            if(qa || (lang=="es" && term in baselineTerms)) {
+                assertEquals("voice.$lang.$term",clip?.id)
+                assertEquals(AudioChannel.VOICE,clip?.channel)
+            } else assertNull("$lang/$term: baseline must not contain QA speech",clip)
+        }
+        assertEquals(if(qa) 116 else 15,lib.clips.values.count{it.channel==AudioChannel.VOICE})
+        assertEquals(3,lib.clips.values.count{it.channel==AudioChannel.EFFECTS})
+        assertNull(lib.voice("proa","zz"))
+        assertNull(lib.voice("unknown","fr"))
+    }
     @Test fun A08_AUD02_allSelectedAudioDecodesAndTermMappingsRemainExact() {
         val lib=AudioLibrary.read(context)
         val expected=listOf(

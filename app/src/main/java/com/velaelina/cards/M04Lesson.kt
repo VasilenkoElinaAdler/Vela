@@ -63,6 +63,7 @@ internal fun M04Lesson(store:GameProgressStore,audio:AudioController,onHome:()->
         TrainingLesson(M04Mission,store,audio,onHome,onMissions,onNext,onReload={reload++},
             fresh=fresh,onFreshStarted=onFreshStarted,assetsReady=reactions!=null,
             reactionArt=reactions.orEmpty(),word={""},voiceId={"m04.question"},
+            voiceSequence={listOf("m04.question","m04.target")},
             showOutlineBeforeReaction=true,fieldOwnsScroll=true) { question,feedback,attemptId,onAnswer,modifier ->
             SteeringLessonField(question,requireNotNull(attemptId),store,feedback,onAnswer,modifier)
         }
@@ -95,7 +96,7 @@ private fun SteeringLessonField(question:SteeringTask,attemptId:String,store:Gam
             false->R.string.ups
             null->R.string.m04_steer_prompt
         }
-        Text(stringResource(prompt),color=VelaPalette.Gold,
+        VelaFitText(stringResource(prompt),color=VelaPalette.Gold,
             fontSize=24.sp,textAlign=TextAlign.Center)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
             val width=minOf(maxWidth,maxHeight*(767f/1014f))

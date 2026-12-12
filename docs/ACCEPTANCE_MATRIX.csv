@@ -100,3 +100,9 @@ VE-B3-B11;Decision 036 rev 2,TRY-02;P0;Ветка B;Отмена, затем п�
 VE-B3-B12;Decision 036 rev 2,ARCH-04;P0;Ветка B;Обновление данных A с 43 ID и начатой попыткой;43 унаследованные звезды, доступ и курсор сохранены, времени A нет;Android storage;Новый критерий B
 VE-B3-B13;Decision 036 rev 2,GAME-03;P0;Ветка B;Чистая победа в каждой из семи миссий;43 текущие звезды, все открытия по графу;Android storage + UI;Новый критерий B
 VE-B3-B14;Decision 036 rev 2,QA-08;P0;Ветка B;Обязательные QA CI Android профили;Default и Compact, все тесты пройдены;GitHub Actions;Новый критерий B
+QC039-01;QC-01/QC-02/QC-03;P0;Technical gate;Negative source/resource/audio fixtures;Addressable findings and nonpass;Python unittest + JSON;NOT RUN candidate
+QC039-02;QC-05/QC-14;P0;Technical gate;Missing/skipped tests and changed APK fixtures;Fail closed;Python unittest + CI;NOT RUN candidate
+QC039-03;QC-04/QC-05/LG-T11;P0;Candidate;Fixed existing test IDs online/offline and both Android profiles;Every mandatory identity passes;Actual JUnit + CI outcomes;NOT RUN candidate
+QC039-04;QC-08/QC-09;P0;Control system;Protect policy and require independent review;Protection and independent review established;GitHub admin and PR;BLOCKED outside current scope
+QC039-05;LG-T01–15/QC-10;P0;Four-language QA;Full approved dictionary and language/rights evidence;No missing or unauthorized resource;Static + device + independent review;BLOCKED dictionary/audio/device
+QC039-06;QC-06/QC-12;P0;Control system;Negative gate trials and recovery;Each violation detected and restored;Fixtures + independent review;NOT RUN candidate

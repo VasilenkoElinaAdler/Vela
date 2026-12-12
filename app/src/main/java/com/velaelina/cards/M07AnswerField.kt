@@ -42,9 +42,8 @@ internal fun M07AnswerField(
             M07Field(question.pose, Modifier.width(width).clip(fieldShape).border(2.dp, frame, fieldShape))
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-            // Keep the longest label (INTERMEDIA) in one equal slot on compact screens.
-            val font = ((maxWidth.value - 7f) / 2f - 8f) / (6.6f * fontScale)
+            val labels = question.choices.map { stringResource(it.labelRes) }
+            val font = equalLabelFont(labels, (maxWidth - 7.dp) / 2 - 8.dp, 22.sp, FontWeight.Bold) ?: 14.sp
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 for ((index, choice) in question.choices.withIndex()) {
                     val selected = feedback != null &&
@@ -77,8 +76,8 @@ internal fun M07AnswerField(
                             disabledContainerColor = surface, disabledContentColor = Color.White),
                         contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
                     ) {
-                        Text(stringResource(choice.labelRes), fontSize = font.coerceIn(12f,22f).sp,
-                            fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+                        VelaMeasuredText(stringResource(choice.labelRes), fontSize = font,
+                            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     }
                 }
             }

@@ -66,7 +66,8 @@ internal fun PartsLesson(
     onHome: () -> Unit, onMissions: () -> Unit, onNext: () -> Unit,
     fresh: Boolean, onFreshStarted: () -> Unit,
 ) {
-    val context = LocalContext.current.applicationContext
+    val localizedContext = LocalContext.current
+    val context = localizedContext.applicationContext
     var reload by remember { mutableIntStateOf(0) }
     val artwork = remember(context, mission, reload) {
         runCatching { readMissionAssets(mission, context.assets::open).decodeArtwork() }.getOrNull()
@@ -76,7 +77,7 @@ internal fun PartsLesson(
         TrainingLesson(
             mission, store, audio, onHome, onMissions, onNext, onReload = { reload++ },
             fresh = fresh, onFreshStarted = onFreshStarted, assetsReady = bitmap != null,
-            reactionArt = artwork.orEmpty(), word = BoatPart::word, voiceId = BoatPart::voiceId,
+            reactionArt = artwork.orEmpty(), word = { localizedContext.getString(it.labelRes) }, voiceId = BoatPart::voiceId,
             instruction = R.string.parts_instruction,
         ) { question, feedback, _, onAnswer, modifier ->
             PartsField(mission, requireNotNull(bitmap), question, feedback, onAnswer, modifier)
@@ -90,7 +91,8 @@ internal fun CoursesLesson(
     onHome: () -> Unit, onMissions: () -> Unit, onNext: () -> Unit,
     fresh: Boolean, onFreshStarted: () -> Unit,
 ) {
-    val context = LocalContext.current.applicationContext
+    val localizedContext = LocalContext.current
+    val context = localizedContext.applicationContext
     var reload by remember { mutableIntStateOf(0) }
     val artwork = remember(context, reload) { M03Artwork.load(context) }
     val lastOrientation = remember(reload) { CourseOrientation() }
@@ -103,7 +105,7 @@ internal fun CoursesLesson(
         TrainingLesson(
             M03Mission, store, audio, onHome, onMissions, onNext, onReload = { reload++ },
             fresh = fresh, onFreshStarted = onFreshStarted, assetsReady = artwork != null && reactions != null,
-            reactionArt = reactions.orEmpty(), word = M03Question::word, voiceId = M03Question::voiceId,
+            reactionArt = reactions.orEmpty(), word = { localizedContext.getString(it.course.labelRes) }, voiceId = M03Question::voiceId,
             showOutlineBeforeReaction = true,
         ) { question, feedback, attemptId, onAnswer, modifier ->
             val initialStep = lastOrientation.step.takeIf { lastOrientation.attemptId == attemptId }

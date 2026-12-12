@@ -94,7 +94,7 @@ internal fun CourseChangeScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.m05_question), color = VelaPalette.Gold,
+            VelaFitText(stringResource(R.string.m05_question), color = VelaPalette.Gold,
                 fontSize = 24.sp, textAlign = TextAlign.Center)
             SailingExerciseField(
                 artwork,review.transition.from,review.transition.to,
@@ -102,7 +102,7 @@ internal fun CourseChangeScreen(
                 // Mirrored arrow remains a layout review candidate, not final pedagogy.
                 reverseArrow = mirrored,
             ) {
-                Text(stringResource(if (showSeriesReaction) R.string.ups else R.string.m05_choose),
+                VelaFitText(stringResource(if (showSeriesReaction) R.string.ups else R.string.m05_choose),
                     color = Color.White, textAlign = TextAlign.Center)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (left in listOf(true, false)) {
@@ -137,14 +137,14 @@ internal fun CourseChangeScreen(
                 }
             }
             if (correct || lives == 0) {
-                if (lives == 0) Text(stringResource(R.string.parts_no_lives))
+                if (lives == 0) VelaFitText(stringResource(R.string.parts_no_lives))
                 Button(onClick = {
                     audio.stop()
                     lives = GameRules.INITIAL_HEARTS
                     correct = false
                     correctOnLeft = !correctOnLeft
                 }) {
-                    Text(stringResource(R.string.parts_restart))
+                    VelaFitText(stringResource(R.string.parts_restart))
                 }
             }
         }
@@ -170,22 +170,50 @@ internal fun SailingExerciseField(
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         WindArrows(Modifier.width(64.dp).height(28.dp))
-        Text(stringResource(R.string.m05_wind), color = VelaPalette.Gold)
+        VelaFitText(stringResource(R.string.m05_wind), color = VelaPalette.Gold)
+        CourseLabels(from, to)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            CourseBoat(artwork, from, startingPose, Modifier.weight(1f))
+            CourseBoat(artwork, startingPose, Modifier.weight(1f))
             TurnArrow(Modifier.width(40.dp).height(32.dp).graphicsLayer {
                 scaleY = if (reverseArrow) -1f else 1f
             })
-            CourseBoat(artwork, to, endingPose, Modifier.weight(1f))
+            CourseBoat(artwork, endingPose, Modifier.weight(1f))
         }
         choices()
     }
 }
 
+/** Captions use the entire field width, not the narrower boat slots beside the arrow.
+ * Keep the full approved words and the from/to ordering, even at large font scale.
+ */
 @Composable
-private fun CourseBoat(artwork: SailingArtwork, course: M03Course, pose: SailingPose, modifier: Modifier) {
+private fun CourseLabels(from: M03Course, to: M03Course) {
+    val labels = listOf(stringResource(from.labelRes), stringResource(to.labelRes))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val font = equalLabelFont(labels, maxWidth / 2, 16.sp)
+        if (font != null) {
+            Row(Modifier.fillMaxWidth()) {
+                for (label in labels) {
+                    VelaMeasuredText(label, Modifier.weight(1f), color = VelaPalette.Lilac,
+                        fontSize = font, textAlign = TextAlign.Center)
+                }
+            }
+        } else {
+            // At extreme widths/font scales, separate the captions vertically.
+            // Start/end alignment still associates each caption with its own boat.
+            Column(Modifier.fillMaxWidth()) {
+                VelaFitText(labels[0], Modifier.align(Alignment.Start), color = VelaPalette.Lilac,
+                    fontSize = 16.sp)
+                VelaFitText(labels[1], Modifier.align(Alignment.End), color = VelaPalette.Lilac,
+                    fontSize = 16.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CourseBoat(artwork: SailingArtwork, pose: SailingPose, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(course.word, color = VelaPalette.Lilac, textAlign = TextAlign.Center)
         SailingBoat(artwork, pose, Modifier.fillMaxWidth())
     }
 }

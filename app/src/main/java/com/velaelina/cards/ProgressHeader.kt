@@ -68,6 +68,6 @@ internal fun ProgressHeader(progress: GameProgress, total: Int) {
         if (total in 2..10) {
             ProgressSymbols(progress.stars,total,false,rowDensity)
         }
-        Text(stringResource(R.string.progress_attempt_stars,progress.stars,total),color=VelaPalette.Gold,fontSize=15.sp)
+        VelaFitText(stringResource(R.string.progress_attempt_stars,progress.stars,total),color=VelaPalette.Gold,fontSize=15.sp)
     }
 }

@@ -76,6 +76,7 @@ internal fun M05Lesson(store:GameProgressStore,audio:AudioController,onHome:()->
         TrainingLesson(M05Mission,store,audio,onHome,onMissions,onNext,onReload={reload++},
             fresh=fresh,onFreshStarted=onFreshStarted,assetsReady=reactions!=null,
             reactionArt=reactions.orEmpty(),word={""},voiceId={"m05.question"},
+            voiceSequence={listOf("m05.question","m05.choose")},
             showOutlineBeforeReaction=true,fieldOwnsScroll=true,correctOutlineMs=1100L) { question,feedback,_,onAnswer,modifier ->
             key(question) { CourseExerciseField(question,feedback,onAnswer,modifier) }
         }
@@ -91,11 +92,11 @@ private fun CourseExerciseField(question:CoursePrompt,feedback:TrainingFeedback?
         tween(1000),label="course change")
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.m05_question),color=VelaPalette.Gold,fontSize=24.sp,textAlign=TextAlign.Center)
+        VelaFitText(stringResource(R.string.m05_question),color=VelaPalette.Gold,fontSize=24.sp,textAlign=TextAlign.Center)
         SailingExerciseField(art,task.transition.from,task.transition.to,
             task.transition.pose(fraction,task.mirrored),task.transition.target(task.mirrored),
             reverseArrow=(task.transition.cazar==task.mirrored)) {
-            Text(stringResource(R.string.m05_choose),color=Color.White,textAlign=TextAlign.Center)
+            VelaFitText(stringResource(R.string.m05_choose),color=Color.White,textAlign=TextAlign.Center)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 repeat(2){index ->
                     val correct=question.isCorrect(index)

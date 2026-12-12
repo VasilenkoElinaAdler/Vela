@@ -28,6 +28,7 @@ class M07JourneyTest {
         fun choose(setting:SailSetting) {
             val revision=store.resumeAttempt(mission).revision
             val node=rule.onNodeWithTag("m07_choice_"+setting.name.lowercase())
+            rule.waitUntil(12000){runCatching{node.assertIsEnabled()}.isSuccess}
             node.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
             rule.waitUntil(5000){store.resumeAttempt(mission).revision==revision+1}
             rule.mainClock.advanceTimeBy(2500L)
@@ -55,12 +56,14 @@ class M07JourneyTest {
         assertEquals(1,restored.index)
         assertEquals(2,restored.lives)
         for(q in restored.questions.drop(1)) choose(q.pose.setting)
+        rule.waitUntil(12000){rule.onAllNodesWithText("Estrellas de la misión: 5 (+5)").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithText("Estrellas de la misión: 5 (+5)").revealOnScreen().assertIsDisplayed()
         assertEquals(42,store.load(mission).permanentStars)
         assertTrue(MissionRegistry.graph.regataQualified(store.load(mission).earned))
         rule.onNodeWithText("Jugar otra vez").revealOnScreen().assertIsDisplayed().performClick()
         val replay=store.resumeAttempt(mission)
         for(q in replay.questions) choose(q.pose.setting)
+        rule.waitUntil(12000){rule.onAllNodesWithText("Estrellas de la misión: 6 (+1)").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithText("Estrellas de la misión: 6 (+1)").revealOnScreen().assertIsDisplayed()
         assertEquals(43,store.load(mission).permanentStars)
         rule.onNodeWithTag("mission_home").performClick()
