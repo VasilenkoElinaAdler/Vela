@@ -19,7 +19,7 @@ internal enum class AppLanguage(val tag: String, val labelRes: Int) {
 
     companion object {
         private const val KEY = "app_locale_v1"
-        // Only isolated debug UI tests may select incomplete text-only locale packs.
+        // Debug QA can select all locales; non-debug activation requires final acceptance.
         fun developmentPreview(context: Context): Boolean =
             context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 

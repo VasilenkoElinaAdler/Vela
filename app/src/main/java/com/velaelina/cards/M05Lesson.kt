@@ -76,6 +76,7 @@ internal fun M05Lesson(store:GameProgressStore,audio:AudioController,onHome:()->
         TrainingLesson(M05Mission,store,audio,onHome,onMissions,onNext,onReload={reload++},
             fresh=fresh,onFreshStarted=onFreshStarted,assetsReady=reactions!=null,
             reactionArt=reactions.orEmpty(),word={""},voiceId={"m05.question"},
+            voiceSequence={listOf("m05.question","m05.choose")},
             showOutlineBeforeReaction=true,fieldOwnsScroll=true,correctOutlineMs=1100L) { question,feedback,_,onAnswer,modifier ->
             key(question) { CourseExerciseField(question,feedback,onAnswer,modifier) }
         }

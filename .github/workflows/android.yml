@@ -1,17 +1,29 @@
 name: Android test APK
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [development/version-b]
   push:
-    branches: [main, stabilization/0.3.6, integration/m01-m06, qa/vela-stability, development/version-b, development/localization-040]
+    branches: [main, stabilization/0.3.6, integration/m01-m06, qa/vela-stability, development/version-b, qa/quality-control-039, development/localization-040, qa/vela-b-041]
 permissions:
   contents: read
   actions: read
 jobs:
   build:
+    # Preserve full checks for legacy QA refs and this control-system candidate.
+    # B pushes and B PRs are fast-only. Full B checks require explicit dispatch.
+    if: ${{ github.event_name != 'pull_request' && (github.ref != 'refs/heads/development/version-b' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: read
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -42,24 +54,69 @@ jobs:
           fi
           test -f "$SDK/platforms/android-36/android.jar"
           test -x "$SDK/build-tools/35.0.0/aapt2"
+      - name: Quality control self-tests
+        id: qc_selftest
+        if: (github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039' || github.ref == 'refs/heads/qa/vela-b-041')
+        run: python3 -m unittest discover -s scripts -p 'test_quality_gate.py' -v
       - name: Validate training isolation from retired cards
+        id: qc_isolation
         run: python3 scripts/validate_training_isolation.py
       - name: Validate first lesson assets and independent curriculum
+        id: qc_curriculum
         run: python3 scripts/validate_parts.py
       - name: Validate approved localization resources
-        if: github.ref == 'refs/heads/development/localization-040' || github.ref == 'refs/heads/development/version-b'
+        id: qc_localization
+        if: github.ref == 'refs/heads/development/localization-040' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/vela-b-041'
         run: python3 scripts/validate_localization_resources.py
+      - name: Generate temporary four-language QA speech (Decision 041)
+        id: qa_voice
+        if: github.ref == 'refs/heads/qa/vela-b-041'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v espeak || ! command -v ffmpeg; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends espeak ffmpeg
+          fi
+          python3 scripts/qa_voice_041.py generate --output qa-reports/voice-library
+          python3 scripts/qa_voice_041.py verify --output qa-reports/voice-library
+          echo "ORG_GRADLE_PROJECT_velaQaVoiceLibrary=$GITHUB_WORKSPACE/qa-reports/voice-library" >> "$GITHUB_ENV"
+      - name: QA voice and review gate negative tests
+        id: qa_tests
+        if: github.ref == 'refs/heads/qa/vela-b-041'
+        run: python3 scripts/test_qa_041.py
       - name: Verify audio manifest, source bytes and replacement isolation
+        id: qc_audio
         run: |
           python3 scripts/prepare_audio_assets.py
           python3 -m unittest discover -s scripts -p 'test_audio_assets.py'
+          if [[ "$GITHUB_REF" == 'refs/heads/qa/vela-b-041' ]]; then
+            python3 scripts/prepare_audio_assets.py --qa-library qa-reports/voice-library
+          fi
       - name: Verify M04 handover artwork and geometry findings
+        id: qc_geometry
         run: python3 -m unittest discover -s scripts -p 'test_m04_handover.py'
       - name: Unit tests and build
-        run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+        id: qc_online
+        run: |
+          rc=0
+          gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest || rc=$?
+          mkdir -p qa-reports/unit-online
+          if [[ -d app/build/test-results/testDebugUnitTest ]]; then
+            cp -r app/build/test-results/testDebugUnitTest/. qa-reports/unit-online/
+          fi
+          exit "$rc"
       - name: Verify complete Gradle dependency cache (QA)
-        if: github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/development/localization-040'
-        run: gradle --no-daemon --offline --rerun-tasks :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+        id: qc_offline
+        if: (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039' || github.ref == 'refs/heads/qa/vela-b-041' || github.ref == 'refs/heads/development/localization-040')
+        run: |
+          rc=0
+          gradle --no-daemon --offline --rerun-tasks :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest || rc=$?
+          mkdir -p qa-reports/unit-offline
+          if [[ -d app/build/test-results/testDebugUnitTest ]]; then
+            cp -r app/build/test-results/testDebugUnitTest/. qa-reports/unit-offline/
+          fi
+          exit "$rc"
       - name: Record Lint diagnostics
         if: always()
         run: |
@@ -91,6 +148,7 @@ jobs:
           print('\n'.join(lines))
           PY
       - name: Verify APK manifest, certificate and checksum
+        id: qc_apk
         shell: bash
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
@@ -100,7 +158,11 @@ jobs:
           "$TOOLS/aapt" dump permissions "$APK" | tee apk-permissions.txt
           if grep -F 'android.permission.INTERNET' apk-permissions.txt; then exit 1; fi
           cat apk-certificate.txt apk-sha256.txt >> "$GITHUB_STEP_SUMMARY"
-          python3 scripts/verify_audio_apk.py "$APK" | tee audio-package-report.txt
+          if [[ "$GITHUB_REF" == 'refs/heads/qa/vela-b-041' ]]; then
+            python3 scripts/verify_audio_apk.py "$APK" --qa-library qa-reports/voice-library | tee audio-package-report.txt
+          else
+            python3 scripts/verify_audio_apk.py "$APK" | tee audio-package-report.txt
+          fi
           python3 scripts/validate_training_isolation.py "$APK"
       - name: Compare previous installed-build certificate
         id: signing
@@ -113,7 +175,7 @@ jobs:
           STATUS=unavailable
           BASELINE_RUN=46161276018
           BASELINE_ARTIFACT=vela-elina-cards-debug
-          if [[ "$GITHUB_REF" == 'refs/heads/development/version-b' ]]; then
+          if [[ "$GITHUB_REF" == 'refs/heads/development/version-b' || "$GITHUB_REF" == 'refs/heads/qa/quality-control-039' || "$GITHUB_REF" == 'refs/heads/qa/vela-b-041' ]]; then
             BASELINE_RUN=48665764568
             BASELINE_ARTIFACT=vela-elina-cards-QA-only-99c82d7aff79b85ed920ffc1f353768011f75801
           fi
@@ -136,7 +198,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Automated Android gameplay journey
-        if: github.ref != 'refs/heads/qa/vela-stability' && github.ref != 'refs/heads/development/version-b' && github.ref != 'refs/heads/development/localization-040'
+        if: github.ref != 'refs/heads/qa/vela-stability' && github.ref != 'refs/heads/development/version-b' && github.ref != 'refs/heads/qa/quality-control-039' && github.ref != 'refs/heads/qa/vela-b-041' && github.ref != 'refs/heads/development/localization-040'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -147,7 +209,7 @@ jobs:
           script: bash scripts/run_android_checks.sh "${{ steps.signing.outputs.status }}"
       - name: QA Android Default on a fresh emulator
         id: qa_default
-        if: success() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/development/localization-040')
+        if: success() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039' || github.ref == 'refs/heads/qa/vela-b-041' || github.ref == 'refs/heads/development/localization-040')
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -160,7 +222,7 @@ jobs:
           script: bash scripts/run_qa_android_profile.sh default "${{ steps.signing.outputs.status }}"
       - name: QA Android Compact on a fresh emulator
         id: qa_compact
-        if: ${{ !cancelled() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/development/localization-040') && (steps.qa_default.outcome == 'success' || steps.qa_default.outcome == 'failure') }}
+        if: ${{ !cancelled() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039' || github.ref == 'refs/heads/qa/vela-b-041' || github.ref == 'refs/heads/development/localization-040') && (steps.qa_default.outcome == 'success' || steps.qa_default.outcome == 'failure') }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -171,6 +233,61 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash scripts/run_qa_android_profile.sh compact "${{ steps.signing.outputs.status }}"
+      - name: Decision 039 evidence and localization gate
+        id: qc_gate
+        if: ${{ always() && (github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039') }}
+        env:
+          QC_SELFTEST: ${{ steps.qc_selftest.outcome }}
+          QC_ISOLATION: ${{ steps.qc_isolation.outcome }}
+          QC_CURRICULUM: ${{ steps.qc_curriculum.outcome }}
+          QC_AUDIO: ${{ steps.qc_audio.outcome }}
+          QC_GEOMETRY: ${{ steps.qc_geometry.outcome }}
+          QC_ONLINE: ${{ steps.qc_online.outcome }}
+          QC_OFFLINE: ${{ steps.qc_offline.outcome }}
+          QC_APK: ${{ steps.qc_apk.outcome }}
+          QC_SIGNING: ${{ steps.signing.outcome }}
+          QC_DEFAULT: ${{ steps.qa_default.outcome }}
+          QC_COMPACT: ${{ steps.qa_compact.outcome }}
+        run: python3 scripts/quality_gate.py ci --out qa-reports/quality-gate.json
+      - name: Record final release gate separately (not a QA permit)
+        if: ${{ always() && github.ref == 'refs/heads/qa/vela-b-041' }}
+        env:
+          QC_SELFTEST: ${{ steps.qc_selftest.outcome }}
+          QC_ISOLATION: ${{ steps.qc_isolation.outcome }}
+          QC_CURRICULUM: ${{ steps.qc_curriculum.outcome }}
+          QC_AUDIO: ${{ steps.qc_audio.outcome }}
+          QC_GEOMETRY: ${{ steps.qc_geometry.outcome }}
+          QC_ONLINE: ${{ steps.qc_online.outcome }}
+          QC_OFFLINE: ${{ steps.qc_offline.outcome }}
+          QC_APK: ${{ steps.qc_apk.outcome }}
+          QC_SIGNING: ${{ steps.signing.outcome }}
+          QC_DEFAULT: ${{ steps.qa_default.outcome }}
+          QC_COMPACT: ${{ steps.qa_compact.outcome }}
+        run: |
+          rc=0
+          python3 scripts/quality_gate.py ci --out qa-reports/quality-gate.json || rc=$?
+          test "$rc" = 1 || test "$rc" = 2
+          echo "Final release gate remains FAIL/BLOCKED; no production authorization"
+      - name: Decision 041 QA-only evidence and independent review gate
+        id: qa041_gate
+        if: ${{ always() && github.ref == 'refs/heads/qa/vela-b-041' }}
+        env:
+          QC_SELFTEST: ${{ steps.qc_selftest.outcome }}
+          QC_ISOLATION: ${{ steps.qc_isolation.outcome }}
+          QC_CURRICULUM: ${{ steps.qc_curriculum.outcome }}
+          QC_AUDIO: ${{ steps.qc_audio.outcome }}
+          QC_GEOMETRY: ${{ steps.qc_geometry.outcome }}
+          QC_ONLINE: ${{ steps.qc_online.outcome }}
+          QC_OFFLINE: ${{ steps.qc_offline.outcome }}
+          QC_APK: ${{ steps.qc_apk.outcome }}
+          QC_SIGNING: ${{ steps.signing.outcome }}
+          QC_DEFAULT: ${{ steps.qa_default.outcome }}
+          QC_COMPACT: ${{ steps.qa_compact.outcome }}
+          QC_LOCALIZATION: ${{ steps.qc_localization.outcome }}
+          QC_QA_VOICE: ${{ steps.qa_voice.outcome }}
+          QC_QA_TESTS: ${{ steps.qa_tests.outcome }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/qa_gate_041.py
       - name: Upload Android test reports
         if: always()
         uses: actions/upload-artifact@v6
@@ -198,7 +315,7 @@ jobs:
           if-no-files-found: error
 
       - name: Prepare verified QA-only APK package
-        if: success() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b')
+        if: ${{ success() && (github.ref == 'refs/heads/qa/vela-stability' || (github.ref == 'refs/heads/development/version-b' && steps.qc_gate.outcome == 'success') || (github.ref == 'refs/heads/qa/vela-b-041' && steps.qa041_gate.outcome == 'success')) }}
         shell: bash
         run: |
           set -euo pipefail
@@ -232,14 +349,37 @@ jobs:
             echo "Use a clean dedicated test device/profile with no previous Vela debug installation."
             echo "Do not uninstall an existing app, erase its data, or assume an in-place update works."
             echo "Seven missions / 43 training tasks. Regata is not active."
-            echo "Pedagogical validation, M07 voice recordings and voice behavior verification, audio rights and release gates remain open."
+            echo "Pedagogical validation, actual device listening, final studio audio rights and release gates remain open."
+            if [[ "$GITHUB_REF" == 'refs/heads/qa/vela-b-041' ]]; then
+              echo "Decision 041: 116 temporary QA voice positions + 3 existing effects; not final studio recordings."
+              cp qa-reports/qa-041-gate.json qa-apk/
+              cp qa-reports/voice-library/qa_voice_provenance.json qa-apk/
+            fi
             echo "Pruebas internas: instalar solo en un dispositivo o perfil de pruebas limpio. No desinstalar versiones anteriores ni borrar datos. No publicar."
           } | tee qa-apk/QA-README.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Upload QA-only APK after successful checks
-        if: success() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b')
+        if: ${{ success() && (github.ref == 'refs/heads/qa/vela-stability' || (github.ref == 'refs/heads/development/version-b' && steps.qc_gate.outcome == 'success') || (github.ref == 'refs/heads/qa/vela-b-041' && steps.qa041_gate.outcome == 'success')) }}
         uses: actions/upload-artifact@v6
         with:
           name: vela-elina-cards-QA-only-${{ github.sha }}
           path: qa-apk/
           if-no-files-found: error
           retention-days: 14
+  quality-control:
+    # All PRs into B execute diagnostics; a skipped job is not acceptance evidence.
+    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/development/version-b') || (github.event_name == 'pull_request' && github.base_ref == 'development/version-b') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Exercise diagnostic gate with isolated fixtures
+        run: python3 -m unittest discover -s scripts -p 'test_quality_gate.py' -v
+      - name: Record actual product localization readiness
+        run: python3 scripts/quality_gate.py localization --out qc-diagnostics/localization.json
+      - name: Upload diagnostic report only
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: quality-control-diagnostics
+          path: qc-diagnostics/
+          if-no-files-found: error

@@ -33,3 +33,9 @@ See AUDIO_SYSTEM.md / AUD01–AUD08. CI validates original hashes and selected a
 ## M01–M06 integration gate
 
 The [approved integration strategy](../DEVELOPMENT_PROTOCOL.md#integration-m01-m06) calls for smoke and data compatibility checks during integration, then full regression of all six missions in Default and Compact against the existing matrix and each approved mission specification. Preserve the baseline progress and in-place update gate (B01). Match CI evidence and the candidate APK to the same commit before delivery.
+
+
+## Decision 039 rev.2 — quality and localization control
+Применять QC-01–15 и LG-T01–15 по Decision 039. Для development/version-b и qa/quality-control-039 добавлен первый технический gate с фактическими outcomes и фиксированным тест-планом, JUnit, pre/post APK hash, диагностикой ресурсов/аудио; не заменяет действующие проверки. На кандидате не выдавать APK. Неполные языки, отсутствующие обязательные доказательства и неизвестные права блокируют соответствующий допуск. Отчёт сохранять при ошибке, независимое ревью, реальные устройства и D1–D3 остаются обязательными. Прежние исторические игровые критерии применяются только в части, не заменённой Decision 036–039.
+
+**Cadence clarification (VE-QC-039-01):** ordinary B pushes and future B PRs use fast localization diagnostics and fixtures; full B online/offline and Default/Compact evidence is requested explicitly before acceptance, not after each edit. No artifact issuance by the fast job; failed/missing evidence still blocks D1. Candidate control branch performs full integration trial without upload. No mandatory check removed from the full gate.

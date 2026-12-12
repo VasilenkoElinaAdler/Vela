@@ -17,6 +17,12 @@ internal object AudioEvents {
     const val UPS="seagull.ups"
     const val STREAK="seagull.streak"
     const val COMPLETE="mission.complete"
+    fun feedbackVoice(correct:Boolean,reaction:GameReaction?):String=when(reaction){
+        GameReaction.COMPLETE->"reaction.complete"
+        GameReaction.STREAK->"reaction.streak"
+        GameReaction.ERROR->"reaction.ups"
+        null->if(correct)"reaction.bravo" else "reaction.ups"
+    }
     fun feedback(correct:Boolean,reaction:GameReaction?):String=when(reaction){
         GameReaction.COMPLETE->COMPLETE
         GameReaction.STREAK->STREAK
@@ -128,19 +134,28 @@ internal class AudioController(context:Context) {
      * cancels the rest of the sequence; unavailable audio is non-blocking.
      */
     fun playFeedbackThenVoice(event:String,termId:String,language:String,
+        onSpeaking:(String?)->Unit={},onDone:()->Unit) =
+        playFeedbackThenVoices(event,listOf(termId),language,onSpeaking,onDone)
+
+    fun playFeedbackThenVoices(event:String,terms:List<String>,language:String,
         onSpeaking:(String?)->Unit={},onDone:()->Unit) {
         stop()
         var settled=false
         fun done() { if (!settled) { settled=true; onSpeaking(null);onDone() } }
-        fun speak() {
+        fun speak(index:Int) {
             if (settled) return
-            val started=play(library?.voice(termId,language),AudioPolicy.SPEECH) { done() }
-            if (started && !settled) onSpeaking(termId) else done()
+            if (index >= terms.size) { done();return }
+            val term=terms[index]
+            if (!canPlayVoice(term,language)) { speak(index+1);return }
+            val started=play(library?.voice(term,language),AudioPolicy.SPEECH) { completed ->
+                if (completed) speak(index+1) else done()
+            }
+            if (started && !settled) onSpeaking(term) else done()
         }
         val started=play(library?.effect(event),AudioPolicy.priority(event)) { completed ->
-            if (completed) speak() else done()
+            if (completed) speak(0) else done()
         }
-        if (!started && !settled) speak()
+        if (!started && !settled) speak(0)
     }
 
     private fun localFile(clip:AudioClip):File {

@@ -5,7 +5,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 
 /** Common game engine attachment, unlocked only after the actual M06.
- * No test-only voices are selected into the application manifest.
+ * The explicitly opted-in Decision 041 QA pack uses the same stable voice IDs.
  */
 @Composable
 internal fun M07Lesson(

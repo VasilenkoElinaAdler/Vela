@@ -63,6 +63,7 @@ internal fun M04Lesson(store:GameProgressStore,audio:AudioController,onHome:()->
         TrainingLesson(M04Mission,store,audio,onHome,onMissions,onNext,onReload={reload++},
             fresh=fresh,onFreshStarted=onFreshStarted,assetsReady=reactions!=null,
             reactionArt=reactions.orEmpty(),word={""},voiceId={"m04.question"},
+            voiceSequence={listOf("m04.question","m04.target")},
             showOutlineBeforeReaction=true,fieldOwnsScroll=true) { question,feedback,attemptId,onAnswer,modifier ->
             SteeringLessonField(question,requireNotNull(attemptId),store,feedback,onAnswer,modifier)
         }

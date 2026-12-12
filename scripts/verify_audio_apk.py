@@ -1,9 +1,14 @@
 """Verify the assembled APK contains exactly the selected sound and artwork."""
-import sys, zipfile, json, io
-from prepare_audio_assets import prepare, mission_art, ART_PACKS, ASSETS
-runtime, packed, pending = prepare()
+import argparse, zipfile, json, io
+from pathlib import Path
+from prepare_audio_assets import prepare, mission_art, ART_PACKS, ASSETS, LIBRARY
+p = argparse.ArgumentParser()
+p.add_argument("apk")
+p.add_argument("--qa-library", type=Path)
+args = p.parse_args()
+runtime, packed, pending = prepare(library=args.qa_library or LIBRARY, qa=args.qa_library is not None)
 graphics = mission_art()
-with zipfile.ZipFile(sys.argv[1]) as apk:
+with zipfile.ZipFile(args.apk) as apk:
     names=set(apk.namelist())
     actual={x for x in names if x.startswith("assets/audio/clips/") and not x.endswith("/")}
     assert actual=={"assets/"+x for x in packed}, (actual,packed.keys())

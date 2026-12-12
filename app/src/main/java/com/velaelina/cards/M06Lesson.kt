@@ -17,6 +17,7 @@ internal fun M06Lesson(
         TrainingLesson(mission,store,audio,onHome,onMissions,onNext,onReload={reload++},
             fresh=fresh,onFreshStarted=onFreshStarted,assetsReady=reactions!=null,
             reactionArt=reactions.orEmpty(),word={""},voiceId={"m06.question"},
+            acceptedVoiceId={if(it.crossing==WindCrossing.PROA) "m06.virada" else "m06.trasluchada"},
             showOutlineBeforeReaction=true,fieldOwnsScroll=true) { question,feedback,attemptId,onAnswer,modifier ->
             TackChangeField(question,attemptId,feedback,false,onAnswer,modifier)
         }

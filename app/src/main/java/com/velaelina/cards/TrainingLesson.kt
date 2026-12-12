@@ -54,6 +54,7 @@ internal fun <Q : Any> TrainingLesson(
     onSpeaking: (String?) -> Unit = {},
     compactChoiceLayout: Boolean = false,
     repeatCorrectVoice: Boolean = false,
+    acceptedVoiceId: ((Q) -> String)? = null,
     firstVoiceHint: Boolean = false,
     clock: () -> Long = SystemClock::elapsedRealtime,
     field: @Composable (Q, TrainingFeedback?, String?, (Boolean, Float, Float) -> Unit, Modifier) -> Unit,
@@ -193,15 +194,21 @@ internal fun <Q : Any> TrainingLesson(
         val committed = runCatching { store.commitAnswer(state, next, mission) }.getOrNull()
         if (committed != null) {
             val correctTerm=state.current?.let(voiceId)
+            val acceptedTerm=if(correct) state.current?.let { acceptedVoiceId?.invoke(it) } else null
             state = committed
             voiceAttention=false
             if (voiceSequence != null) audio.stop()
             val event=AudioEvents.feedback(correct, next.feedback?.reaction)
-            if (repeatCorrectVoice && correct && correctTerm!=null && audio.canPlayVoice(correctTerm,store.language.tag)) {
+            val feedbackVoice=AudioEvents.feedbackVoice(correct,next.feedback?.reaction)
+            val locale=store.language.tag
+            val qaVoices=audio.library?.languages == AppLanguage.entries.map { it.tag }.toSet()
+            if (repeatCorrectVoice && correct && correctTerm!=null && audio.canPlayVoice(correctTerm,locale)) {
                 answerVoicePending=true
-                audio.playFeedbackThenVoice(event,correctTerm,store.language.tag,onSpeaking) { answerVoicePending=false }
+                val voices=if(qaVoices) listOf(correctTerm,feedbackVoice) else listOf(correctTerm)
+                audio.playFeedbackThenVoices(event,voices,locale,onSpeaking) { answerVoicePending=false }
+            } else if (qaVoices) {
+                audio.playFeedbackThenVoices(event,listOfNotNull(acceptedTerm,feedbackVoice),locale) {}
             } else if (store.language == AppLanguage.ES) audio.playEffect(event)
-            // Other locales are text-only development previews until the final audio catalogue is approved.
         } else {
             audio.stop()
             saveFailed = true

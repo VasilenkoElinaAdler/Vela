@@ -20,7 +20,11 @@ class LocaleMissionUiTest {
     private fun journey(language: AppLanguage, gybe: String, tack: String) {
         val context = rule.activity.applicationContext
         val prefs = context.getSharedPreferences("vela_progress", Context.MODE_PRIVATE)
+        val audioPrefs=context.getSharedPreferences("vela_audio",Context.MODE_PRIVATE)
+        val originalVoice=audioPrefs.getBoolean("voice_enabled",true)
+        try {
         rule.runOnIdle {
+            check(audioPrefs.edit().putBoolean("voice_enabled",true).commit())
             check(prefs.edit().clear().putBoolean("training_migrated_v2",true)
                 .putStringSet("training_earned_tasks_v2", MissionRegistry.taskIds).commit())
             check(AppLanguage.select(context, language))
@@ -30,6 +34,7 @@ class LocaleMissionUiTest {
             rule.onNodeWithTag("home_play").performScrollTo().performClick()
             rule.onNodeWithTag("mission_" + mission.storageKey).performScrollTo().assertIsEnabled().performClick()
             rule.onNodeWithTag("mission_header").assertExists()
+            rule.onNodeWithTag("mission_listen").assertIsEnabled().performClick()
             if (mission.storageKey == "m06") {
                 rule.onNodeWithText(gybe).assertExists()
                 rule.onNodeWithText(tack).assertExists()
@@ -41,6 +46,7 @@ class LocaleMissionUiTest {
             rule.onNodeWithTag("mission_home").performClick()
         }
         assertEquals(language, AppLanguage.restore(context))
+        } finally { rule.runOnIdle { check(audioPrefs.edit().putBoolean("voice_enabled",originalVoice).commit()) } }
     }
 
     @Test fun A08_RU_locked_M07_prerequisite_is_complete_and_fits() {
