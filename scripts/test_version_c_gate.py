@@ -53,6 +53,7 @@ class VersionCChecks(unittest.TestCase):
             self.assertNotIn(".apk",after)
             self.assertNotIn("qa-apk/",after)
             self.assertNotIn("app/build/outputs/",after)
+        self.assertIn("control/c-scope-*",workflow)
         self.assertNotIn("Upload QA-only APK",workflow)
         self.assertNotIn("Prepare verified QA-only APK package",workflow)
 
