@@ -51,7 +51,7 @@ def foundation():
     (out/"recovery.json").write_text(json.dumps(report,indent=2)+"\n")
     print(json.dumps(report,indent=2))
 
-def rehearse(final,merge,root=ROOT):
+def rehearse(final,merge,root=ROOT,output=None):
     # Explicit disposable checkout. A revert conflict must fail, not resolve by
     # silently removing another package. Test retained behavior separately.
     for value in (final,merge):
@@ -68,10 +68,38 @@ def rehearse(final,merge,root=ROOT):
         result={"status":"SOURCE_REVERT_ONLY","final":final,"merge":merge,
             "tree":run("write-tree",cwd=dest),"paths":run("diff","--cached","--name-only",cwd=dest).splitlines(),
             "limitations":"No Android or retained-package regression tests executed; no permission to integrate."}
+        if output is not None:
+            output.mkdir(exist_ok=True,parents=True)
+            patch=subprocess.check_output(["git","diff","--cached","--binary","--full-index"],cwd=dest)
+            (output/"rollback.patch").write_bytes(patch)
+            result["patch_sha256"]=hashlib.sha256(patch).hexdigest()
+            (output/"rollback-rehearsal.json").write_text(json.dumps(result,indent=2)+"\n")
         print(json.dumps(result,indent=2))
         return result
+
+def request(branch):
+    # Diagnostic branch only. Never accepted by normal PR admission.
+    vc.require(branch.startswith("control/c-rollback-") and len(branch)>len("control/c-rollback-"),"Invalid rehearsal branch")
+    vc.check_frozen()
+    final=vc.remote(vc.C);head=run("rev-parse","HEAD")
+    vc.require(final!=vc.BASE and head!=final and vc.ancestor(final,head),"Rehearsal must start at current integrated C")
+    path="docs/quality/c-rollback-request.json"
+    vc.require(run("diff","--name-only","--no-renames",final,head).splitlines()==[path],"Rehearsal may only add a request")
+    data=vc.qc.load_json(ROOT/path)
+    vc.require(set(data)=={"schema","package","base_sha","merge_sha","pr","decision","revision"} and data["schema"]==1,
+        "Invalid rehearsal request")
+    vc.require(data["base_sha"]==final and data["package"] in vc.PACKAGES.values(),"Wrong package or base")
+    vc.require(type(data["pr"]) is int and data["pr"]>0 and type(data["revision"]) is int and data["revision"]>0
+        and isinstance(data["decision"],str) and data["decision"].strip(),"Missing reviewed request identity")
+    pr=vc.gh("repos/"+vc.REPO+"/pulls/"+str(data["pr"]))
+    vc.require(pr.get("merged") is True and pr.get("merge_commit_sha")==data["merge_sha"]
+        and pr["base"]["ref"]==vc.C and pr["head"]["repo"]["full_name"]==vc.REPO
+        and vc.PACKAGES.get(pr["head"]["ref"])==data["package"],"Request is not the package's actual merged PR")
+    result=rehearse(final,data["merge_sha"],output=ROOT/"recovery-evidence")
+    print("Source rehearsal only; full retained-behavior and data evidence still required.")
 
 if __name__=="__main__":
     if sys.argv[1:]==["foundation"]: foundation()
     elif len(sys.argv)==4 and sys.argv[1]=="rehearse": rehearse(sys.argv[2],sys.argv[3])
-    else: raise SystemExit("foundation | rehearse FINAL_SHA MERGE_SHA")
+    elif len(sys.argv)==3 and sys.argv[1]=="request": request(sys.argv[2])
+    else: raise SystemExit("foundation | rehearse FINAL_SHA MERGE_SHA | request BRANCH")

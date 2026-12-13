@@ -161,4 +161,43 @@ class VersionCChecks(unittest.TestCase):
             self.assertEqual(g("write-tree"),evidence["tree"])
             self.assertEqual("SOURCE_REVERT_ONLY",evidence["status"])
 
+    def test_control_cannot_unregister_landed_test(self):
+        from unittest.mock import patch
+        import version_c_gate as vc
+        base="a"*40; head="b"*40
+        marker=vc.marker_path("C-01")
+        plan={"unit_tests":["x.U.testOne"],"android_tests":["x.A.testOne"]}
+        previous={"packages":{"C-01":plan}}
+        def check(new, expect_pass):
+            updated={"packages":{"C-01":new}}
+            def g(*args):
+                if args[:3]==("ls-tree","-r","--name-only"):return marker
+                if args==("show",base+":"+vc.SCOPES):return json.dumps(previous)
+                if args==("show",head+":"+vc.SCOPES):return json.dumps(updated)
+                if args in [("show",base+":"+marker),("show",head+":"+marker)]:return json.dumps(plan)
+                raise AssertionError(args)
+            with patch.object(vc,"git",side_effect=g):
+                if expect_pass:self.assertEqual((set(plan["unit_tests"]),set(plan["android_tests"])),vc.extra_tests("control/c-scope-c01-r2",base,head))
+                else:
+                    with self.assertRaises(ValueError):vc.extra_tests("control/c-scope-c01-r2",base,head)
+        check(dict(plan,unit_tests=["x.U.other"]),False)
+        check(dict(plan,unit_tests=["x.U.testOne","x.U.other"]),True)
+
+    def test_revocation_and_reauthorization_revision(self):
+        import copy
+        import version_c_gate as vc
+        base="a"*40
+        prior={"schema":1,"baseline":BASE,"packages":{
+            p:{"authorized":False,"revision":None,"decision":None,"base_sha":None,"paths":[]}
+            for p in vc.PACKAGES.values()}}
+        record={"authorized":True,"revision":1,"decision":"DXXX","base_sha":base,
+                "paths":[vc.marker_path("C-01")],"unit_tests":["x.U.testOne"],"android_tests":["x.A.testOne"]}
+        prior["packages"]["C-01"]=record
+        revoked=copy.deepcopy(prior);revoked["packages"]["C-01"].update(authorized=False,revision=2)
+        vc.check_control_manifest(prior,revoked,base,[vc.SCOPES])
+        changed=copy.deepcopy(revoked);changed["packages"]["C-01"].update(authorized=True,revision=2)
+        with self.assertRaises(ValueError):vc.check_control_manifest(revoked,changed,base,[vc.SCOPES])
+        changed["packages"]["C-01"]["revision"]=3
+        vc.check_control_manifest(revoked,changed,base,[vc.SCOPES])
+
 if __name__=="__main__":unittest.main()

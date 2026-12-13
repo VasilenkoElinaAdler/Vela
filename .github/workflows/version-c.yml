@@ -5,6 +5,7 @@ on:
       - development/version-c
       - feature/c00-foundation
       - 'control/c-scope-*'
+      - 'control/c-rollback-*'
       - feature/c01-ui
       - feature/c02-menu
       - fix/c03-m05
@@ -17,7 +18,7 @@ permissions:
   actions: read
 jobs:
   full:
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'push' && !startsWith(github.ref_name, 'control/c-rollback-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -382,3 +383,28 @@ jobs:
           name: version-c-fast-reports
           path: qa-reports/
           if-no-files-found: warn
+
+  rollback-rehearsal:
+    if: ${{ github.event_name == 'push' && startsWith(github.ref_name, 'control/c-rollback-') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Isolated source revert from final C (not an integration permit)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git diff --name-only --no-renames refs/remotes/origin/development/version-c HEAD)" = docs/quality/c-rollback-request.json
+          python3 scripts/version_c_recovery.py request "$GITHUB_REF_NAME"
+      - name: Archive source rehearsal diagnostics
+        uses: actions/upload-artifact@v6
+        with:
+          name: version-c-source-rehearsal-${{ github.run_attempt }}
+          path: recovery-evidence/
+          if-no-files-found: error

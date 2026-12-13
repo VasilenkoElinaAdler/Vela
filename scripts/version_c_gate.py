@@ -103,6 +103,7 @@ def check_control_manifest(previous,updated,current,paths):
     for package,record in updated["packages"].items():
         old=previous["packages"][package]
         if record==old: continue
+        require(isinstance(old,dict) and isinstance(record,dict),"Invalid package record")
         require(type(record.get("authorized")) is bool,"Explicit authorization state required")
         if record["authorized"] is False:
             require(old.get("authorized") is True,"Only existing authorization may be revoked")
@@ -112,8 +113,7 @@ def check_control_manifest(previous,updated,current,paths):
         test_ids(record)
         require(marker_path(package) in allowed,"Mandatory test marker must be an approved path")
         require(base==current,"Register authorization against exact current C HEAD")
-        require(isinstance(old,dict),"Invalid previous package record")
-        if old.get("authorized") is True:
+        if old.get("revision") is not None:
             require(type(old.get("revision")) is int and record["revision"]>old["revision"],
                     "Changed authorization requires a new scope revision")
         require(set(record)=={"authorized","revision","decision","base_sha","paths","unit_tests","android_tests"},
@@ -158,7 +158,10 @@ def scope(branch):
     return {"head":head,"target":c_head,"branch":branch,"paths":paths}
 
 def extra_tests(branch,target,head):
-    registry=json.loads(git("show",head+":"+SCOPES)) if branch==FOUNDATION else json.loads(git("show",target+":"+SCOPES))
+    # A control PR must validate retained test IDs against its proposed registry,
+    # not just the old registry. Otherwise it can orphan mandatory tests.
+    registry_sha=head if branch==FOUNDATION or branch.startswith(CONTROL_PREFIX) else target
+    registry=json.loads(git("show",registry_sha+":"+SCOPES))
     unit=set(); android=set()
     files=set(git("ls-tree","-r","--name-only",head).splitlines())
     base_files=set(git("ls-tree","-r","--name-only",target).splitlines())
@@ -183,7 +186,7 @@ def extra_tests(branch,target,head):
 
 def admission_evidence(data,head,target,run,attempt,branch):
     require(all(data.get(k)==v for k,v in {"candidate_sha":head,"target_sha":target,
-        "run_id":run,"run_attempt":attempt,"branch":branch,"target_sha":target,"status":"PASS","technical":"PASS"}.items()),
+        "run_id":run,"run_attempt":attempt,"branch":branch,"status":"PASS","technical":"PASS"}.items()),
         "Missing, failed or stale full CI evidence")
     require(isinstance(data.get("review"),dict) and data["review"].get("comment_id"),
         "Independent review evidence missing")
