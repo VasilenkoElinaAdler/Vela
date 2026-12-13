@@ -46,6 +46,17 @@ jobs:
       - name: Version C infrastructure and negative fixtures
         id: c_selftest
         run: python3 -m unittest discover -s scripts -p 'test_version_c_gate.py' -v
+      - name: Verify isolated source rollback and backup restore
+        if: ${{ github.ref_name == 'feature/c00-foundation' }}
+        run: python3 scripts/version_c_recovery.py foundation
+      - name: Archive verified public-ref Git bundle
+        if: ${{ github.ref_name == 'feature/c00-foundation' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: version-c-recovery-${{ github.run_attempt }}
+          path: recovery-evidence/
+          retention-days: 1
+          if-no-files-found: error
       - name: Install Android SDK
         shell: bash
         run: |

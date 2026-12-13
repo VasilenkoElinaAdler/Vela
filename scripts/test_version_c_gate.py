@@ -133,4 +133,32 @@ class VersionCChecks(unittest.TestCase):
                     dict(result,review=None),dict(result,candidate_sha=BASE)):
             with self.assertRaises(ValueError):vc.admission_evidence(bad,head,target,"8","2","feature/c01-ui")
 
+    def test_isolated_revert_preserves_other_package(self):
+        from version_c_recovery import rehearse,run
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            def g(*args):return run(*args,cwd=root)
+            g("init","-b","main")
+            g("config","user.name","fixture")
+            g("config","user.email","fixture@example.invalid")
+            (root/"a").write_text("baseline")
+            g("add","a");g("commit","-m","base")
+            g("checkout","-b","package")
+            (root/"a").write_text("package")
+            g("add","a");g("commit","-m","package")
+            g("checkout","main");g("merge","--no-ff","package","-m","integrate")
+            merge=g("rev-parse","HEAD")
+            (root/"b").write_text("other package")
+            g("add","b");g("commit","-m","other package")
+            final=g("rev-parse","HEAD")
+            evidence=rehearse(final,merge,root)
+            self.assertEqual(["a"],evidence["paths"])
+            self.assertEqual(final,g("rev-parse","HEAD"))
+            self.assertEqual("package",(root/"a").read_text())
+            self.assertEqual("other package",(root/"b").read_text())
+            (root/"a").write_text("baseline")
+            g("add","a")
+            self.assertEqual(g("write-tree"),evidence["tree"])
+            self.assertEqual("SOURCE_REVERT_ONLY",evidence["status"])
+
 if __name__=="__main__":unittest.main()
