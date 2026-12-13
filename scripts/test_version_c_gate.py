@@ -55,4 +55,54 @@ class VersionCChecks(unittest.TestCase):
             self.assertNotIn("app/build/outputs/",after)
         self.assertNotIn("Upload QA-only APK",workflow)
         self.assertNotIn("Prepare verified QA-only APK package",workflow)
+
+    def control_trial(self, *, changed_paths=None, change=None, current_ancestor=True, branch="control/c-scope-c01-r1"):
+        # Independent acceptance oracle: a registry-only PR from current C
+        # can register a later explicit authorization; no product mutation.
+        from unittest.mock import patch
+        import copy
+        import version_c_gate as vc
+        current="a"*40
+        candidate="b"*40
+        previous={"schema":1,"baseline":BASE,"packages":{
+            package:{"authorized":False,"revision":None,"decision":None,"base_sha":None,"paths":[]}
+            for package in vc.PACKAGES.values()}}
+        updated=copy.deepcopy(previous)
+        updated["packages"]["C-01"]={"authorized":True,"revision":1,"decision":"DXXX",
+            "base_sha":current,"paths":["app/src/main/java/com/velaelina/cards/Example.kt"]}
+        if change is not None: change(updated)
+        def fake_git(*args):
+            if args==("rev-parse","HEAD"): return candidate
+            if args==("diff","--name-only","--no-renames",current,candidate):
+                return "\n".join(changed_paths if changed_paths is not None else [vc.SCOPES])
+            if args==("show",current+":"+vc.SCOPES): return json.dumps(previous)
+            if args==("show",candidate+":"+vc.SCOPES): return json.dumps(updated)
+            raise AssertionError("Unexpected git call: "+repr(args))
+        with patch.object(vc,"check_frozen"), patch.object(vc,"remote",return_value=current), \
+             patch.object(vc,"ancestor",side_effect=lambda base,head: current_ancestor if base==current else True), \
+             patch.object(vc,"git",side_effect=fake_git):
+            return vc.scope(branch)
+
+    def test_control_authorization_pr_route(self):
+        scope=self.control_trial()
+        self.assertEqual("a"*40,scope["target"])
+        self.assertEqual(["docs/quality/version-c-scopes.json"],scope["paths"])
+
+    def test_control_authorization_route_fails_closed(self):
+        from version_c_gate import SCOPES
+        for paths in ([SCOPES,"app/src/main/java/com/velaelina/cards/MainActivity.kt"],
+                      [SCOPES,".github/workflows/version-c.yml"]):
+            with self.assertRaises(ValueError): self.control_trial(changed_paths=paths)
+        with self.assertRaises(ValueError): self.control_trial(current_ancestor=False)
+        with self.assertRaises(ValueError):
+            self.control_trial(change=lambda m:m["packages"]["C-01"].update(base_sha=BASE))
+        with self.assertRaises(ValueError):
+            self.control_trial(change=lambda m:m["packages"]["C-01"].update(paths=["app/**"]))
+        with self.assertRaises(ValueError):
+            self.control_trial(change=lambda m:m["packages"].update({"C-99":{}}))
+        with self.assertRaises(ValueError):
+            self.control_trial(changed_paths=["docs/STATUS.md"])
+        with self.assertRaises(ValueError):
+            self.control_trial(branch="feature/c01-ui")
+
 if __name__=="__main__":unittest.main()
