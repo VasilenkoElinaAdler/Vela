@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "baseline": "9147d0a662ac00e6d6b94d7843d54d625fbcd66d",
+  "packages": {
+    "C-01": {
+      "authorized": false,
+      "revision": null,
+      "decision": null,
+      "base_sha": null,
+      "paths": []
+    },
+    "C-02": {
+      "authorized": false,
+      "revision": null,
+      "decision": null,
+      "base_sha": null,
+      "paths": []
+    },
+    "C-03": {
+      "authorized": false,
+      "revision": null,
+      "decision": null,
+      "base_sha": null,
+      "paths": []
+    },
+    "C-04": {
+      "authorized": false,
+      "revision": null,
+      "decision": null,
+      "base_sha": null,
+      "paths": []
+    },
+    "C-05": {
+      "authorized": false,
+      "revision": null,
+      "decision": null,
+      "base_sha": null,
+      "paths": []
+    }
+  }
+}

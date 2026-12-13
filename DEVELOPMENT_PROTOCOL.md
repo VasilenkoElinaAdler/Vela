@@ -109,3 +109,7 @@ D1/D2 плюс утверждённые карточки, все реально 
 
 ## Decision 039 rev.2 — quality and localization control
 Decision 039 LG-01–14, LG-T01–15 и QC-01–15 обязательны с учётом применимости. Prevent → Detect → Diagnose → Reproduce → Fix → Verify → Review → Release Gate. Диагностировать место и ожидаемое/фактическое, фиксировать причину, независимый регрессионный тест до исправления, сохранять отчёты и историю. FAIL/BLOCKED/NOT RUN/TIMEOUT/SKIPPED не являются PASS. Независимые задачи продолжать; приёмка требует независимого ревью и того же SHA. Систему защиты проверять намеренными нарушениями в fixtures, не в A. Технический уровень 1 описан в docs/QUALITY_GATE_IMPLEMENTATION.md; не считать его полным D1–D3. Защита веток требует отдельного разрешения.
+
+
+## Decision 042 rev.2 — Version C coordination
+Use [VERSION_C_CONTROL.md](docs/VERSION_C_CONTROL.md) as index of exact CI75 baseline, Issues, package branches and Handover. Preserve Decision 039 evidence requirements and 041 QA-only vs release separation. Separate package design and authorized implementation; independent actual diff review, per-defect test, full integration CI before candidate acceptance. No APK delivery on C00 or package branches. Keep A/B/main/QA75 and signing/protection unchanged; no destructive rollback. See C00-T01…T11.
