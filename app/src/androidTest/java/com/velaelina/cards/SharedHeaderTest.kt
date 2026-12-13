@@ -43,6 +43,8 @@ class SharedHeaderTest {
             automation.waitForIdle(300, 5000)
             val bitmap = requireNotNull(automation.takeScreenshot())
             try {
+                C00PixelEvidence.record(rule.activity, "hdr01-$total", bitmap,
+                    mapOf("heart" to heart, "star" to star))
                 fun span(node: androidx.compose.ui.semantics.SemanticsNode, expected: Int): Pair<Int,Int> {
                     val origin = node.positionInWindow
                     val left = origin.x.roundToInt().coerceIn(0, bitmap.width-1)
@@ -64,6 +66,8 @@ class SharedHeaderTest {
                             }
                         }
                     }
+                    if (InstrumentationRegistry.getArguments().getString("velaC00PixelDiagnostics") == "true")
+                        android.util.Log.i("VelaC00Diag", "HDR01 total=$total expected=$expected bounds=$left,$top,$right,$bottom span=$first,$last")
                     assertTrue("No coloured symbols found for $total", last > first)
                     return first to last
                 }
