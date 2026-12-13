@@ -215,4 +215,98 @@ class VersionCChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             vc.admission_evidence(blocked,head,target,"8","2",vc.FOUNDATION)
 
+    def test_frame_rev5_route_is_exact_and_one_time(self):
+        from unittest.mock import patch
+        import version_c_gate as vc
+        branch="fix/c00-frame-sync-r5"
+        current="9d4909a821a674d0a8bc923214df11ec8c2c61a1"
+        candidate="b"*40
+        folder="app/src/androidTest/java/com/velaelina/cards/"
+        blobs={
+            folder+"C00FrameCapture.kt":"d08cbadf85477557e85d411a82e5e1407667bd1a",
+            folder+"C00FrameCaptureTest.kt":"028df7e0eaef29fd06abc7c1c5036b5c4711b484",
+            folder+"IntegrationMissionScreenTest.kt":"7626150bf62bcf9184802bac3c61be814b013a0e",
+            folder+"SharedHeaderTest.kt":"37e465304aa9507326a2f7310a1cf860f1b86c6c"}
+        paths=set(blobs)|{".github/workflows/version-c.yml","scripts/version_c_gate.py",
+            "scripts/test_version_c_gate.py","scripts/run_c00_frame_profile.sh",
+            "docs/DECISIONS.md","docs/STATUS.md","docs/VERSION_C_CONTROL.md"}
+        def trial(*,remote=current,head=candidate,actual=paths,pins=blobs,ancestry=True,route=branch):
+            def fake_git(*args):
+                if args==("rev-parse","HEAD"):return head
+                if args==("diff","--name-only","--no-renames",remote,head):
+                    return "\n".join(sorted(actual))
+                if args[:2]==("ls-tree",head):
+                    p=args[2]
+                    return "100644 blob "+pins[p]+"\t"+p
+                raise AssertionError(args)
+            with patch.object(vc,"check_frozen"),patch.object(vc,"remote",return_value=remote), \
+                 patch.object(vc,"ancestor",return_value=ancestry),patch.object(vc,"git",side_effect=fake_git):
+                return vc.scope(route)
+        self.assertEqual(paths,set(trial()["paths"]))
+        self.assertTrue(vc.full_route(branch,"push"))
+        for bad in ("diagnostic/c00-r3-pixels","fix/c00-frame-sync-r5-extra","main"):
+            self.assertFalse(vc.full_route(bad,"push"))
+            with self.assertRaises(ValueError):trial(route=bad)
+        for kwargs in ({"remote":"a"*40},{"head":current},{"ancestry":False},
+                       {"actual":paths-{"docs/STATUS.md"}},
+                       {"actual":paths|{"app/src/main/AndroidManifest.xml"}},
+                       {"pins":dict(blobs,**{folder+"C00FrameCapture.kt":"0"*40})}):
+            with self.assertRaises(ValueError):trial(**kwargs)
+
+    def test_frame_ids_are_permanent_and_missing_one_fails(self):
+        import version_c_gate as vc
+        base={"fixture.Baseline.t"+str(i) for i in range(57)}
+        names=("FRAME01_rejectHomeEvenIfOraclePixelLooksCorrect",
+               "FRAME02_rejectPreviousHeaderGeneration",
+               "FRAME03_badPixelOnMatchingFrameMustFailWithoutRetry",
+               "FRAME04_deadlineAndLateFrameFailClosed",
+               "FRAME05_correctFrameAcceptedWithoutRetry",
+               "FRAME06_markerDoesNotMoveMeasuredNodeAndChangesWithGeneration")
+        mandatory={"com.velaelina.cards.C00FrameCaptureTest."+n for n in names}
+        expected=base|mandatory|{"fixture.Package.newTest"}
+        self.assertEqual(expected,vc.required_android(base,{"fixture.Package.newTest"}))
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            def xml(ids):
+                cases="".join('<testcase classname="'+n.rsplit(".",1)[0]+'" name="'+n.rsplit(".",1)[1]+'"/>' for n in sorted(ids))
+                (root/"TEST-frames.xml").write_text('<testsuite tests="'+str(len(ids))+'" failures="0" errors="0" skipped="0">'+cases+'</testsuite>')
+            xml(expected-mandatory)
+            report=qc.Report();qc.junit(root,expected,report,"missing FRAME")
+            self.assertNotEqual("PASS",report.status)
+            xml(expected);report=qc.Report();qc.junit(root,expected,report,"all FRAME")
+            self.assertEqual("PASS",report.status)
+        for reserved in ("app/src/androidTest/java/com/velaelina/cards/C00FrameCapture.kt",
+                         "app/src/androidTest/java/com/velaelina/cards/C00FrameCaptureTest.kt",
+                         "scripts/run_c00_frame_profile.sh"):
+            record={"authorized":True,"decision":"DXXX","revision":1,"base_sha":BASE,"paths":[reserved]}
+            with self.assertRaises(ValueError):vc.package_scope(record)
+
+    def test_frame_export_fails_closed(self):
+        import hashlib,struct,zlib
+        import version_c_gate as vc
+        def chunk(name,data):
+            return struct.pack(">I",len(data))+name+data+struct.pack(">I",zlib.crc32(name+data)&0xffffffff)
+        png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(b"\x00\x01\x02\x03"))+chunk(b"IEND",b"")
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            with self.assertRaises(ValueError):vc.verify_frame_evidence(root)
+            names=("m04-steering","hdr01-4","hdr01-6","hdr01-7","hdr01-8")
+            def write(name):
+                (root/(name+".png")).write_bytes(png)
+                meta={"name":name,"bitmapWidth":1,"bitmapHeight":1,"sha256":hashlib.sha256(png).hexdigest()}
+                if name.endswith("-frame"):
+                    meta["frame"]={"generation":1,"matched":True,"elapsedMs":500}
+                (root/(name+".json")).write_text(json.dumps(meta))
+            for n in names:write(n);write(n+"-frame")
+            write("frame-fixture-1-frame");write("frame-fixture-2-frame")
+            self.assertEqual(12,len(vc.verify_frame_evidence(root)))
+            (root/"hdr01-4-frame.png").write_bytes(png+b"x")
+            with self.assertRaises(ValueError):vc.verify_frame_evidence(root)
+            write("hdr01-4-frame")
+            meta=json.loads((root/"hdr01-4-frame.json").read_text())
+            meta["frame"]["elapsedMs"]=5000
+            (root/"hdr01-4-frame.json").write_text(json.dumps(meta))
+            with self.assertRaises(ValueError):vc.verify_frame_evidence(root)
+
+
 if __name__=="__main__":unittest.main()

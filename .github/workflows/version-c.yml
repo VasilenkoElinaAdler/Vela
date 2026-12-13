@@ -4,6 +4,7 @@ on:
     branches:
       - development/version-c
       - feature/c00-foundation
+      - fix/c00-frame-sync-r5
       - 'control/c-scope-*'
       - 'control/c-rollback-*'
       - feature/c01-ui
@@ -58,6 +59,24 @@ jobs:
           path: recovery-evidence/
           retention-days: 1
           if-no-files-found: error
+      - name: Rehearse exact frame correction source inverse in isolated clone
+        id: frame_recovery
+        if: ${{ github.ref_name == 'fix/c00-frame-sync-r5' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE=9d4909a821a674d0a8bc923214df11ec8c2c61a1
+          TMP=$(mktemp -d)
+          trap 'rm -rf "$TMP"' EXIT
+          git clone --no-local --no-checkout . "$TMP/restore"
+          git -C "$TMP/restore" checkout --detach "$GITHUB_SHA"
+          git diff --binary --full-index "$BASE" HEAD > "$TMP/forward.patch"
+          git -C "$TMP/restore" apply --reverse --index "$TMP/forward.patch"
+          EXPECTED=$(git rev-parse "$BASE^{tree}")
+          ACTUAL=$(git -C "$TMP/restore" write-tree)
+          mkdir -p qa-reports
+          printf '{"candidate_sha":"%s","base_sha":"%s","expected_tree":"%s","actual_tree":"%s"}\n' "$GITHUB_SHA" "$BASE" "$EXPECTED" "$ACTUAL" > qa-reports/frame-source-inverse.json
+          test "$ACTUAL" = "$EXPECTED"
       - name: Install Android SDK
         shell: bash
         run: |
@@ -202,6 +221,7 @@ jobs:
         run: |
           bash -n scripts/run_android_checks.sh
           bash -n scripts/run_qa_android_profile.sh
+          bash -n scripts/run_c00_frame_profile.sh
           python3 scripts/test_qa_android_profile.py
       - name: Enable KVM for Android emulator
         run: |
@@ -219,7 +239,7 @@ jobs:
           force-avd-creation: true
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/run_qa_android_profile.sh default "${{ steps.signing.outputs.status }}"
+          script: bash scripts/run_c00_frame_profile.sh default "${{ steps.signing.outputs.status }}"
       - name: QA Android Compact on a fresh emulator
         id: qa_compact
         if: ${{ !cancelled() && (steps.qa_default.outcome == 'success' || steps.qa_default.outcome == 'failure') }}
@@ -232,7 +252,7 @@ jobs:
           force-avd-creation: true
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/run_qa_android_profile.sh compact "${{ steps.signing.outputs.status }}"
+          script: bash scripts/run_c00_frame_profile.sh compact "${{ steps.signing.outputs.status }}"
       - name: Record final release gate separately (not a QA permit)
         id: c_release_report
         if: always()
@@ -259,6 +279,7 @@ jobs:
         if: always()
         env:
           C_SCOPE: ${{ steps.c_scope.outcome }}
+          C_FRAME_RECOVERY: ${{ steps.frame_recovery.outcome }}
           C_SELFTEST: ${{ steps.c_selftest.outcome }}
           C_RELEASE_REPORT: ${{ steps.c_release_report.outcome }}
           QC_SELFTEST: ${{ steps.qc_selftest.outcome }}
