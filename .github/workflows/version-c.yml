@@ -4,6 +4,7 @@ on:
     branches:
       - development/version-c
       - feature/c00-foundation
+      - 'control/c-scope-*'
       - feature/c01-ui
       - feature/c02-menu
       - fix/c03-m05
