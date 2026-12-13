@@ -9,6 +9,8 @@ import subprocess
 import sys
 import re
 import tempfile
+import hashlib
+import struct
 import quality_gate as qc
 from qa_gate_041 import EXTRA_ANDROID, review_state, gh
 from qa_voice_041 import dictionary, verify
@@ -36,6 +38,34 @@ PACKAGES={
     "feature/c01-ui":"C-01","feature/c02-menu":"C-02",
     "fix/c03-m05":"C-03","fix/c04-m04":"C-04","feature/c05-m06":"C-05",
 }
+# One-time reviewed correction route; not an authorization for a functional package.
+FRAME_BRANCH="fix/c00-frame-sync-r5"
+FRAME_BASE="9d4909a821a674d0a8bc923214df11ec8c2c61a1"
+FRAME_SOURCE="6dffe7301bef74ea196dbacb4070acb0b65ed87a"
+FRAME_BLOBS={
+    "app/src/androidTest/java/com/velaelina/cards/C00FrameCapture.kt": "d08cbadf85477557e85d411a82e5e1407667bd1a",
+    "app/src/androidTest/java/com/velaelina/cards/C00FrameCaptureTest.kt": "028df7e0eaef29fd06abc7c1c5036b5c4711b484",
+    "app/src/androidTest/java/com/velaelina/cards/IntegrationMissionScreenTest.kt": "7626150bf62bcf9184802bac3c61be814b013a0e",
+    "app/src/androidTest/java/com/velaelina/cards/SharedHeaderTest.kt": "37e465304aa9507326a2f7310a1cf860f1b86c6c"
+}
+FRAME_PATHS=frozenset(FRAME_BLOBS)|frozenset((
+    ".github/workflows/version-c.yml","scripts/version_c_gate.py",
+    "scripts/test_version_c_gate.py","scripts/run_c00_frame_profile.sh",
+    "docs/DECISIONS.md","docs/STATUS.md","docs/VERSION_C_CONTROL.md",
+))
+FRAME_RESERVED=frozenset((
+    "app/src/androidTest/java/com/velaelina/cards/C00FrameCapture.kt",
+    "app/src/androidTest/java/com/velaelina/cards/C00FrameCaptureTest.kt",
+    "scripts/run_c00_frame_profile.sh",
+))
+FRAME_ANDROID=frozenset("com.velaelina.cards.C00FrameCaptureTest."+name for name in (
+    "FRAME01_rejectHomeEvenIfOraclePixelLooksCorrect",
+    "FRAME02_rejectPreviousHeaderGeneration",
+    "FRAME03_badPixelOnMatchingFrameMustFailWithoutRetry",
+    "FRAME04_deadlineAndLateFrameFailClosed",
+    "FRAME05_correctFrameAcceptedWithoutRetry",
+    "FRAME06_markerDoesNotMoveMeasuredNodeAndChangesWithGeneration",
+))
 C00_PATHS=frozenset((
     "AGENTS.md","DEVELOPMENT_PROTOCOL.md","docs/DECISIONS.md","docs/STATUS.md",
     "docs/QA_GATE.md","docs/ACCEPTANCE_MATRIX.csv","docs/VERSION_C_CONTROL.md",
@@ -56,7 +86,7 @@ def check_paths(paths,allowed):
     extra=set(paths)-set(allowed)
     require(not extra,"Out of approved scope: "+", ".join(sorted(extra)))
 def full_route(branch,event):
-    return event=="push" and (branch in (FOUNDATION,C) or branch in PACKAGES or
+    return event=="push" and (branch in (FOUNDATION,C,FRAME_BRANCH) or branch in PACKAGES or
         (branch.startswith(CONTROL_PREFIX) and len(branch)>len(CONTROL_PREFIX)))
 
 def test_ids(record):
@@ -84,7 +114,7 @@ def package_scope(record):
     require(isinstance(paths,list) and bool(paths) and all(isinstance(p,str) and p and not p.startswith("/") and ".." not in p.split("/") and "*" not in p for p in paths),"Exact approved paths required")
     require(len(paths)==len(set(paths)),"Duplicate scope path")
     # Shared control policies may only be changed by separately authorized infrastructure.
-    require(not (set(paths)&(C00_PATHS-{"docs/ACCEPTANCE_MATRIX.csv"})),"Reserved control path")
+    require(not (set(paths)&((C00_PATHS-{"docs/ACCEPTANCE_MATRIX.csv"})|FRAME_RESERVED)),"Reserved control path")
     require(not any(p.startswith(".github/") or p.startswith("scripts/quality_gate") or p in ("app/build.gradle.kts","gradle/libs.versions.toml") for p in paths),"Reserved CI/signing/dependency path")
     return base,paths
 def check_control_manifest(previous,updated,current,paths):
@@ -130,6 +160,14 @@ def scope(branch):
         require(c_head==BASE or c_head==head,"C00 target moved; inspect before integration")
         paths=git("diff","--name-only","--no-renames",BASE,head).splitlines()
         check_paths(paths,C00_PATHS)
+    elif branch==FRAME_BRANCH:
+        require(c_head==FRAME_BASE and head!=c_head and ancestor(c_head,head),
+                "One-time frame correction requires exact authorized C base")
+        paths=git("diff","--name-only","--no-renames",c_head,head).splitlines()
+        require(set(paths)==FRAME_PATHS,"Frame correction diff must equal approved exact paths")
+        for path,blob in FRAME_BLOBS.items():
+            require(git("ls-tree",head,path)=="100644 blob "+blob+"\t"+path,
+                    "Reviewed frame blob or mode changed: "+path)
     elif branch==C:
         require(head==c_head,"C checkout does not match remote C")
         paths=[]  # Integrated C is reviewed separately; no package scope claim.
@@ -183,6 +221,53 @@ def extra_tests(branch,target,head):
         require(not (unit&u or android&a),"Duplicate mandatory ID across packages")
         unit.update(u);android.update(a)
     return unit,android
+
+def required_android(baseline,additional):
+    require(len(baseline)==57,"Mandatory CI75 Android plan mismatch")
+    require(len(FRAME_ANDROID)==6 and not (set(baseline)&FRAME_ANDROID),
+            "Frame plan collides with baseline")
+    return set(baseline)|FRAME_ANDROID|set(additional)
+
+def verify_frame_evidence(directory):
+    """Check actual captured bytes, not just a success flag or log message."""
+    directory=Path(directory)
+    pngs=list(directory.rglob("*.png")); metadata=list(directory.rglob("*.json"))
+    require(bool(pngs),"Missing native frame evidence")
+    require({p.with_suffix(".json") for p in pngs}==set(metadata),
+            "Unpaired PNG/JSON frame evidence")
+    seen={}
+    for png in pngs:
+        name=png.stem
+        require(name not in seen,"Duplicate frame evidence name: "+name)
+        try:
+            data=png.read_bytes()
+            m=json.loads(png.with_suffix(".json").read_text())
+            require(m.get("name")==name,"Frame evidence name mismatch: "+name)
+            require(data[:8]==b"\x89PNG\r\n\x1a\n" and len(data)>=24
+                    and struct.unpack(">II",data[16:24])==(m["bitmapWidth"],m["bitmapHeight"])
+                    and m["bitmapWidth"]>0 and m["bitmapHeight"]>0,
+                    "Invalid frame PNG dimensions: "+name)
+            require(hashlib.sha256(data).hexdigest()==m["sha256"],
+                    "Frame evidence digest mismatch: "+name)
+            frame=m.get("frame")
+            if name.endswith("-frame"):
+                require(isinstance(frame,dict) and frame.get("matched") is True
+                        and type(frame.get("generation")) is int and 0<=frame["generation"]<=0xffffff
+                        and type(frame.get("elapsedMs")) is int and 0<=frame["elapsedMs"]<5000,
+                        "Invalid accepted frame identity/deadline: "+name)
+            elif name.endswith("-rejected-first"):
+                require(isinstance(frame,dict) and frame.get("matched") is False,
+                        "Invalid rejected frame record: "+name)
+            seen[name]=m
+        except (OSError,ValueError,TypeError,KeyError,AttributeError,struct.error) as e:
+            raise ValueError("Invalid native frame evidence "+name+": "+str(e)) from e
+    for name in ("m04-steering","hdr01-4","hdr01-6","hdr01-7","hdr01-8"):
+        require(name in seen and name+"-frame" in seen,"Missing required frame pair: "+name)
+        require(seen[name]["sha256"]==seen[name+"-frame"]["sha256"],
+                "Inspected screenshot differs from identified frame: "+name)
+    require(len([n for n in seen if re.fullmatch(r"frame-fixture-\d+-frame",n)])==2,
+            "Missing real generation fixture captures")
+    return sorted(seen)
 
 def admission_evidence(data,head,target,run,attempt,branch):
     require(all(data.get(k)==v for k,v in {"candidate_sha":head,"target_sha":target,
@@ -250,16 +335,19 @@ def full(branch):
         require(os.environ.get("GITHUB_REF")=="refs/heads/"+branch and full_route(branch,os.environ.get("GITHUB_EVENT_NAME")),"Unexpected C full check route")
         target=scope(branch)["target"]
         outcomes(os.environ,("C_SCOPE","C_SELFTEST","C_RELEASE_REPORT","QC_LOCALIZATION","QC_QA_VOICE","QC_QA_TESTS"))
+        if branch==FRAME_BRANCH:
+            outcomes(os.environ,("C_FRAME_RECOVERY",))
         qc.ci(ROOT,report)
         plan=qc.policy(ROOT/qc.PLAN,report)
         if plan:
             expected=set(plan["android"])|{"com.velaelina.cards."+x for x in EXTRA_ANDROID}
-            require(len(expected)==57,"Mandatory CI75 Android plan mismatch")
             unit,android=extra_tests(branch,target,head)
+            expected=required_android(expected,android)
             for label in ("unit-online","unit-offline"):
                 qc.junit(ROOT/"qa-reports"/label,set(plan["unit"])|unit,report,label+" C")
             for profile in ("default","compact"):
-                qc.junit(ROOT/"qa-reports"/profile/"xml",expected|android,report,profile+" C")
+                qc.junit(ROOT/"qa-reports"/profile/"xml",expected,report,profile+" C")
+                verify_frame_evidence(ROOT/"qa-reports"/profile/"frame-evidence")
         overlay=ROOT/"qa-reports/voice-library"
         verify(ROOT/"app/src/main/audio_library",overlay,dictionary(ROOT/"docs/localization/MASTER_DICTIONARY.csv"))
         runtime,packed,pending=prepare(library=overlay,qa=True)
