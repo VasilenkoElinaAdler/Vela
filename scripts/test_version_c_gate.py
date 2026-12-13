@@ -200,4 +200,19 @@ class VersionCChecks(unittest.TestCase):
         changed["packages"]["C-01"]["revision"]=3
         vc.check_control_manifest(revoked,changed,base,[vc.SCOPES])
 
+    def test_full_report_producer_is_consumable_by_admission(self):
+        import version_c_gate as vc
+        head="b"*40;target="a"*40
+        report=qc.Report()
+        # This is the actual full() serializer, not a separately invented JSON.
+        result=vc.full_result(head,target,"8","2",vc.FOUNDATION,"PASS",report,{"comment_id":1})
+        actual=json.loads(json.dumps(result))
+        vc.admission_evidence(actual,head,target,"8","2",vc.FOUNDATION)
+        with self.assertRaises(ValueError):
+            vc.admission_evidence(actual,head,BASE,"8","2",vc.FOUNDATION)
+        report.add("fixture","D042","test","PASS","missing","Run required tests","BLOCKED")
+        blocked=vc.full_result(head,target,"8","2",vc.FOUNDATION,"PASS",report,{"comment_id":1})
+        with self.assertRaises(ValueError):
+            vc.admission_evidence(blocked,head,target,"8","2",vc.FOUNDATION)
+
 if __name__=="__main__":unittest.main()

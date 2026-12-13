@@ -232,6 +232,12 @@ def exact_review(head,branch,target):
     result=review_state([c for page in pages for c in page],head)
     result["pr"]=number
     return result
+def full_result(head,target,run,attempt,branch,technical,report,review_evidence):
+    return {"schema":1,"candidate_sha":head,"target_sha":target,"run_id":run,"run_attempt":attempt,"branch":branch,
+        "mode":"QA_REPORT_ONLY","technical":technical,"status":report.status,"findings":report.findings,"review":review_evidence,
+        "integration_acceptance":"REVIEW_AND_TECHNICAL_PASS_REQUIRES_INTEGRATOR" if branch!=C and report.status=="PASS" else "BLOCKED: separate exact integration review/acceptance required",
+        "delivery":"FORBIDDEN: no APK/AAB upload in C00","release":"BLOCKED: studio rights, actual device and D1/D2/D3 open"}
+
 def full(branch):
     report=qc.Report()
     head=git("rev-parse","HEAD")
@@ -270,10 +276,7 @@ def full(branch):
             review_evidence=exact_review(head,branch,target)
     except (OSError,ValueError,TypeError,KeyError,AttributeError,subprocess.CalledProcessError) as e:
         report.add("C_EVIDENCE","D042/C00-T04..09","candidate","complete matching evidence",str(e),"Resolve missing or failed evidence; no merge or delivery.","BLOCKED")
-    result={"schema":1,"candidate_sha":head,"run_id":run,"run_attempt":attempt,"branch":branch,
-        "mode":"QA_REPORT_ONLY","technical":technical,"status":report.status,"findings":report.findings,"review":review_evidence,
-        "integration_acceptance":"C00_REVIEW_AND_TECHNICAL_PASS_REQUIRES_INTEGRATOR" if branch!=C and report.status=="PASS" else "BLOCKED: separate exact integration review/acceptance required",
-        "delivery":"FORBIDDEN: no APK/AAB upload in C00","release":"BLOCKED: studio rights, actual device and D1/D2/D3 open"}
+    result=full_result(head,target,run,attempt,branch,technical,report,review_evidence)
     out=ROOT/"qa-reports/version-c-gate.json"
     out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
