@@ -70,7 +70,7 @@ class VersionCChecks(unittest.TestCase):
             for package in vc.PACKAGES.values()}}
         updated=copy.deepcopy(previous)
         updated["packages"]["C-01"]={"authorized":True,"revision":1,"decision":"DXXX",
-            "base_sha":current,"paths":["app/src/main/java/com/velaelina/cards/Example.kt"]}
+            "base_sha":current,"paths":["app/src/main/java/com/velaelina/cards/Example.kt",vc.marker_path("C-01")],"unit_tests":["example.Unit.testOne"],"android_tests":["example.Android.testOne"]}
         if change is not None: change(updated)
         def fake_git(*args):
             if args==("rev-parse","HEAD"): return candidate

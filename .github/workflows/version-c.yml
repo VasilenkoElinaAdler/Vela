@@ -17,7 +17,7 @@ permissions:
   actions: read
 jobs:
   full:
-    if: ${{ github.event_name == 'push' && (github.ref_name == 'development/version-c' || github.ref_name == 'feature/c00-foundation') }}
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -269,7 +269,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: version-c-full-reports
+          name: version-c-full-reports-${{ github.run_attempt }}
           path: |
             app/build/reports/androidTests/connected/
             app/build/reports/tests/testDebugUnitTest/
@@ -285,7 +285,7 @@ jobs:
             !qa-reports/voice-library/**/*.ogg
           if-no-files-found: warn
   fast:
-    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_name != 'development/version-c' && github.ref_name != 'feature/c00-foundation') }}
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

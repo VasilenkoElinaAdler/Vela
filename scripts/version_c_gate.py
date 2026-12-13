@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import re
+import tempfile
 import quality_gate as qc
 from qa_gate_041 import EXTRA_ANDROID, review_state, gh
 from qa_voice_041 import dictionary, verify
@@ -38,7 +40,8 @@ C00_PATHS=frozenset((
     "AGENTS.md","DEVELOPMENT_PROTOCOL.md","docs/DECISIONS.md","docs/STATUS.md",
     "docs/QA_GATE.md","docs/ACCEPTANCE_MATRIX.csv","docs/VERSION_C_CONTROL.md",
     SCOPES,"scripts/version_c_gate.py","scripts/test_version_c_gate.py",
-    ".github/workflows/version-c.yml",
+    ".github/workflows/version-c.yml",".github/workflows/version-c-admission.yml",
+    "scripts/version_c_recovery.py",
 ))
 def require(condition,message):
     if not condition: raise ValueError(message)
@@ -52,6 +55,25 @@ def check_paths(paths,allowed):
     require(bool(allowed),"No approved scope paths")
     extra=set(paths)-set(allowed)
     require(not extra,"Out of approved scope: "+", ".join(sorted(extra)))
+def full_route(branch,event):
+    return event=="push" and (branch in (FOUNDATION,C) or branch in PACKAGES or
+        (branch.startswith(CONTROL_PREFIX) and len(branch)>len(CONTROL_PREFIX)))
+
+def test_ids(record):
+    require(isinstance(record,dict),"Missing mandatory test registration")
+    lists=[]
+    for key in ("unit_tests","android_tests"):
+        ids=record.get(key)
+        require(isinstance(ids,list) and bool(ids) and all(isinstance(x,str) and
+            re.fullmatch(r"[A-Za-z0-9_$.]+\.[A-Za-z0-9_$]+",x) for x in ids),
+            "Exact mandatory test IDs required: "+key)
+        require(len(ids)==len(set(ids)),"Duplicate mandatory test IDs: "+key)
+        lists.append(set(ids))
+    return tuple(lists)
+
+def marker_path(package):
+    return "docs/quality/c-tests-"+package+".json"
+
 def package_scope(record):
     require(isinstance(record,dict) and record.get("authorized") is True,"Package has no approved implementation scope")
     require(isinstance(record.get("decision"),str) and record["decision"].strip(),"Missing Decision")
@@ -81,13 +103,20 @@ def check_control_manifest(previous,updated,current,paths):
     for package,record in updated["packages"].items():
         old=previous["packages"][package]
         if record==old: continue
-        base,_=package_scope(record)
+        require(type(record.get("authorized")) is bool,"Explicit authorization state required")
+        if record["authorized"] is False:
+            require(old.get("authorized") is True,"Only existing authorization may be revoked")
+            require(all(record.get(k)==old.get(k) for k in ("paths","unit_tests","android_tests")),
+                "Revocation must preserve registered tests and scope history")
+        base,allowed=package_scope(dict(record,authorized=True))
+        test_ids(record)
+        require(marker_path(package) in allowed,"Mandatory test marker must be an approved path")
         require(base==current,"Register authorization against exact current C HEAD")
         require(isinstance(old,dict),"Invalid previous package record")
         if old.get("authorized") is True:
             require(type(old.get("revision")) is int and record["revision"]>old["revision"],
                     "Changed authorization requires a new scope revision")
-        require(set(record)=={"authorized","revision","decision","base_sha","paths"},
+        require(set(record)=={"authorized","revision","decision","base_sha","paths","unit_tests","android_tests"},
                 "Unexpected authorization fields")
 def check_frozen():
     for ref,sha in FROZEN.items():
@@ -117,13 +146,71 @@ def scope(branch):
         require(ancestor(c_head,head),"Package must incorporate current C before review")
         # Never accept authorization supplied only by the candidate itself.
         manifest=json.loads(git("show",c_head+":"+SCOPES))
-        base,allowed=package_scope(manifest["packages"].get(PACKAGES[branch]))
+        record=manifest["packages"].get(PACKAGES[branch])
+        base,allowed=package_scope(record)
+        test_ids(record)
+        require(marker_path(PACKAGES[branch]) in allowed,"Mandatory test marker not authorized")
         require(ancestor(base,c_head),"Approved scope base not in C history")
         paths=git("diff","--name-only","--no-renames",c_head,head).splitlines()
         check_paths(paths,allowed)
     else:
         raise ValueError("Unexpected branch: "+branch)
     return {"head":head,"target":c_head,"branch":branch,"paths":paths}
+
+def extra_tests(branch,target,head):
+    registry=json.loads(git("show",head+":"+SCOPES)) if branch==FOUNDATION else json.loads(git("show",target+":"+SCOPES))
+    unit=set(); android=set()
+    files=set(git("ls-tree","-r","--name-only",head).splitlines())
+    base_files=set(git("ls-tree","-r","--name-only",target).splitlines())
+    for package,record in registry["packages"].items():
+        marker=marker_path(package)
+        active=PACKAGES.get(branch)==package
+        require(marker not in base_files or marker in files,"Landed mandatory marker removed: "+package)
+        if marker not in files:
+            require(not active,"Missing mandatory test marker: "+package)
+            continue
+        data=json.loads(git("show",head+":"+marker))
+        require(set(data)=={"unit_tests","android_tests"},"Invalid test marker schema")
+        u,a=test_ids(data);ru,ra=test_ids(record)
+        require(u<=ru and a<=ra,"Unregistered mandatory test IDs: "+package)
+        if active: require((u,a)==(ru,ra),"Incomplete active package test plan")
+        if marker in base_files:
+            bu,ba=test_ids(json.loads(git("show",target+":"+marker)))
+            require(bu<=u and ba<=a,"Previously mandatory test removed")
+        require(not (unit&u or android&a),"Duplicate mandatory ID across packages")
+        unit.update(u);android.update(a)
+    return unit,android
+
+def admission_evidence(data,head,target,run,attempt,branch):
+    require(all(data.get(k)==v for k,v in {"candidate_sha":head,"target_sha":target,
+        "run_id":run,"run_attempt":attempt,"branch":branch,"target_sha":target,"status":"PASS","technical":"PASS"}.items()),
+        "Missing, failed or stale full CI evidence")
+    require(isinstance(data.get("review"),dict) and data["review"].get("comment_id"),
+        "Independent review evidence missing")
+
+def admission(branch):
+    require(os.environ.get("GITHUB_EVENT_NAME")=="pull_request","Admission only on PR event")
+    scoped=scope(branch);head=scoped["head"];target=scoped["target"]
+    review=exact_review(head,branch,target)
+    runs=gh("-X","GET","repos/"+REPO+"/actions/workflows/version-c.yml/runs",
+        "-f","event=push","-f","head_sha="+head,"-f","branch="+branch,"-f","per_page=100")
+    matches=[r for r in runs["workflow_runs"] if r["head_sha"]==head and r["head_branch"]==branch and r["event"]=="push"]
+    require(bool(matches),"No matching full push run")
+    run=max(matches,key=lambda r:r["id"])
+    require(run["status"]=="completed" and run["conclusion"]=="success","Latest full push run not successful")
+    jobs=gh("repos/"+REPO+"/actions/runs/"+str(run["id"])+"/attempts/"+str(run["run_attempt"])+"/jobs")
+    full=[j for j in jobs["jobs"] if j["name"]=="full"]
+    require(len(full)==1 and full[0]["status"]=="completed" and full[0]["conclusion"]=="success",
+        "Full job missing, skipped or failed")
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(["gh","run","download",str(run["id"]),"--repo",REPO,"--name",
+            "version-c-full-reports-"+str(run["run_attempt"]),"--dir",tmp],check=True)
+        evidence=qc.load_json(Path(tmp)/"qa-reports/version-c-gate.json")
+        admission_evidence(evidence,head,target,str(run["id"]),str(run["run_attempt"]),branch)
+        require(evidence["review"]["comment_id"]==review["comment_id"],"Review evidence changed; rerun full")
+    exact_review(head,branch,target)
+    print(json.dumps({"status":"PASS","head":head,"target":target,"run":run["id"],"review":review},indent=2))
+    return 0
 def outcomes(env,keys):
     for key in keys:
         require(env.get(key)=="success",key+" not successful")
@@ -146,11 +233,12 @@ def full(branch):
     report=qc.Report()
     head=git("rev-parse","HEAD")
     review_evidence=None
+    target=None
     technical="BLOCKED"
     run=os.environ.get("GITHUB_RUN_ID")
     attempt=os.environ.get("GITHUB_RUN_ATTEMPT")
     try:
-        require(os.environ.get("GITHUB_REF")=="refs/heads/"+branch and branch in (FOUNDATION,C) and os.environ.get("GITHUB_EVENT_NAME")=="push","Unexpected C full check route")
+        require(os.environ.get("GITHUB_REF")=="refs/heads/"+branch and full_route(branch,os.environ.get("GITHUB_EVENT_NAME")),"Unexpected C full check route")
         target=scope(branch)["target"]
         outcomes(os.environ,("C_SCOPE","C_SELFTEST","C_RELEASE_REPORT","QC_LOCALIZATION","QC_QA_VOICE","QC_QA_TESTS"))
         qc.ci(ROOT,report)
@@ -158,8 +246,11 @@ def full(branch):
         if plan:
             expected=set(plan["android"])|{"com.velaelina.cards."+x for x in EXTRA_ANDROID}
             require(len(expected)==57,"Mandatory CI75 Android plan mismatch")
+            unit,android=extra_tests(branch,target,head)
+            for label in ("unit-online","unit-offline"):
+                qc.junit(ROOT/"qa-reports"/label,set(plan["unit"])|unit,report,label+" C")
             for profile in ("default","compact"):
-                qc.junit(ROOT/"qa-reports"/profile/"xml",expected,report,profile+" CI75")
+                qc.junit(ROOT/"qa-reports"/profile/"xml",expected|android,report,profile+" C")
         overlay=ROOT/"qa-reports/voice-library"
         verify(ROOT/"app/src/main/audio_library",overlay,dictionary(ROOT/"docs/localization/MASTER_DICTIONARY.csv"))
         runtime,packed,pending=prepare(library=overlay,qa=True)
@@ -172,13 +263,13 @@ def full(branch):
         else: raise ValueError("QA overlay accepted by release gate")
         release_report(qc.load_json(ROOT/"qa-reports/quality-gate.json"),head,run,attempt)
         technical=report.status
-        if branch==FOUNDATION:
+        if branch!=C:
             review_evidence=exact_review(head,branch,target)
     except (OSError,ValueError,TypeError,KeyError,AttributeError,subprocess.CalledProcessError) as e:
         report.add("C_EVIDENCE","D042/C00-T04..09","candidate","complete matching evidence",str(e),"Resolve missing or failed evidence; no merge or delivery.","BLOCKED")
     result={"schema":1,"candidate_sha":head,"run_id":run,"run_attempt":attempt,"branch":branch,
         "mode":"QA_REPORT_ONLY","technical":technical,"status":report.status,"findings":report.findings,"review":review_evidence,
-        "integration_acceptance":"C00_REVIEW_AND_TECHNICAL_PASS_REQUIRES_INTEGRATOR" if branch==FOUNDATION and report.status=="PASS" else "BLOCKED: separate exact integration review/acceptance required",
+        "integration_acceptance":"C00_REVIEW_AND_TECHNICAL_PASS_REQUIRES_INTEGRATOR" if branch!=C and report.status=="PASS" else "BLOCKED: separate exact integration review/acceptance required",
         "delivery":"FORBIDDEN: no APK/AAB upload in C00","release":"BLOCKED: studio rights, actual device and D1/D2/D3 open"}
     out=ROOT/"qa-reports/version-c-gate.json"
     out.parent.mkdir(parents=True,exist_ok=True)
@@ -187,10 +278,11 @@ def full(branch):
     return {"PASS":0,"FAIL":1,"BLOCKED":2}[report.status]
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("mode",choices=("scope","full"))
+    parser.add_argument("mode",choices=("scope","full","admission"))
     parser.add_argument("--branch",required=True)
     args=parser.parse_args()
     if args.mode=="full": return full(args.branch)
+    if args.mode=="admission": return admission(args.branch)
     out=ROOT/"qa-reports/version-c-scope.json"
     out.parent.mkdir(parents=True,exist_ok=True)
     try:
