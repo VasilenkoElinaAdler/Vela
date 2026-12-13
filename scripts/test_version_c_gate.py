@@ -106,4 +106,31 @@ class VersionCChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.control_trial(branch="feature/c01-ui")
 
+    def test_functional_full_route(self):
+        import version_c_gate as vc
+        for branch in vc.PACKAGES:
+            self.assertTrue(vc.full_route(branch,"push"))
+        self.assertTrue(vc.full_route("control/c-scope-c01-r1","push"))
+        self.assertFalse(vc.full_route("main","push"))
+        self.assertFalse(vc.full_route("feature/c01-ui","pull_request"))
+
+    def test_additional_test_registry_requires_exact_ids(self):
+        import version_c_gate as vc
+        record={"unit_tests":["example.Unit.testOne"],"android_tests":["example.Android.testOne"]}
+        self.assertEqual(vc.test_ids(record), (set(record["unit_tests"]),set(record["android_tests"])))
+        for bad in ({},dict(record,unit_tests=[]),dict(record,android_tests=["example.*"]),
+                    dict(record,unit_tests=["example.Unit.testOne"]*2)):
+            with self.assertRaises(ValueError):vc.test_ids(bad)
+
+    def test_admission_rejects_nonpass_or_stale_evidence(self):
+        import version_c_gate as vc
+        head="b"*40;target="a"*40
+        result={"candidate_sha":head,"target_sha":target,"run_id":"8","run_attempt":"2",
+                "branch":"feature/c01-ui","status":"PASS","technical":"PASS","review":{"comment_id":1}}
+        vc.admission_evidence(result,head,target,"8","2","feature/c01-ui")
+        for bad in (dict(result,status="BLOCKED"),dict(result,technical="FAIL"),
+                    dict(result,target_sha=BASE),dict(result,run_attempt="1"),
+                    dict(result,review=None),dict(result,candidate_sha=BASE)):
+            with self.assertRaises(ValueError):vc.admission_evidence(bad,head,target,"8","2","feature/c01-ui")
+
 if __name__=="__main__":unittest.main()
