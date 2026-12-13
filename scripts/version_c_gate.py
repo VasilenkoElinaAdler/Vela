@@ -25,6 +25,11 @@ FROZEN={
     "main":"4120f41193b0e22c118399ac813833c74267f7ea",
 }
 SCOPES="docs/quality/version-c-scopes.json"
+CONTROL_PREFIX="control/c-scope-"
+# Only the central integrator, with a recorded owner command and independent
+# PR review, may use this docs-only route. CI validates shape, not consent.
+CONTROL_PATHS=frozenset((SCOPES,"docs/DECISIONS.md","docs/STATUS.md",
+    "docs/VERSION_C_CONTROL.md","docs/QA_GATE.md","docs/ACCEPTANCE_MATRIX.csv"))
 PACKAGES={
     "feature/c01-ui":"C-01","feature/c02-menu":"C-02",
     "fix/c03-m05":"C-03","fix/c04-m04":"C-04","feature/c05-m06":"C-05",
@@ -50,7 +55,7 @@ def check_paths(paths,allowed):
 def package_scope(record):
     require(isinstance(record,dict) and record.get("authorized") is True,"Package has no approved implementation scope")
     require(isinstance(record.get("decision"),str) and record["decision"].strip(),"Missing Decision")
-    require(isinstance(record.get("revision"),int) and record["revision"]>0,"Missing scope revision")
+    require(type(record.get("revision")) is int and record["revision"]>0,"Missing scope revision")
     base=record.get("base_sha","")
     require(isinstance(base,str) and len(base)==40 and all(c in "0123456789abcdef" for c in base),"Missing exact approved base SHA")
     paths=record.get("paths")
@@ -60,6 +65,30 @@ def package_scope(record):
     require(not (set(paths)&(C00_PATHS-{"docs/ACCEPTANCE_MATRIX.csv"})),"Reserved control path")
     require(not any(p.startswith(".github/") or p.startswith("scripts/quality_gate") or p in ("app/build.gradle.kts","gradle/libs.versions.toml") for p in paths),"Reserved CI/signing/dependency path")
     return base,paths
+def check_control_manifest(previous,updated,current,paths):
+    # No authorization may be self-supplied by a functional candidate.
+    # A separate, reviewed control PR is the only registration route.
+    for manifest in (previous,updated):
+        require(isinstance(manifest,dict) and set(manifest)=={"schema","baseline","packages"},
+                "Invalid control manifest structure")
+        require(manifest["schema"]==1 and manifest["baseline"]==BASE,"C baseline or schema changed")
+        require(isinstance(manifest["packages"],dict) and set(manifest["packages"])==set(PACKAGES.values()),
+                "Control package IDs changed")
+    if previous==updated:
+        require(SCOPES not in paths,"Scope manifest change without a semantic change")
+        return
+    require(SCOPES in paths,"Authorization change missing from actual diff")
+    for package,record in updated["packages"].items():
+        old=previous["packages"][package]
+        if record==old: continue
+        base,_=package_scope(record)
+        require(base==current,"Register authorization against exact current C HEAD")
+        require(isinstance(old,dict),"Invalid previous package record")
+        if old.get("authorized") is True:
+            require(type(old.get("revision")) is int and record["revision"]>old["revision"],
+                    "Changed authorization requires a new scope revision")
+        require(set(record)=={"authorized","revision","decision","base_sha","paths"},
+                "Unexpected authorization fields")
 def check_frozen():
     for ref,sha in FROZEN.items():
         require(remote(ref)==sha,"Frozen ref changed: "+ref)
@@ -75,6 +104,15 @@ def scope(branch):
     elif branch==C:
         require(head==c_head,"C checkout does not match remote C")
         paths=[]  # Integrated C is reviewed separately; no package scope claim.
+    elif branch.startswith(CONTROL_PREFIX) and len(branch)>len(CONTROL_PREFIX):
+        require(c_head!=BASE and head!=c_head and ancestor(c_head,head),
+                "Control PR requires current integrated C base")
+        paths=git("diff","--name-only","--no-renames",c_head,head).splitlines()
+        require(bool(paths),"Empty control PR")
+        check_paths(paths,CONTROL_PATHS)
+        previous=json.loads(git("show",c_head+":"+SCOPES))
+        updated=json.loads(git("show",head+":"+SCOPES))
+        check_control_manifest(previous,updated,c_head,paths)
     elif branch in PACKAGES:
         require(ancestor(c_head,head),"Package must incorporate current C before review")
         # Never accept authorization supplied only by the candidate itself.
