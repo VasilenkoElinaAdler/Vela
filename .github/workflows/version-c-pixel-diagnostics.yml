@@ -1,4 +1,4 @@
-name: C00 rev3 pixel diagnostics (not admission)
+name: C00 rev4 frame diagnostics (not admission)
 on:
   push:
     branches: [diagnostic/c00-r3-pixels]
@@ -6,13 +6,14 @@ permissions:
   contents: read
 jobs:
   pixel-diagnostics:
-    name: pixel-diagnostics (${{ matrix.profile }})
+    name: frame-diagnostics (${{ matrix.profile }}, ${{ matrix.batch }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         profile: [default, compact]
+        batch: [targeted-a, targeted-b, full-a, full-b]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -23,10 +24,11 @@ jobs:
           python3 - <<'PY'
           import subprocess
           base="9d4909a821a674d0a8bc923214df11ec8c2c61a1"
-          expected={"app/src/androidTest/java/com/velaelina/cards/IntegrationMissionScreenTest.kt","app/src/androidTest/java/com/velaelina/cards/SharedHeaderTest.kt",".github/workflows/version-c-pixel-diagnostics.yml","scripts/run_c00_pixel_diagnostics.sh"}
+          expected={"app/src/androidTest/java/com/velaelina/cards/IntegrationMissionScreenTest.kt","app/src/androidTest/java/com/velaelina/cards/SharedHeaderTest.kt","app/src/androidTest/java/com/velaelina/cards/C00FrameCapture.kt","app/src/androidTest/java/com/velaelina/cards/C00FrameCaptureTest.kt",".github/workflows/version-c-pixel-diagnostics.yml","scripts/run_c00_pixel_diagnostics.sh"}
           def git(*args): return subprocess.check_output(["git",*args],text=True).strip()
           assert git("rev-parse","refs/remotes/origin/development/version-c")==base
           assert set(git("diff","--name-only",base,"HEAD").splitlines())==expected
+          subprocess.check_call(["git","merge-base","--is-ancestor","3d62a853bd093f3cbef4724538c95830b04551f2","HEAD"])
           assert git("rev-parse",base+":app/src/main")==git("rev-parse","HEAD:app/src/main")
           PY
           python3 -c 'import sys; sys.path.insert(0,"scripts"); import version_c_gate as v; v.check_frozen()'
@@ -91,11 +93,11 @@ jobs:
           force-avd-creation: true
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/run_c00_pixel_diagnostics.sh "${{ matrix.profile }}"
+          script: bash scripts/run_c00_pixel_diagnostics.sh "${{ matrix.profile }}" "${{ matrix.batch }}"
       - name: Upload diagnostics even on assertion failure
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: c00-r3-pixel-${{ matrix.profile }}-attempt-${{ github.run_attempt }}
+          name: c00-r4-frame-${{ matrix.profile }}-${{ matrix.batch }}-attempt-${{ github.run_attempt }}
           path: pixel-evidence/
           if-no-files-found: error

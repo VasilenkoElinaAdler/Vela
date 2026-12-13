@@ -25,11 +25,15 @@ class SharedHeaderTest {
     // rather than comparing two full-width Canvas containers.
     @Test fun HDR01_actualSymbolSpansMatchForEveryMissionSize() {
         val count = mutableIntStateOf(4)
+        val generations = listOf(4,6,7,8).associateWith { C00FrameCapture.nextToken() }
         rule.runOnIdle {
             rule.activity.setContent {
                 MaterialTheme(colorScheme = darkColorScheme(), typography = VelaTypography) {
-                    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
-                        MissionHeader({}, {}, GameProgress(), count.intValue)
+                    val total = count.intValue
+                    C00FrameCapture.MarkedContent(generations.getValue(total), bottom=true) {
+                        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
+                            MissionHeader({}, {}, GameProgress(), total)
+                        }
                     }
                 }
             }
@@ -39,9 +43,8 @@ class SharedHeaderTest {
             rule.waitForIdle()
             val heart = rule.onNodeWithTag("progress_hearts").assertIsDisplayed().fetchSemanticsNode()
             val star = rule.onNodeWithTag("progress_stars").assertIsDisplayed().fetchSemanticsNode()
-            val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-            automation.waitForIdle(300, 5000)
-            val bitmap = requireNotNull(automation.takeScreenshot())
+            val bitmap = C00FrameCapture.capture(rule,rule.activity,"hdr01-$total",
+                generations.getValue(total),mapOf("heart" to heart,"star" to star))
             try {
                 C00PixelEvidence.record(rule.activity, "hdr01-$total", bitmap,
                     mapOf("heart" to heart, "star" to star))

@@ -31,17 +31,21 @@ class IntegrationMissionScreenTest {
         val rudder = mutableFloatStateOf(0f)
         val target = mutableFloatStateOf(-25f)
         var wentHome = false
+        val generation = C00FrameCapture.nextToken()
         rule.runOnIdle {
             rule.activity.setSpanishPreviewContent {
                 MaterialTheme(colorScheme = darkColorScheme(), typography = VelaTypography) {
-                    SteeringScreen(heading.floatValue, rudder.floatValue, target.floatValue,
-                        onHome = { wentHome = true }, onMissions = {})
+                    C00FrameCapture.MarkedContent(generation) {
+                        SteeringScreen(heading.floatValue, rudder.floatValue, target.floatValue,
+                            onHome = { wentHome = true }, onMissions = {})
+                    }
                 }
             }
         }
         val field = rule.onNodeWithTag("m04_steering_field").performScrollTo().assertIsDisplayed()
         val bounds = field.fetchSemanticsNode()
-        capture("m04-steering.png") { bitmap ->
+        val captured = C00FrameCapture.capture(rule,rule.activity,"m04-steering",generation,mapOf("field" to bounds))
+        capture("m04-steering.png", captured) { bitmap ->
             // At neutral heading, this sample is inside the beige stern next to the tiller pivot.
             val scale = bounds.size.width / 767f
             val origin = bounds.positionInWindow
@@ -132,11 +136,13 @@ class IntegrationMissionScreenTest {
         stern.assertTextContains("TRASLUCHADA", substring = false).assertIsNotEnabled()
     }
 
-    private fun capture(name: String, inspect: (Bitmap) -> Unit = {}) {
-        rule.waitForIdle()
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        automation.waitForIdle(300, 5_000)
-        val bitmap = requireNotNull(automation.takeScreenshot())
+    private fun capture(name: String, captured: Bitmap? = null, inspect: (Bitmap) -> Unit = {}) {
+        val bitmap = captured ?: run {
+            rule.waitForIdle()
+            val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+            automation.waitForIdle(300, 5_000)
+            requireNotNull(automation.takeScreenshot())
+        }
         try {
             inspect(bitmap)
             rule.activity.openFileOutput(name, android.content.Context.MODE_PRIVATE).use { output ->
@@ -167,7 +173,8 @@ internal object C00PixelEvidence {
     }
 
     fun record(activity: MainActivity, name: String, bitmap: Bitmap,
-        nodes: Map<String, androidx.compose.ui.semantics.SemanticsNode>, sample: IntArray? = null) {
+        nodes: Map<String, androidx.compose.ui.semantics.SemanticsNode>, sample: IntArray? = null,
+        frame: org.json.JSONObject? = null) {
         if (!enabled()) return
         if (android.os.Build.VERSION.SDK_INT < 31) {
             android.util.Log.e("VelaC00Diag", "Diagnostic export requires API 31+")
@@ -197,6 +204,7 @@ internal object C00PixelEvidence {
                     .put("width", node.size.width).put("height", node.size.height))
             }
             metadata.put("nodes", nodeData)
+            if (frame != null) metadata.put("frame",frame)
             if (sample != null) {
                 val x = sample[0]; val y = sample[1]
                 metadata.put("sampleX", x).put("sampleY", y)

@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# VE-C-00 rev.3 diagnostic only. Original test assertions, profiles and 8m bound.
+# VE-C-00 rev.4 diagnostic only. Original test assertions, profiles and 8m bound.
 set -euo pipefail
 profile="$1"
+batch="$2"
 case "$profile" in default|compact) ;; *) exit 2;; esac
+case "$batch" in targeted-a|targeted-b|full-a|full-b) ;; *) exit 2;; esac
 out="pixel-evidence/$profile"
 mkdir -p "$out"
 ready=0
@@ -37,10 +39,14 @@ adb shell mkdir -p /data/local/tmp/vela-c00-diag
 
 classes='com.velaelina.cards.IntegrationMissionScreenTest#steeringRendersBothTargetSidesAndUsesSharedNavigation,com.velaelina.cards.SharedHeaderTest#HDR01_actualSymbolSpansMatchForEveryMissionSize'
 overall=0
-# Two targeted observations per profile, plus original full test ordering in
-# Compact where the failures occurred. These are diagnostics, not acceptance.
-modes=(targeted-1 targeted-2)
-if [[ "$profile" == compact ]]; then modes+=(full-context); fi
+# Five targeted and two complete original-suite observations per profile.
+case "$batch" in
+    targeted-a) modes=(targeted-1 targeted-2 targeted-3) ;;
+    targeted-b) modes=(targeted-4 targeted-5) ;;
+    full-a) modes=(full-context-1) ;;
+    full-b) modes=(full-context-2) ;;
+esac
+classes="$classes,com.velaelina.cards.C00FrameCaptureTest"
 for mode in "${modes[@]}"; do
     dest="$out/$mode"
     mkdir -p "$dest/screens"
@@ -50,7 +56,7 @@ for mode in "${modes[@]}"; do
     adb logcat -v threadtime > "$dest/logcat-live.txt" 2>&1 &
     pid=$!
     args=(-Pandroid.testInstrumentationRunnerArguments.velaC00PixelDiagnostics=true)
-    if [[ "$mode" != full-context ]]; then
+    if [[ "$mode" != full-context-* ]]; then
         args+=("-Pandroid.testInstrumentationRunnerArguments.class=$classes")
     fi
     rm -rf app/build/reports/androidTests/connected app/build/outputs/androidTest-results/connected
@@ -87,13 +93,22 @@ for png in sorted(screens.rglob("*.png")):
         assert data[:8]==b"\x89PNG\r\n\x1a\n"
         assert struct.unpack(">II",data[16:24])==(m["bitmapWidth"],m["bitmapHeight"])
         assert hashlib.sha256(data).hexdigest()==m["sha256"]
-        captures.append({"name":png.stem,"bytes":len(data),"sha256":m["sha256"]})
+        captures.append({"name":png.stem,"bytes":len(data),"sha256":m["sha256"],"frame":m.get("frame")})
     except Exception as e: errors.append(f"{png.name}: {e}")
 names={x["name"] for x in captures}
 if "m04-steering" not in names or "hdr01-4" not in names:
     errors.append("Required initial captures missing")
-if rc==0 and not {"hdr01-4","hdr01-6","hdr01-7","hdr01-8"}<=names:
-    errors.append("Successful test must include all four header captures")
+if rc==0:
+    indexed={x["name"]:x for x in captures}
+    for name in ("m04-steering","hdr01-4","hdr01-6","hdr01-7","hdr01-8"):
+        original=indexed.get(name)
+        frame=indexed.get(name+"-frame")
+        if not original or not frame or original["sha256"]!=frame["sha256"]:
+            errors.append("Missing or different inspected/identified frame: "+name)
+        elif not frame["frame"] or frame["frame"].get("matched") is not True or not 0<=frame["frame"].get("elapsedMs",-1)<5000:
+            errors.append("Invalid frame readiness: "+name)
+    if len([x for x in captures if x["name"].startswith("frame-fixture-") and x["name"].endswith("-frame")])!=2:
+        errors.append("Missing real marker fixture captures")
 cases={}
 for xml in (dest/"xml").rglob("TEST-*.xml"):
     for tc in ET.parse(xml).iter("testcase"):
@@ -103,10 +118,30 @@ for xml in (dest/"xml").rglob("TEST-*.xml"):
 expected={
 "com.velaelina.cards.IntegrationMissionScreenTest.steeringRendersBothTargetSidesAndUsesSharedNavigation",
 "com.velaelina.cards.SharedHeaderTest.HDR01_actualSymbolSpansMatchForEveryMissionSize"}
-if not expected<=cases.keys(): errors.append("Target test result missing")
-if mode!="full-context" and set(cases)!=expected: errors.append("Unexpected targeted test set")
-if mode=="full-context" and len(cases)!=57: errors.append("Full context missing mandatory records")
-if any(v!="PASS" for v in cases.values()) and rc==0: errors.append("Inconsistent Gradle exit")
+new_tests={"com.velaelina.cards.C00FrameCaptureTest."+name for name in (
+"FRAME01_rejectHomeEvenIfOraclePixelLooksCorrect","FRAME02_rejectPreviousHeaderGeneration",
+"FRAME03_badPixelOnMatchingFrameMustFailWithoutRetry","FRAME04_deadlineAndLateFrameFailClosed",
+"FRAME05_correctFrameAcceptedWithoutRetry","FRAME06_markerDoesNotMoveMeasuredNodeAndChangesWithGeneration")}
+expected |= new_tests
+if mode.startswith("full-context-"):
+    baseline=set(json.loads(Path("docs/quality/test-plan-039.json").read_text())["android"])
+    baseline |= {"com.velaelina.cards."+name for name in (
+        "AudioSettingsTest.QAV03_fourLanguageSequencesPlayAndCancelWithoutFallback",
+        "MissionAssetTest.QAV01_allFourLanguagesHaveAll29StableVoiceIds",
+        "LocaleHomeTest.A09_dialogs_follow_the_explicit_app_language",
+        "LocaleHomeTest.four_explicit_languages_on_home_and_catalogue",
+        "LocaleMissionUiTest.A08_RU_locked_M07_prerequisite_is_complete_and_fits",
+        "LocaleMissionUiTest.A08_long_M05_course_captions_fit_in_EN_and_FR",
+        "LocaleMissionUiTest.EN_all_seven_screens_fit","LocaleMissionUiTest.ES_all_seven_screens_fit",
+        "LocaleMissionUiTest.FR_all_seven_screens_fit","LocaleMissionUiTest.RU_all_seven_screens_fit",
+        "LocaleStorageTest.ES_legacy43_does_not_transfer_to_other_languages",
+        "LocaleStorageTest.attempts_and_losses_remain_independent_after_reopen",
+        "LocaleStorageTest.explicit_resource_locale_m06_has_approved_questions_and_answers",
+        "LocaleStorageTest.new_language_win_unlocks_globally_without_crediting_ES")}
+    if len(baseline)!=57: errors.append("Baseline inventory changed")
+    expected=baseline|new_tests
+if set(cases)!=expected: errors.append("Missing/unexpected test IDs: "+str(sorted(expected-set(cases)))+" / "+str(sorted(set(cases)-expected)))
+if any(v!="PASS" for v in cases.values()): errors.append("At least one failed/skipped test")
 report={"mode":mode,"gradle_exit":rc,"captures":captures,"cases":cases,"evidence_errors":errors,
         "acceptance":"DIAGNOSTIC_ONLY"}
 (dest/"diagnostic.json").write_text(json.dumps(report,indent=2)+"\n")
