@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.flow.first
 
 /** Rev.3 immutable playback: one yacht, two independent sail angles, two text choices.
  * Old persisted attempts use TackChangeField instead, with their original one-stage rule. */
@@ -38,19 +39,22 @@ internal fun M06Rev3Field(question:TackChangeExercise,model:M06ModelRev3,control
     val track=remember(model,case,mirrored){model.trajectory(case,mirrored)}
     val art=sailingArtwork()
     var playing by remember(task,marker.attemptId){mutableStateOf(false)}
+    var firstDraw by remember(task,marker.attemptId){mutableLongStateOf(-1L)}
+    var finalDraw by remember(task,marker.attemptId){mutableLongStateOf(-1L)}
     var played by remember(task,marker.attemptId){mutableStateOf(marker.observed || marker.generation>0)}
     var seconds by remember(task,marker.attemptId){mutableDoubleStateOf(if(marker.observed)track.duration else 0.0)}
     var pendingTap by remember(task,marker.attemptId,marker.revision,marker.generation){mutableStateOf(false)}
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     var foreground by remember(lifecycle){mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))}
     val availability=LocalAnswerAvailability.current
+    val latestAvailability by rememberUpdatedState(availability)
+    val latest by rememberUpdatedState(control)
     DisposableEffect(lifecycle,task,marker.attemptId) {
         val observer=LifecycleEventObserver{_,event->
-            if(event==Lifecycle.Event.ON_PAUSE) { foreground=false;playing=false;if(!marker.observed)seconds=0.0;availability(false) }
+            if(event==Lifecycle.Event.ON_PAUSE) { foreground=false;playing=false;if(!latest.state.observed)seconds=0.0;availability(false) }
             if(event==Lifecycle.Event.ON_RESUME) foreground=true
-        };lifecycle.addObserver(observer);onDispose{availability(false);lifecycle.removeObserver(observer)}
+        };lifecycle.addObserver(observer);onDispose{latestAvailability(false);lifecycle.removeObserver(observer)}
     }
-    val latest by rememberUpdatedState(control)
     val current=marker.taskId==task
     val ready=current && marker.observed && foreground && !playing && feedback==null && !pendingTap
     SideEffect{availability(ready)}
@@ -58,15 +62,21 @@ internal fun M06Rev3Field(question:TackChangeExercise,model:M06ModelRev3,control
         if(playing && foreground && current && !marker.observed) {
             val expected=marker
             seconds=0.0
+            fun visible()=foreground && playing && latest.state==expected &&
+                lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            snapshotFlow{firstDraw}.first{it==expected.generation}
+            if(!visible())return@LaunchedEffect
             val start=withFrameNanos{it}
             while(seconds<track.duration) {
                 val now=withFrameNanos{it}
+                if(!visible())return@LaunchedEffect
                 seconds=((now-start)/1_000_000_000.0).coerceIn(0.0,track.duration)
             }
-            // Submit completion only after a frame with the final pose; a stale generation cannot unlock.
+            // Never enable input before the final pose has actually been drawn.
+            snapshotFlow{finalDraw}.first{it==expected.generation}
             withFrameNanos{it}
             val complete=expected.finishObservation(expected.generation)
-            if(foreground && complete!=null && latest.state==expected)latest.observe(expected,complete)
+            if(visible() && complete!=null)latest.observe(expected,complete)
             playing=false
         }
     }
@@ -101,9 +111,14 @@ internal fun M06Rev3Field(question:TackChangeExercise,model:M06ModelRev3,control
             val pivot=Offset((180f+5.1f*f.x.toFloat())*scale,((if(tack)269f else 76f)-5.1f*f.y.toFloat())*scale)
             val ratio=.145f*scale
             drawSailingBoat(art,pose,pivot-Offset(513f*ratio,512.5f*ratio),ratio)
+            if(playing && foreground && current && !marker.observed &&
+                size.width>0f && size.height>0f && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                if(seconds==0.0 && firstDraw!=marker.generation)firstDraw=marker.generation
+                if(seconds>=track.duration && finalDraw!=marker.generation)finalDraw=marker.generation
+            }
         }
         Button(onClick={
-            if(!playing&&foreground&&current&&feedback==null) {
+            if(!playing&&foreground&&current&&feedback==null&&lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                 val start=marker.beginObservation()
                 if(control.observe(marker,start)){availability(false);played=true;seconds=0.0;playing=true}
             }
@@ -118,7 +133,7 @@ internal fun M06Rev3Field(question:TackChangeExercise,model:M06ModelRev3,control
                 for(i in choices.indices){
                     val selected=feedback!=null&&kotlin.math.abs(feedback.x-(i+.5f)/2f)<.01f
                     val ink=if(!selected)VelaPalette.Lilac else if(feedback?.correct==true)VelaPalette.Correct else VelaPalette.Incorrect
-                    OutlinedButton(onClick={if(ready){pendingTap=true;onAnswer(i==correctIndex,(i+.5f)/2f,.5f)}},enabled=ready,
+                    OutlinedButton(onClick={if(ready&&lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){pendingTap=true;onAnswer(i==correctIndex,(i+.5f)/2f,.5f)}},enabled=ready,
                         modifier=Modifier.weight(1f).heightIn(min=64.dp).testTag(tags[i]).semantics{contentDescription=labels[i]},
                         border=BorderStroke(1.5.dp,ink),shape=RoundedCornerShape(14.dp),contentPadding=PaddingValues(4.dp)) {
                         VelaMeasuredText(lines[i],color=VelaPalette.Gold,fontSize=font,textAlign=TextAlign.Center)
