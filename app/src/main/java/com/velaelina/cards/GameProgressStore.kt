@@ -152,6 +152,20 @@ internal class GameProgressStore(private val prefs: SharedPreferences, private v
         return order
     }
 
+    private fun m06MarkerKey(mission:TrainingMission<*>) = key("training_m06_state_v1",mission)
+    private fun storedM06(mission:TrainingMission<*>):M06AttemptState? =
+        if(mission !is M06Mission) null else prefs.getString(m06MarkerKey(mission),null)?.let(M06AttemptState::decode)
+
+    /** A valid marker from a reverted build is retained but cannot affect another attempt/revision. */
+    private fun restoredM06(mission:TrainingMission<*>,id:String?,revision:Int,task:String?):M06AttemptState? {
+        val marker=storedM06(mission) ?: return null
+        if(marker.attemptId!=id) return null
+        require(marker.revision<=revision) { "M06 marker ahead of attempt" }
+        if(marker.revision!=revision) return null // old engine accepted an answer after rollback
+        require(marker.taskId==task) { "M06 marker task mismatch" }
+        return marker
+    }
+
     private fun <Q : Any> previousOrder(mission: TrainingMission<Q>): List<Q> =
         readOrder("training_order_v4", mission, strict = false)
             .ifEmpty { readOrder("parts_order_v1", mission, strict = false) }
@@ -193,6 +207,7 @@ internal class GameProgressStore(private val prefs: SharedPreferences, private v
         val state = TrainingAttempt(
             mission, order, progress, index = cursor,
             attemptId = attemptId ?: UUID.randomUUID().toString(), revision = revision.coerceAtLeast(0),
+            m06 = restoredM06(mission,attemptId,revision,order.getOrNull(cursor)?.let(mission::taskId)),
         )
         if (schema(mission) != 5 || recoverInterruptedTiming && progress.timingOpen) {
             val recovered = state.copy(progress = progress.copy(
@@ -214,10 +229,13 @@ internal class GameProgressStore(private val prefs: SharedPreferences, private v
             GameRules.result(score(mission), it.progress.copy(outcome = AttemptOutcome.LOSS), best(mission), null)
         }
         val progress = GameRules.newAttempt(prior).copy(totalScore = totalScore() + (abandoned?.delta ?: 0))
-        val state = TrainingAttempt(
-            mission, mission.newOrder(previousOrder(mission)), progress,
-            attemptId = UUID.randomUUID().toString(),
-        )
+        val order=mission.newOrder(previousOrder(mission))
+        val id=UUID.randomUUID().toString()
+        val marker=if(mission.storageKey=="m06") {
+            val last=if(replaceUnreadable) runCatching { storedM06(mission) }.getOrNull() else storedM06(mission)
+            M06AttemptState.newAttempt(id,mission.taskId(order.first()),last?.flipped)
+        } else null
+        val state = TrainingAttempt(mission,order,progress,attemptId=id,m06=marker)
         check(saveAttempt(state, mission, abandoned)) { "Unable to persist attempt" }
         state
     }
@@ -252,6 +270,26 @@ internal class GameProgressStore(private val prefs: SharedPreferences, private v
             .putInt(key("training_revision_v4", mission), state.revision)
             .putString(key("training_order_v4", mission), order)
             .putInt(key("training_cursor_v4", mission), cursor)
+        state.m06?.let { marker ->
+            require(mission.storageKey=="m06" && marker.matches(id,state.revision,state.questions.getOrNull(cursor)?.let(mission::taskId)))
+            val old=prefs.all[m06MarkerKey(mission)]
+            // Preserve a prior extension, including a stale rollback marker or malformed value, on explicit replacement.
+            if(old!=null) {
+                val previous=(old as? String)?.let { runCatching { M06AttemptState.decode(it) }.getOrNull() }
+                if(previous==null || previous.attemptId!=marker.attemptId) {
+                    val retired=key("training_m06_retired_v1_"+(previous?.attemptId?:UUID.randomUUID().toString()),mission)
+                    when(old) {
+                        is String -> update.putString(retired,old)
+                        is Int -> update.putInt(retired,old)
+                        is Long -> update.putLong(retired,old)
+                        is Boolean -> update.putBoolean(retired,old)
+                        is Float -> update.putFloat(retired,old)
+                        is Set<*> -> update.putStringSet(retired,old.filterIsInstance<String>().toSet())
+                    }
+                }
+            }
+            update.putString(m06MarkerKey(mission),marker.encode())
+        }
         if (applied != null) {
             update.putInt(scoreKey(mission), applied.score)
             update.putString(key("training_last_outcome_v5", mission), applied.outcome.name)
@@ -282,6 +320,20 @@ internal class GameProgressStore(private val prefs: SharedPreferences, private v
             persisted.stars != previous.progress.stars || persisted.taskHadError != previous.progress.taskHadError
         ) return@synchronized null
         if (persisted.outcome != null) return@synchronized null
+        if(mission.storageKey=="m06") {
+            val marker=restoredM06(mission,previous.attemptId,previous.revision,previous.current?.let(mission::taskId))
+            if(marker!=previous.m06) return@synchronized null
+            if(marker!=null) {
+                if(!marker.observed) return@synchronized null
+                val expected=when {
+                    next.feedback==null && marker.stage==1 -> marker.acceptFirst()
+                    next.feedback?.correct==false -> marker.wrong()
+                    next.feedback?.correct==true -> marker.finishTask(next.questions.getOrNull(next.progress.completed.size)?.let(mission::taskId))
+                    else -> return@synchronized null
+                }
+                if(next.m06!=expected) return@synchronized null
+            } else if(next.m06!=null) return@synchronized null
+        }
         val result = next.progress.outcome?.let {
             GameRules.result(score(mission), next.progress, best(mission), next.progress.activeMillis)
         }
@@ -289,6 +341,20 @@ internal class GameProgressStore(private val prefs: SharedPreferences, private v
             result = result, totalScore = totalScore() + (result?.delta ?: 0), timingOpen = false,
         ))
         accepted.takeIf { saveAttempt(it, mission, result) }
+    }
+
+    /** Observation changes do not count as accepted answers. Compare the entire generation marker
+     * under the same preference lock so a stale animation cannot unlock a later question. */
+    fun <Q:Any> commitM06Observation(previous:TrainingAttempt<Q>,next:M06AttemptState,
+        mission:TrainingMission<Q>):Boolean = synchronized(prefs) {
+        val marker=previous.m06 ?: return@synchronized false
+        if(mission.storageKey!="m06" || previous.done || previous.feedback!=null ||
+            string(key("training_attempt_id_v4",mission))!=previous.attemptId ||
+            int(key("training_revision_v4",mission),-1)!=previous.revision ||
+            outcome(key("training_outcome_v5",mission))!=null ||
+            storedM06(mission)!=marker || !marker.matches(previous.attemptId,previous.revision,previous.current?.let(mission::taskId))) return@synchronized false
+        if(next!=marker.beginObservation() && next!=marker.finishObservation(marker.generation))return@synchronized false
+        persist(prefs.edit().putString(m06MarkerKey(mission),next.encode()))
     }
 
     fun <Q : Any> saveTiming(state: TrainingAttempt<Q>, mission: TrainingMission<Q>): Boolean = synchronized(prefs) {
