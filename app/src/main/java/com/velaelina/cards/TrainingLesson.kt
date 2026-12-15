@@ -71,6 +71,7 @@ internal fun <Q : Any> TrainingLesson(
         Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             MissionHeader(onHome, onMissions)
+            Column(Modifier.fillMaxWidth().missionOuterFrame(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             VelaFitText(stringResource(mission.titleRes), color = VelaPalette.Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold, plannedLines = plannedMissionTitle(mission.titleRes))
             VelaFitText(stringResource(if (assetsReady) R.string.save_error else R.string.parts_asset_error),
                 plannedLines = stringResource(if (assetsReady) R.string.layout_save_error else R.string.layout_parts_asset_error))
@@ -82,6 +83,7 @@ internal fun <Q : Any> TrainingLesson(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("restart_unreadable_attempt")) {
                     VelaFitText(stringResource(R.string.parts_restart))
                 }
+            }
             }
         }
         if (confirmRestart) {
@@ -222,7 +224,7 @@ internal fun <Q : Any> TrainingLesson(
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        MissionHeader(onHome, onMissions, state.progress, mission.required.size,
+        MissionHeader(onHome, onMissions, state.progress, mission.required.size, mission = mission,
             pulseListen = voiceAttention && listen!=null,
             onListen = listen?.let { ids -> {
                 voiceAttention=false
@@ -238,7 +240,7 @@ internal fun <Q : Any> TrainingLesson(
             val minBody = if (innerScroll) maxHeight else ((if (compactChoiceLayout) 260f else 500f) * maxOf(1f, fontScale)).dp
             val scroll = if (!innerScroll && maxHeight < minBody) Modifier.verticalScroll(rememberScrollState()) else Modifier
             Column(Modifier.fillMaxWidth().then(scroll).height(maxOf(maxHeight, minBody))
-                .then(if (compactChoiceLayout) Modifier else Modifier.border(3.dp, VelaPalette.Pink))
+                .missionOuterFrame()
                 .padding(horizontal = if (compactChoiceLayout) 4.dp else 12.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 val body = Modifier.weight(1f).fillMaxWidth()

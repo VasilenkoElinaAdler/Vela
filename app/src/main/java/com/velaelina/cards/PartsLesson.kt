@@ -132,7 +132,7 @@ private fun PartsField(
         val width = minOf(maxWidth, maxHeight * mission.aspectRatio)
         val shape = RoundedCornerShape(18.dp)
         val sideStyle = if (mission == PartsMission.SIDE) {
-            Modifier.background(VelaPalette.Purple).border(2.dp, VelaPalette.Muted, shape)
+            Modifier.background(VelaPalette.Purple).missionInnerFrame()
         } else Modifier
         Box(Modifier.width(width).aspectRatio(mission.aspectRatio).clip(shape).then(sideStyle)
             .testTag("parts_field").pointerInput(question, feedback) {

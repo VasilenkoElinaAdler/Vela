@@ -50,14 +50,14 @@ internal fun SteeringScreen(
         Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        MissionHeader(onHome, onMissions, GameProgress(), taskCount = 4)
+        MissionHeader(onHome, onMissions, GameProgress(), taskCount = 4, mission=M04Mission)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val headerSpace = (91f * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp
             val fieldWidth = ((maxHeight - headerSpace).coerceAtLeast(220.dp) * (767f / 1014f))
                 .coerceAtMost(400.dp)
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                    .border(3.dp, VelaPalette.Pink).padding(12.dp),
+                    .missionOuterFrame().padding(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
@@ -75,7 +75,7 @@ internal fun SteeringField(heading: Float, rudder: Float, targetHeading: Float, 
     val target = ImageBitmap.imageResource(R.drawable.m04_02_target)
     val hull = ImageBitmap.imageResource(R.drawable.m04_03_hull)
     val blade = ImageBitmap.imageResource(R.drawable.m04_04_rudder)
-    Canvas(modifier.aspectRatio(767f / 1014f).testTag("m04_steering_field")) {
+    Canvas(modifier.aspectRatio(767f / 1014f).missionInnerFrame().testTag("m04_steering_field")) {
         // The entire scene uses the handover's logical coordinate system.
         val ratio = size.width / 767f
         scale(ratio, ratio, Offset.Zero) {
