@@ -4,6 +4,14 @@ import android.content.Context
 import android.content.SharedPreferences
 import java.util.UUID
 
+/** One read projection; no new persisted score or locale namespace. */
+internal data class HomeScoreSnapshot(val perLocale: Map<AppLanguage, Int?>) {
+    val global: Int? get() {
+        val values = AppLanguage.entries.map { perLocale[it] ?: return null }
+        return values.sum()
+    }
+}
+
 /** v5 extends the v4 ordered snapshot with current scores and independent completion records. */
 internal class GameProgressStore(private val prefs: SharedPreferences, private val registry: MissionSet, val language: AppLanguage = AppLanguage.ES) {
     constructor(context: Context, language: AppLanguage = AppLanguage.ES) : this(context.getSharedPreferences("vela_progress",Context.MODE_PRIVATE), MissionRegistry, language)
@@ -54,6 +62,11 @@ internal class GameProgressStore(private val prefs: SharedPreferences, private v
     fun totalScore(): Int = synchronized(prefs) {
         ensureMigration()
         registry.missions.sumOf(::score)
+    }
+    fun homeScores(): HomeScoreSnapshot = synchronized(prefs) {
+        HomeScoreSnapshot(AppLanguage.entries.associateWith { locale ->
+            runCatching { GameProgressStore(prefs, registry, locale).totalScore() }.getOrNull()
+        })
     }
     fun earnedTaskIds(): Set<String> = synchronized(prefs) {
         ensureMigration()

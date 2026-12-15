@@ -20,9 +20,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Approved grid only. Preserve existing artwork/title/settings until their full layout is agreed. */
+/** Approved language grid, using the same read snapshot as the global HOME total. */
 @Composable
-internal fun HomeLanguageGrid(context: Context, active: AppLanguage, onSelect: (AppLanguage) -> Unit) {
+internal fun HomeLanguageGrid(context: Context, active: AppLanguage, onSelect: (AppLanguage) -> Unit,
+    scores: HomeScoreSnapshot = GameProgressStore(context, active).homeScores()) {
     val preview = AppLanguage.developmentPreview(context)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AppLanguage.entries.chunked(2).forEach { pair ->
@@ -30,7 +31,7 @@ internal fun HomeLanguageGrid(context: Context, active: AppLanguage, onSelect: (
                 pair.forEach { language ->
                     val selected = language == active
                     val enabled = preview || language == AppLanguage.ES
-                    val score = runCatching { GameProgressStore(context, language).totalScore() }.getOrNull()
+                    val score = scores.perLocale[language]
                     val label = stringResource(language.labelRes)
                     val progress = score?.let { stringResource(R.string.mission_permanent, it, MissionRegistry.taskIds.size) }
                     val ink = if (selected) VelaPalette.Night else Color.White
