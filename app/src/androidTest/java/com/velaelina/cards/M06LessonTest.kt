@@ -34,18 +34,22 @@ class M06LessonTest {
 
         fun node(choice:WindCrossing)=rule.onNodeWithTag("m06_choice_"+choice.name.lowercase())
         fun watch() {
-            WindCrossing.entries.forEach{node(it).assertIsNotEnabled()}
+            val state=store.resumeAttempt(mission)
+            if(state.m06!!.stage==1)WindCrossing.entries.forEach{node(it).assertIsNotEnabled()}
+            else repeat(2){rule.onNodeWithTag("m06_quality_$it").assertIsNotEnabled()}
             rule.onNodeWithTag("m06_play").performScrollTo().assertIsDisplayed().performClick()
-            rule.mainClock.advanceTimeBy(3800L)
+            rule.mainClock.advanceTimeBy(if(state.current?.number==2)21000L else 11000L)
             rule.waitForIdle()
         }
-        fun answer(choice:WindCrossing) {
+        fun answerTag(tag:String) {
             val before=store.resumeAttempt(mission).revision
-            node(choice).performScrollTo().assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+            rule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
             rule.waitUntil(5000){store.resumeAttempt(mission).revision==before+1}
             rule.mainClock.advanceTimeBy(2500L)
             rule.waitForIdle()
         }
+        fun answer(choice:WindCrossing)=answerTag("m06_choice_"+choice.name.lowercase())
+        fun quality(q:TackChangeExercise)=answerTag("m06_quality_"+if(q.number==2||q.number==4)"1" else "0")
         watch()
         rule.onNodeWithText("¿Trasluchada o virada?").assertExists()
         rule.onNodeWithText("VIRADA").assertExists()
@@ -57,7 +61,7 @@ class M06LessonTest {
         fitted.forEach { assertTrue("Unexpected text wrap/clip: " + it.config, it.config[VelaTextFits]) }
         val before=store.load(mission)
         rule.onNodeWithTag("m06_play").performScrollTo().assertIsDisplayed().performClick()
-        rule.mainClock.advanceTimeBy(3800L)
+        rule.mainClock.advanceTimeBy(if(first.current?.number==2)21000L else 11000L)
         rule.waitForIdle()
         val afterReplay = store.load(mission)
         assertEquals(before.lives, afterReplay.lives)
@@ -69,18 +73,23 @@ class M06LessonTest {
         assertEquals(2,store.load(mission).lives)
         assertTrue(store.load(mission).completed.isEmpty())
         watch();answer(first.questions[0].crossing)
-        assertEquals(setOf(mission.taskId(first.questions[0])),store.load(mission).completed)
+        assertTrue(store.load(mission).completed.isEmpty())
+        assertEquals(2,store.resumeAttempt(mission).m06!!.stage)
+        assertEquals(0,store.load(mission).stars)
         assertEquals(prior,store.load(mission).earned)
         rule.activityRule.scenario.recreate()
         val restored=store.resumeAttempt(mission)
         assertEquals(first.attemptId,restored.attemptId)
         assertEquals(first.questions,restored.questions)
-        assertEquals(1,restored.index)
+        assertEquals(0,restored.index)
+        assertEquals(2,restored.m06!!.stage)
         assertEquals(2,restored.lives)
+        quality(first.questions[0])
+        assertEquals(setOf(mission.taskId(first.questions[0])),store.load(mission).completed)
         rule.onNodeWithTag("mission_home").performClick()
         rule.onNodeWithTag("home_play").performScrollTo().performClick()
         rule.onNodeWithTag("mission_m06").performScrollTo().performClick()
-        for(q in first.questions.drop(1)){watch();answer(q.crossing)}
+        for(q in first.questions.drop(1)){watch();answer(q.crossing);quality(q)}
         val won=store.load(mission)
         assertEquals(3,won.stars)
         assertEquals(prior+mission.required,won.earned)
@@ -88,7 +97,8 @@ class M06LessonTest {
         rule.onNodeWithText("Jugar otra vez").performScrollTo().performClick()
         val replay=store.resumeAttempt(mission)
         assertNotEquals(first.attemptId,replay.attemptId)
-        for(q in replay.questions){watch();answer(q.crossing)}
+        assertNotEquals(first.m06!!.flipped,replay.m06!!.flipped)
+        for(q in replay.questions){watch();answer(q.crossing);quality(q)}
         rule.onNodeWithText("Estrellas de la misión: 4 (+1)").performScrollTo().assertIsDisplayed()
         assertEquals(won.earned,store.load(mission).earned)
         assertEquals(37,store.load(mission).permanentStars)
