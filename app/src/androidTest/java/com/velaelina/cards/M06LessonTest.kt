@@ -52,6 +52,7 @@ class M06LessonTest {
             rule.waitUntil(5000){store.resumeAttempt(mission).revision==before+1}
             rule.mainClock.advanceTimeBy(2500L)
             rule.waitForIdle()
+            awaitAnswerFeedback()
         }
         fun answer(choice:WindCrossing)=answerTag("m06_choice_"+choice.name.lowercase())
         fun quality(q:TackChangeExercise)=answerTag("m06_quality_"+if(q.number==2||q.number==4)"1" else "0")
@@ -173,6 +174,19 @@ class M06LessonTest {
         rule.waitUntil(5000){state().revision==before+1}
         rule.mainClock.advanceTimeBy(3000L)
         rule.waitForIdle()
+        awaitAnswerFeedback()
+    }
+
+    // The durable marker can advance before the visible reaction/explanation
+    // and audio have finished. Await the actual enabled playback or terminal
+    // screen, rather than assuming a fixed animation delay settled the UI.
+    private fun awaitAnswerFeedback() {
+        rule.waitUntil(12000) {
+            if(store().load(mission).outcome!=null)
+                rule.onAllNodesWithTag("terminal_missions").fetchSemanticsNodes().isNotEmpty()
+            else
+                rule.onAllNodes(hasTestTag("m06_play") and isEnabled()).fetchSemanticsNodes().size==1
+        }
     }
 
     @Test fun twoStageObservationAndErrorGateAllCases() {
@@ -202,9 +216,12 @@ class M06LessonTest {
             }
             choose(correctQuality(q))
             assertTrue(store().load(mission).completed.contains(mission.taskId(q)))
+            // A clean subsequent task restores one heart under the retained
+            // common GameRules, while the task containing an error does not.
+            assertEquals(if(index==0)2 else 3,store().load(mission).lives)
         }
         assertEquals(3,store().score(mission))
-        assertEquals(2,store().load(mission).lives)
+        assertEquals(3,store().load(mission).lives)
         assertEquals(mission.required,store().load(mission).completed)
     }
 
@@ -242,7 +259,17 @@ class M06LessonTest {
                         exportFrame(key+"-middle")
                         rule.mainClock.advanceTimeBy(duration(q)/2+1000L)
                         rule.waitForIdle()
-                        assertTrue(state().m06!!.observed)
+                        // Virtual time advancement need not present every frame.
+                        // Allow the production final-draw acknowledgement and
+                        // its following frame to run, without accepting early
+                        // observations or extending the approved trajectory.
+                        repeat(8) {
+                            if(!state().m06!!.observed) {
+                                rule.mainClock.advanceTimeByFrame()
+                                rule.waitForIdle()
+                            }
+                        }
+                        assertTrue("final drawn observation persisted "+key,state().m06!!.observed)
                         val end=field.captureToImage().asAndroidBitmap()
                         try {
                             assertFalse("initial/final "+key,initial.sameAs(end))
