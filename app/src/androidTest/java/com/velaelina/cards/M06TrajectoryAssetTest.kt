@@ -7,7 +7,7 @@ import java.security.MessageDigest
 
 class M06TrajectoryAssetTest {
     @Test fun approvedExactEightTrajectoriesAndMirrorOracle() {
-        val bytes=InstrumentationRegistry.getInstrumentation().targetContext.assets.open("missions/m06/trajectories_rev3.csv").use { it.readBytes() }
+        val bytes=InstrumentationRegistry.getInstrumentation().targetContext.resources.openRawResource(R.raw.m06_trajectories_rev3).use { it.readBytes() }
         val hash=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
         assertEquals("8f05bcbab0375204eed7650c56c7143fdae8190011a2caabb04a8e85853839f6",hash)
         val model=M06ModelRev3.read(bytes.inputStream().bufferedReader())

@@ -13,7 +13,7 @@ internal fun M06Lesson(
     val context=LocalContext.current.applicationContext
     var reload by remember { mutableIntStateOf(0) }
     val reactions=remember(context,reload){runCatching{readSharedReactionArt(context)}.getOrNull()}
-    val model=remember(context,reload){runCatching { context.assets.open(M06ModelRev3.ASSET).reader().use(M06ModelRev3::read) }.getOrNull()}
+    val model=remember(context,reload){runCatching { context.resources.openRawResource(R.raw.m06_trajectories_rev3).reader().use(M06ModelRev3::read) }.getOrNull()}
     key(reload) {
         TrainingLesson(mission,store,audio,onHome,onMissions,onNext,onReload={reload++},
             fresh=fresh,onFreshStarted=onFreshStarted,assetsReady=reactions!=null && model!=null,

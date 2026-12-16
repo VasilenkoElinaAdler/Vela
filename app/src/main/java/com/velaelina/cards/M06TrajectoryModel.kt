@@ -41,7 +41,6 @@ internal class M06Trajectory(private val samples: List<M06Frame>) {
 internal class M06ModelRev3 private constructor(private val tracks: Map<Pair<String,Boolean>,M06Trajectory>) {
     fun trajectory(case:String,mirror:Boolean):M06Trajectory = requireNotNull(tracks[case to mirror])
     companion object {
-        const val ASSET="missions/m06/trajectories_rev3.csv"
         private const val HEADER="case,mirror,t,h,r,opening,jib,boom_rate,jib_rate,u,x,y,awa,aws,q,drive,drag,target,tension,torque_yaw,boom_energy_index"
         private val counts=mapOf("tack" to 501,"tack_loss" to 1001,"controlled" to 501,"loose" to 501)
         fun read(source:Reader):M06ModelRev3 = source.buffered().useLines { lines ->
