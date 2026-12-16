@@ -3,6 +3,10 @@ package com.velaelina.cards
 import android.content.Context
 import android.graphics.Color
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.test.platform.app.InstrumentationRegistry
@@ -250,5 +254,114 @@ class C03M05GeometryTest {
         assertEquals(before.attemptId,after.attemptId)
         assertEquals(before.questions,after.questions)
         assertEquals(before.revision,after.revision)
+    }
+
+    // Independent transform of the original immutable PNGs. Do not query
+    // SailingPose or the running animation for the expected geometry.
+    private val sourceLayers by lazy {
+        listOf(R.drawable.m05_hull,R.drawable.m05_main,R.drawable.m05_jib).map {
+            requireNotNull(BitmapFactory.decodeResource(context.resources,it,
+                BitmapFactory.Options().apply { inScaled=false }))
+        }
+    }
+
+    private fun projected(width:Int,height:Int,heading:Float,opening:Float?,mirror:Boolean):Bitmap {
+        val bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
+        val canvas=Canvas(bitmap)
+        val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        canvas.scale(width/1026f,height/1026f)
+        if(mirror) canvas.scale(-1f,1f,513f,512.5f)
+        canvas.rotate(heading,513f,512.5f)
+        canvas.drawBitmap(sourceLayers[0],0f,0f,paint)
+        if(opening!=null) {
+            canvas.save()
+            canvas.rotate(-opening-28.17244f,512.96166f,493.91599f)
+            canvas.drawBitmap(sourceLayers[1],0f,0f,paint)
+            canvas.restore()
+            canvas.save()
+            canvas.rotate(-opening+44.47755f,513.07509f,334.45563f)
+            canvas.drawBitmap(sourceLayers[2],0f,0f,paint)
+            canvas.restore()
+        }
+        return bitmap
+    }
+
+    private fun similarColor(a:Int,b:Int)=abs(Color.red(a)-Color.red(b))<=24 &&
+        abs(Color.green(a)-Color.green(b))<=24 && abs(Color.blue(a)-Color.blue(b))<=24
+
+    private fun matchesPose(actual:Bitmap,heading:Float,opening:Float?,mirror:Boolean):Boolean {
+        val expected=projected(actual.width,actual.height,heading,opening,mirror)
+        try {
+            var checked=0
+            var matched=0
+            // Compare stable opaque interior pixels, not antialias edges.
+            // One native pixel of raster sampling tolerance; fixed before CI.
+            for(y in 1 until expected.height-1 step 2) for(x in 1 until expected.width-1 step 2) {
+                val p=expected.getPixel(x,y)
+                if(Color.alpha(p)<250) continue
+                if((-1..1).any { dy -> (-1..1).any { dx ->
+                    val q=expected.getPixel(x+dx,y+dy)
+                    Color.alpha(q)<250 || !similarColor(p,q)
+                } }) continue
+                checked++
+                if((-1..1).any { dy -> (-1..1).any { dx -> similarColor(p,actual.getPixel(x+dx,y+dy)) } }) matched++
+            }
+            return checked>20 && matched.toDouble()/checked>=.98
+        } finally { expected.recycle() }
+    }
+
+    private fun boatFrame(role:String)=upper(role).captureToImage().asAndroidBitmap()
+
+    @Test fun correctAnswerAnimationAndPivots() {
+        // Both long transitions, independent fixed oracle from approved rows 05/06.
+        for((id,start,end) in listOf(Triple("05",135f,45f),Triple("06",45f,135f))) {
+            open(id,true)
+            val mirror=id=="06"
+            val a0=if(mirror)15f else 75f
+            val a1=if(mirror)75f else 15f
+            val initial=boatFrame("start")
+            val target=boatFrame("target")
+            val wind=boatFrame("wind")
+            val initialSlot=upper("start").fetchSemanticsNode().boundsInRoot
+            try {
+                assertTrue("initial real layers "+id,matchesPose(initial,start,a0,mirror))
+                assertTrue("target hull "+id,matchesPose(target,end,null,mirror))
+                assertFalse("wrong final heading must be rejected",matchesPose(initial,end,a1,mirror))
+                export("c03-animation-"+id+"-initial")
+                rule.mainClock.autoAdvance=false
+                rule.onNodeWithTag("m05_choice_0").performScrollTo().performTouchInput { click() }
+                rule.mainClock.advanceTimeByFrame()
+                var priorFraction=-1
+                for((index,delta) in listOf(320L,320L,384L).withIndex()) {
+                    rule.mainClock.advanceTimeBy(delta)
+                    rule.waitForIdle()
+                    upper("start").performScrollTo().assertIsDisplayed()
+                    val rendered=boatFrame("start")
+                    try {
+                        val fraction=if(index==2)90 else (1..89).firstOrNull { degree ->
+                            val p=degree/90f
+                            matchesPose(rendered,start+(end-start)*p,a0+(a1-a0)*p,mirror)
+                        } ?: error("No matching approved intermediate pose")
+                        assertTrue("strict motion progression",fraction>priorFraction)
+                        if(index==2) assertTrue("actual final pose",matchesPose(rendered,end,a1,mirror))
+                        priorFraction=fraction
+                        val now=upper("start").fetchSemanticsNode().boundsInRoot
+                        assertEquals(initialSlot.center.x,now.center.x,1f)
+                        assertEquals(initialSlot.width,now.width,1f)
+                        val t=boatFrame("target")
+                        val w=boatFrame("wind")
+                        try {
+                            assertTrue("target stays fixed",target.sameAs(t))
+                            assertTrue("wind stays fixed",wind.sameAs(w))
+                        } finally { t.recycle(); w.recycle() }
+                        export("c03-animation-"+id+"-"+index)
+                    } finally { rendered.recycle() }
+                }
+                assertEquals(1,GameProgressStore(context).load(M05Mission).stars)
+            } finally {
+                initial.recycle();target.recycle();wind.recycle()
+                rule.mainClock.autoAdvance=true
+            }
+        }
     }
 }
