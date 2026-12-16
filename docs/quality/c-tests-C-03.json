@@ -1,0 +1,16 @@
+{
+  "unit_tests": [
+    "com.velaelina.cards.C03GeometryOracleTest.catalogueAndPlacements",
+    "com.velaelina.cards.C03GeometryOracleTest.signedHeadingAndSailOpening"
+  ],
+  "android_tests": [
+    "com.velaelina.cards.C03M05GeometryTest.mirroredUpperSlotsArrowAndLabels",
+    "com.velaelina.cards.C03M05GeometryTest.photoScenariosAndUnchangedControls",
+    "com.velaelina.cards.C03M05GeometryTest.allEightTasksAndBothPlacements",
+    "com.velaelina.cards.C03M05GeometryTest.correctAnswerAnimationAndPivots",
+    "com.velaelina.cards.C03M05GeometryTest.errorRetryRestoreAndScores",
+    "com.velaelina.cards.C03M05GeometryTest.allLocalesAndBounds",
+    "com.velaelina.cards.C03M05GeometryTest.m06LegacyRendererUnchanged",
+    "com.velaelina.cards.C03M05GeometryTest.originalAssetsAndOfflineNavigation"
+  ]
+}
