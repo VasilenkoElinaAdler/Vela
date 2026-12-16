@@ -124,7 +124,7 @@ class M03InstrumentedTest {
         voice.assertIsDisplayed().assertIsNotEnabled()
         assertEquals(voiceBounds, voice.getUnclippedBoundsInRoot())
         rule.onNodeWithText("← Inicio").performClick()
-        rule.onNodeWithText("Estrellas actuales: 20").assertExists()
+        rule.onNodeWithTag("home_global_score").performScrollTo().assertTextEquals("★ 20/172").assertIsDisplayed()
     }
 
     @Test
