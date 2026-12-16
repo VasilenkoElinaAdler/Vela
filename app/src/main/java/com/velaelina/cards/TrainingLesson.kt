@@ -30,6 +30,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 // Only fields with a blocking demonstration supply their answer availability.
 internal val LocalAnswerAvailability = compositionLocalOf<(Boolean) -> Unit> { {} }
+internal data class M06FieldControl(val state:M06AttemptState,val observe:(M06AttemptState,M06AttemptState)->Boolean)
+internal val LocalM06FieldControl = compositionLocalOf<M06FieldControl?> { null }
 
 @Composable
 internal fun <Q : Any> TrainingLesson(
@@ -153,6 +155,7 @@ internal fun <Q : Any> TrainingLesson(
                 }
                 Lifecycle.Event.ON_PAUSE -> {
                     foreground = false
+                    if(state.m06!=null) audio.stop()
                     latestPause()
                 }
                 else -> Unit
@@ -181,9 +184,19 @@ internal fun <Q : Any> TrainingLesson(
             state = state.advance()
         }
     }
-    fun accept(attemptId: String?, revision: Int, correct: Boolean, x: Float, y: Float) {
+    fun observeM06(expected:M06AttemptState,next:M06AttemptState):Boolean {
+        if(state.m06!=expected || saveFailed || !foreground || state.feedback!=null || state.done) return false
+        if(!next.observed) { fieldAvailable=false; pauseTiming(); audio.stop() }
+        if(saveFailed)return false
+        if(!runCatching { store.commitM06Observation(state,next,mission) }.getOrDefault(false)) {
+            saveFailed=true;audio.stop();return false
+        }
+        state=state.copy(m06=next)
+        return true
+    }
+    fun accept(attemptId: String?, revision: Int, marker:M06AttemptState?, correct: Boolean, x: Float, y: Float) {
         if (state.attemptId != attemptId || state.revision != revision ||
-            saveFailed || !foreground || state.feedback != null || state.done
+            saveFailed || !foreground || state.feedback != null || state.done || state.m06!=marker || (marker!=null&&!fieldAvailable)
         ) return
         // The field guards its own hit zones and animation. If an event arrives before
         // a clock interval is established, preserve the answer without claiming a time.
@@ -194,9 +207,19 @@ internal fun <Q : Any> TrainingLesson(
         val committed = runCatching { store.commitAnswer(state, next, mission) }.getOrNull()
         if (committed != null) {
             val correctTerm=state.current?.let(voiceId)
-            val acceptedTerm=if(correct) state.current?.let { acceptedVoiceId?.invoke(it) } else null
+            val acceptedTerm=if(correct) state.current?.let { q ->
+                if(marker!=null && marker.stage==2) when(marker.caseFor(mission.taskId(q))) {
+                    "tack" -> "m06.explain.tack"
+                    "tack_loss" -> "m06.explain.tack_loss"
+                    "controlled" -> "m06.explain.gybe"
+                    else -> "m06.explain.gybe_abrupt"
+                } else acceptedVoiceId?.invoke(q)
+            } else null
             state = committed
             voiceAttention=false
+            // Accepted first stage deliberately has no positive feedback/series event.
+            if(marker!=null && next.feedback==null) { audio.stop(); return }
+            if(marker!=null)fieldAvailable=false
             if (voiceSequence != null) audio.stop()
             val event=AudioEvents.feedback(correct, next.feedback?.reaction)
             val feedbackVoice=AudioEvents.feedbackVoice(correct,next.feedback?.reaction)
@@ -206,6 +229,9 @@ internal fun <Q : Any> TrainingLesson(
                 answerVoicePending=true
                 val voices=if(qaVoices) listOf(correctTerm,feedbackVoice) else listOf(correctTerm)
                 audio.playFeedbackThenVoices(event,voices,locale,onSpeaking) { answerVoicePending=false }
+            } else if (qaVoices && marker!=null && correct && acceptedTerm!=null) {
+                answerVoicePending=true
+                audio.playFeedbackThenVoices(event,listOf(acceptedTerm,feedbackVoice),locale) { answerVoicePending=false }
             } else if (qaVoices) {
                 audio.playFeedbackThenVoices(event,listOfNotNull(acceptedTerm,feedbackVoice),locale) {}
             } else if (store.language == AppLanguage.ES) audio.playEffect(event)
@@ -215,7 +241,12 @@ internal fun <Q : Any> TrainingLesson(
         }
     }
 
-    val terms = state.current?.let { q -> voiceSequence?.invoke(q) ?: listOf(voiceId(q)) }.orEmpty()
+    val terms = state.current?.let { q ->
+        val step=state.m06
+        if(step!=null && step.stage==2) listOf(if(step.caseFor(mission.taskId(q)).startsWith("tack"))
+            "m06.quality.tack.question" else "m06.quality.gybe.question")
+        else voiceSequence?.invoke(q) ?: listOf(voiceId(q))
+    }.orEmpty()
     val listen = terms.takeIf { it.isNotEmpty() && !saveFailed && feedback == null && !state.done && it.all { id -> audio.canPlayVoice(id,store.language.tag) } }
     LaunchedEffect(voiceAttention,listen!=null) {
         if (voiceAttention && listen!=null) store.markVoiceHintSeen(mission)
@@ -276,12 +307,14 @@ internal fun <Q : Any> TrainingLesson(
                         }
                         val attemptId = state.attemptId
                         val revision = state.revision
-                        CompositionLocalProvider(LocalAnswerAvailability provides { available ->
+                        val marker=state.m06
+                        CompositionLocalProvider(LocalM06FieldControl provides marker?.let { M06FieldControl(it,::observeM06) },
+                            LocalAnswerAvailability provides { available ->
                             fieldAvailable = available
                             refreshTiming()
                         }) {
                             field(question, feedback, attemptId, { correct, x, y ->
-                                accept(attemptId, revision, correct, x, y)
+                                accept(attemptId, revision, marker, correct, x, y)
                             }, fieldModifier)
                         }
                     }
