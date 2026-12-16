@@ -1,6 +1,11 @@
 package com.velaelina.cards
 
 import android.content.Context
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.lifecycle.Lifecycle
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
@@ -104,5 +109,263 @@ class M06LessonTest {
         assertEquals(37,store.load(mission).permanentStars)
         rule.onNodeWithTag("next_mission").performScrollTo().performClick()
         rule.onNodeWithTag("m07_field").assertIsDisplayed()
+    }
+
+    private val context get()=rule.activity.applicationContext
+    private val mission get()=MissionRegistry.find("m06") as M06Mission
+    private fun store()=GameProgressStore(context,AppLanguage.restore(context))
+    private fun state()=store().resumeAttempt(mission)
+
+    @After fun resetLocale() {
+        rule.mainClock.autoAdvance=true
+        check(AppLanguage.select(context,AppLanguage.ES))
+    }
+
+    private fun enter(language:AppLanguage=AppLanguage.ES,flipped:Boolean=false) {
+        rule.mainClock.autoAdvance=true
+        if(rule.onAllNodesWithTag("mission_home").fetchSemanticsNodes().isNotEmpty())
+            rule.onNodeWithTag("mission_home").performClick()
+        val prior=MissionRegistry.missions.takeWhile{it.storageKey!="m06"}.flatMap{it.required}.toSet()
+        rule.runOnIdle {
+            check(context.getSharedPreferences("vela_progress",Context.MODE_PRIVATE).edit().clear()
+                .putBoolean("training_migrated_v2",true).putStringSet("training_earned_tasks_v2",prior).commit())
+            check(AppLanguage.select(context,language))
+            val local=GameProgressStore(context,language)
+            local.newAttempt(mission)
+            if(flipped)local.newAttempt(mission)
+        }
+        rule.activityRule.scenario.recreate()
+        rule.onNodeWithTag("home_play").performScrollTo().performClick()
+        rule.onNodeWithTag("mission_m06").performScrollTo().assertIsEnabled().performClick()
+        assertEquals(flipped,state().m06!!.flipped)
+    }
+
+    // Expected assessment is the approved fixed mapping, not a production choice index.
+    private fun correctKind(q:TackChangeExercise)=if(q.number<=2)"m06_choice_proa" else "m06_choice_popa"
+    private fun correctQuality(q:TackChangeExercise)=if(q.number==2||q.number==4)"m06_quality_1" else "m06_quality_0"
+    private fun opposite(tag:String)=when(tag) {
+        "m06_choice_proa"->"m06_choice_popa"
+        "m06_choice_popa"->"m06_choice_proa"
+        "m06_quality_0"->"m06_quality_1"
+        "m06_quality_1"->"m06_quality_0"
+        else->error("unexpected choice")
+    }
+    private fun duration(q:TackChangeExercise)=if(q.number==2)20000L else 10000L
+    private fun assertLocked() {
+        val tags=if(state().m06!!.stage==1)listOf("m06_choice_proa","m06_choice_popa")
+            else listOf("m06_quality_0","m06_quality_1")
+        tags.forEach{rule.onNodeWithTag(it).assertIsNotEnabled()}
+    }
+    private fun watchCurrent() {
+        assertLocked()
+        val before=state()
+        rule.onNodeWithTag("m06_play").performScrollTo().assertIsEnabled().performClick()
+        rule.mainClock.advanceTimeBy(duration(requireNotNull(before.current))+1000L)
+        rule.waitForIdle()
+        assertTrue(state().m06!!.observed)
+        assertEquals(before.revision,state().revision)
+        assertEquals(before.stars,state().stars)
+        assertEquals(before.lives,state().lives)
+    }
+    private fun choose(tag:String) {
+        val before=state().revision
+        rule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+        rule.waitUntil(5000){state().revision==before+1}
+        rule.mainClock.advanceTimeBy(3000L)
+        rule.waitForIdle()
+    }
+
+    @Test fun twoStageObservationAndErrorGateAllCases() {
+        enter()
+        val original=state()
+        val order=original.questions
+        assertEquals(setOf(1,2,3,4),order.map{it.number}.toSet())
+        for((index,q) in order.withIndex()) {
+            assertEquals(q,state().current)
+            assertEquals(1,state().m06!!.stage)
+            watchCurrent()
+            val before=state()
+            choose(correctKind(q))
+            assertEquals(2,state().m06!!.stage)
+            assertEquals(before.index,state().index)
+            assertEquals(before.stars,state().stars)
+            assertEquals(before.lives,state().lives)
+            assertEquals(before.progress.completed,state().progress.completed)
+            if(index==0) {
+                choose(opposite(correctQuality(q)))
+                assertEquals(2,state().lives)
+                assertEquals(2,state().m06!!.stage)
+                assertEquals(before.index,state().index)
+                assertFalse(state().m06!!.observed)
+                assertLocked()
+                watchCurrent()
+            }
+            choose(correctQuality(q))
+            assertTrue(store().load(mission).completed.contains(mission.taskId(q)))
+        }
+        assertEquals(3,store().score(mission))
+        assertEquals(2,store().load(mission).lives)
+        assertEquals(mission.required,store().load(mission).completed)
+    }
+
+    private fun exportFrame(name:String) {
+        val node=rule.onNodeWithTag("m06_trajectory_field",useUnmergedTree=true).assertIsDisplayed()
+        val bitmap=requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+        try { C00PixelEvidence.record(rule.activity,name,bitmap,mapOf("field" to node.fetchSemanticsNode())) }
+        finally { bitmap.recycle() }
+    }
+
+    @Test fun realPlaybackFramesAndBothTacks() {
+        // Actual rendered frames on both attempt orientations. Keep the viewport
+        // fixed while stepping virtual time; no frozen-clock scrolling.
+        // This is a pixel-motion/observation test, not a real-clock duration trace.
+        for(flipped in listOf(false,true)) {
+            enter(flipped=flipped)
+            for(q in state().questions) {
+                val before=state()
+                val play=rule.onNodeWithTag("m06_play").performScrollTo().assertIsDisplayed().assertIsEnabled()
+                val field=rule.onNodeWithTag("m06_trajectory_field",useUnmergedTree=true).assertIsDisplayed()
+                val initial=field.captureToImage().asAndroidBitmap()
+                val key="c05-"+q.number+"-"+if(flipped)"mirror" else "base"
+                try {
+                    exportFrame(key+"-initial")
+                    rule.mainClock.autoAdvance=false
+                    play.performTouchInput{click(center)}
+                    rule.mainClock.advanceTimeByFrame()
+                    rule.mainClock.advanceTimeBy(duration(q)/2)
+                    rule.waitForIdle()
+                    assertFalse(state().m06!!.observed)
+                    assertLocked()
+                    val middle=field.captureToImage().asAndroidBitmap()
+                    try {
+                        assertFalse("real yacht pixels must move "+key,initial.sameAs(middle))
+                        exportFrame(key+"-middle")
+                        rule.mainClock.advanceTimeBy(duration(q)/2+1000L)
+                        rule.waitForIdle()
+                        assertTrue(state().m06!!.observed)
+                        val end=field.captureToImage().asAndroidBitmap()
+                        try {
+                            assertFalse("initial/final "+key,initial.sameAs(end))
+                            assertFalse("middle/final "+key,middle.sameAs(end))
+                            exportFrame(key+"-final")
+                        } finally { end.recycle() }
+                    } finally { middle.recycle() }
+                    assertEquals(before.revision,state().revision)
+                    assertEquals(before.stars,state().stars)
+                } finally { initial.recycle();rule.mainClock.autoAdvance=true }
+                choose(correctKind(q))
+                choose(correctQuality(q))
+            }
+            assertEquals(4,store().score(mission))
+        }
+    }
+
+    @Test fun lifecycleReplayAndActiveTime() {
+        enter()
+        val before=state()
+        val play=rule.onNodeWithTag("m06_play").performScrollTo().assertIsDisplayed()
+        try {
+            rule.mainClock.autoAdvance=false
+            play.performTouchInput{click(center)}
+            rule.mainClock.advanceTimeByFrame()
+            rule.mainClock.advanceTimeBy(1000L)
+            rule.waitForIdle()
+            assertFalse(state().m06!!.observed)
+            assertFalse(store().load(mission).timingOpen)
+            rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+            rule.mainClock.advanceTimeBy(25000L)
+            assertFalse(state().m06!!.observed)
+            assertFalse(store().load(mission).timingOpen)
+            assertEquals(before.progress.activeMillis,store().load(mission).activeMillis)
+            rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+            repeat(3){rule.mainClock.advanceTimeByFrame();rule.waitForIdle()}
+            assertLocked()
+        } finally {rule.mainClock.autoAdvance=true}
+        watchCurrent()
+        assertEquals(before.attemptId,state().attemptId)
+        assertEquals(before.revision,state().revision)
+        val q=requireNotNull(state().current)
+        choose(correctKind(q))
+        val stage2=state()
+        rule.activityRule.scenario.recreate()
+        assertEquals(stage2.m06,state().m06)
+        assertEquals(stage2.questions,state().questions)
+        assertEquals(stage2.stars,state().stars)
+        assertEquals(stage2.lives,state().lives)
+    }
+
+    private fun visibleText(expected:String) {
+        fun norm(s:String)=s.replace(Regex("\\s+")," ").trim()
+        val nodes=rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text),useUnmergedTree=true).fetchSemanticsNodes()
+        assertTrue("approved displayed text: "+expected,nodes.any{n->
+            n.config[SemanticsProperties.Text].any{norm(it.text)==norm(expected)}
+        })
+    }
+
+    @Test fun fourLocalesQuestionsBoundsAndAudio() {
+        val approved=mapOf(
+            AppLanguage.ES to listOf("¿Trasluchada o virada?","TRASLUCHADA","VIRADA","¿Cómo cambia la velocidad?","PÉRDIDA MODERADA","PÉRDIDA ACENTUADA","¿Cómo pasa la botavara?","PASO SUAVE","PASO BRUSCO"),
+            AppLanguage.EN to listOf("Gybe or tack?","GYBE","TACK","How does the speed change?","MODERATE LOSS","MARKED LOSS","How does the boom swing?","SMOOTH SWING","ABRUPT SWING"),
+            AppLanguage.FR to listOf("Empannage ou virement ?","EMPANNAGE","VIREMENT","Comment évolue la vitesse ?","PERTE MODÉRÉE","PERTE MARQUÉE","Comment passe la bôme ?","PASSAGE FLUIDE","PASSAGE BRUSQUE"),
+            AppLanguage.RU to listOf("Поворот фордевинд или оверштаг?","ФОРДЕВИНД","ОВЕРШТАГ","Как меняется скорость?","УМЕРЕННАЯ ПОТЕРЯ","СИЛЬНАЯ ПОТЕРЯ","Как переходит гик?","ПЛАВНЫЙ ПЕРЕХОД","РЕЗКИЙ ПЕРЕБРОС"))
+        val voices=listOf("m06.question","m06.virada","m06.trasluchada","m06.quality.tack.question",
+            "m06.quality.tack.moderate","m06.quality.tack.accentuated","m06.quality.gybe.question",
+            "m06.quality.gybe.controlled","m06.quality.gybe.abrupt","m06.explain.tack","m06.explain.tack_loss",
+            "m06.explain.gybe","m06.explain.gybe_abrupt")
+        for((language,words) in approved) {
+            enter(language)
+            val audio=AudioController(context)
+            try {
+                for(id in voices)assertNotNull(language.tag+"/"+id,audio.library?.voice(id,language.tag))
+                rule.runOnIdle {
+                    audio.setSettings(SoundPreferences(voice=true,effects=true))
+                    assertTrue(audio.playVoice("m06.quality.tack.question",language.tag))
+                    audio.stop()
+                }
+            } finally {rule.runOnIdle{audio.stop()}}
+            visibleText(words[0])
+            rule.onNodeWithTag("m06_choice_popa").assertContentDescriptionEquals(words[1])
+            rule.onNodeWithTag("m06_choice_proa").assertContentDescriptionEquals(words[2])
+            val q=requireNotNull(state().current)
+            watchCurrent()
+            choose(correctKind(q))
+            val offset=if(q.number<=2)3 else 6
+            visibleText(words[offset])
+            rule.onNodeWithTag("m06_quality_0").assertContentDescriptionEquals(words[offset+1])
+            rule.onNodeWithTag("m06_quality_1").assertContentDescriptionEquals(words[offset+2])
+            val a=rule.onNodeWithTag("m06_quality_0").performScrollTo().assertIsDisplayed().fetchSemanticsNode()
+            val b=rule.onNodeWithTag("m06_quality_1").performScrollTo().assertIsDisplayed().fetchSemanticsNode()
+            assertTrue(kotlin.math.abs(a.size.width-b.size.width)<=1)
+            assertTrue(kotlin.math.abs(a.size.height-b.size.height)<=1)
+            val fitted=rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaTextFits),useUnmergedTree=true).fetchSemanticsNodes()
+            assertTrue(fitted.isNotEmpty())
+            fitted.forEach{assertTrue(it.config[VelaTextFits])}
+        }
+    }
+
+    @Test fun lossRestartAndLegacyResultsRemainReadable() {
+        enter()
+        val original=state()
+        val prior=original.progress.earned
+        repeat(3) {
+            watchCurrent()
+            choose(opposite(correctKind(requireNotNull(state().current))))
+        }
+        val lost=store().load(mission)
+        assertEquals(0,lost.lives)
+        assertEquals(0,lost.stars)
+        assertEquals(AttemptOutcome.LOSS,lost.outcome)
+        assertEquals(prior,lost.earned)
+        rule.activityRule.scenario.recreate()
+        assertEquals(lost.result,store().load(mission).result)
+        rule.onNodeWithText("Jugar otra vez").performScrollTo().assertIsDisplayed().performClick()
+        val fresh=state()
+        assertNotEquals(original.attemptId,fresh.attemptId)
+        assertEquals(1,fresh.m06!!.stage)
+        assertEquals(3,fresh.lives)
+        assertEquals(0,fresh.stars)
+        assertEquals(prior,fresh.progress.earned)
+        // Old attempts/results are covered independently by M06StageStorageTest;
+        // never clear a user's existing history to force a new marker.
     }
 }
