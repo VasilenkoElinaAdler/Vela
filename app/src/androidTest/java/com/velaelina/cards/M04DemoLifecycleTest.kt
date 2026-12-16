@@ -1,6 +1,10 @@
 package com.velaelina.cards
 
 import android.content.Context
+import android.content.SharedPreferences
+import android.os.SystemClock
+import androidx.test.platform.app.InstrumentationRegistry
+import java.util.UUID
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -13,9 +17,9 @@ import org.junit.Test
 class M04DemoLifecycleTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
     private val context get() = rule.activity.applicationContext
-    private val store get() = GameProgressStore(context)
+    private val store get() = GameProgressStore(context,AppLanguage.restore(context))
 
-    private fun enter(): String {
+    private fun enter(language:AppLanguage=AppLanguage.ES): String {
         rule.mainClock.autoAdvance = true
         if (rule.onAllNodesWithTag("mission_home").fetchSemanticsNodes().isNotEmpty())
             rule.onNodeWithTag("mission_home").performClick()
@@ -24,6 +28,7 @@ class M04DemoLifecycleTest {
                 .putBoolean("training_migrated_v2", true)
                 .putStringSet("training_earned_tasks_v2", PartsMission.TOP.required + PartsMission.SIDE.required + M03Mission.required)
                 .commit())
+            check(AppLanguage.select(context,language))
         }
         rule.activityRule.scenario.recreate()
         rule.onNodeWithTag("home_play").performScrollTo().performClick()
@@ -250,5 +255,132 @@ class M04DemoLifecycleTest {
             assertFalse(store.introSeen(M04Mission,replacement))
             assertPending(replacement)
         } finally { rule.mainClock.autoAdvance=true }
+    }
+
+    @Test fun persistedSnapshotAcrossFourLocales() {
+        try {
+            for(language in AppLanguage.entries) {
+                val id=enter(language)
+                val before=store.resumeAttempt(M04Mission)
+                advance(2800L)
+                assertPending(id)
+                rule.activityRule.scenario.recreate()
+                repeat(3){rule.mainClock.advanceTimeByFrame();rule.waitForIdle()}
+                val after=store.resumeAttempt(M04Mission)
+                assertEquals(language,AppLanguage.restore(context))
+                assertEquals(before.questions,after.questions)
+                assertEquals(before.attemptId,after.attemptId)
+                assertEquals(before.revision,after.revision)
+                assertEquals(before.progress.completed,after.progress.completed)
+                assertEquals(before.progress.earned,after.progress.earned)
+                assertPending(id)
+                complete(id)
+                val read=GameProgressStore(context,language)
+                assertTrue(read.introSeen(M04Mission,id))
+                assertEquals(before.questions,read.resumeAttempt(M04Mission).questions)
+            }
+        } finally {
+            rule.mainClock.autoAdvance=true
+            check(AppLanguage.select(context,AppLanguage.ES))
+        }
+    }
+
+    @Test fun failedMarkerDoesNotAdvance() {
+        // Android commits update the in-memory map before attempting the disk
+        // write. Inject that exact failure mode without corrupting real data.
+        val name="c04_failed_intro_"+UUID.randomUUID()
+        val backing=context.getSharedPreferences(name,Context.MODE_PRIVATE)
+        val attempt="known-test-attempt"
+        try {
+            check(backing.edit().putString("training_attempt_id_v4_m04",attempt).commit())
+            val before=backing.all.toMap()
+            var failNext=true
+            val wrapped=object:SharedPreferences by backing {
+                override fun edit():SharedPreferences.Editor {
+                    val underlying=backing.edit()
+                    return object:SharedPreferences.Editor by underlying {
+                        private var marker=false
+                        override fun putString(key:String,value:String?):SharedPreferences.Editor {
+                            if(key=="training_intro_v1_m04")marker=true
+                            underlying.putString(key,value)
+                            return this
+                        }
+                        override fun commit():Boolean {
+                            val committed=underlying.commit()
+                            if(marker&&failNext){failNext=false;return false}
+                            return committed
+                        }
+                    }
+                }
+            }
+            val failing=GameProgressStore(wrapped,MissionRegistry)
+            assertFalse(failing.markIntroSeen(M04Mission,attempt))
+            // A new store/Activity in the same process must still play the demo.
+            assertFalse(GameProgressStore(wrapped,MissionRegistry).introSeen(M04Mission,attempt))
+            assertEquals(before,backing.all)
+            assertTrue(failing.markIntroSeen(M04Mission,attempt))
+            assertTrue(GameProgressStore(wrapped,MissionRegistry).introSeen(M04Mission,attempt))
+        } finally { context.deleteSharedPreferences(name) }
+    }
+
+    @Test fun demoAndBackgroundExcludedFromActiveTime() {
+        try {
+            val id=enter()
+            val original=store.load(M04Mission).activeMillis
+            advance(2800L)
+            assertPending(id)
+            assertEquals(original,store.load(M04Mission).activeMillis)
+            rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+            advance(6000L)
+            assertEquals(original,store.load(M04Mission).activeMillis)
+            rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+            repeat(3){rule.mainClock.advanceTimeByFrame();rule.waitForIdle()}
+            advance(2300L)
+            assertPending(id)
+            assertEquals(original,store.load(M04Mission).activeMillis)
+            complete(id)
+            assertTrue(store.load(M04Mission).timingOpen)
+            rule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+            val paused=store.load(M04Mission)
+            assertFalse(paused.timingOpen)
+            advance(6000L)
+            assertEquals(paused.activeMillis,store.load(M04Mission).activeMillis)
+            rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        } finally { rule.mainClock.autoAdvance=true }
+    }
+
+    @Test fun actualTimingAndLocalizedBounds() {
+        // Virtual-phase oracle plus actual screen frames. Record monotonic
+        // timestamps for each visible phase. Wall-clock production timing and
+        // process-death evidence remain separate Handover requirements.
+        try {
+            for(language in AppLanguage.entries) {
+                val id=enter(language)
+                val field=rule.onNodeWithTag("m04_steering_field")
+                val bounds=field.fetchSemanticsNode().boundsInRoot
+                val initial=rule.mainClock.currentTime
+                var last=0L
+                for(t in listOf(600L,1550L,2800L,3900L,4600L)) {
+                    advance(t-last);last=t
+                    assertPending(id)
+                    assertEquals(bounds,field.assertIsDisplayed().fetchSemanticsNode().boundsInRoot)
+                    rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaTextFits),useUnmergedTree=true)
+                        .fetchSemanticsNodes().forEach { assertTrue(it.config[VelaTextFits]) }
+                    val bitmap=requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+                    try {
+                        C00PixelEvidence.record(rule.activity,"c04-"+language.tag+"-"+t,bitmap,
+                            mapOf("field" to field.fetchSemanticsNode()))
+                    } finally { bitmap.recycle() }
+                    android.util.Log.i("VelaC00Diag","C04 "+language.tag+" virtual="+
+                        (rule.mainClock.currentTime-initial)+" monotonic="+SystemClock.elapsedRealtimeNanos())
+                }
+                complete(id)
+                assertTrue(rule.mainClock.currentTime-initial>=5100L)
+                assertEquals(bounds,field.fetchSemanticsNode().boundsInRoot)
+            }
+        } finally {
+            rule.mainClock.autoAdvance=true
+            check(AppLanguage.select(context,AppLanguage.ES))
+        }
     }
 }
