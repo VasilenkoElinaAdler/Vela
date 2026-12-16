@@ -512,3 +512,33 @@ Preserve D042/D044/D045, exact separate registrations and independent checks. C0
 ### C00 rev.5 technical acceptance and VE-C-AUDIO-01 rev.2 execution — 16.12.2026
 Owner command recorded in [Issue #12 comment 7754472795](https://github.com/VasilenkoElinaAdler/Vela/issues/12#issuecomment-7754472795): «Принимаю технический результат VE-C-00, scope rev.5, SHA 9ee08862360e2eb649983019a5499c1089139715, по доказательствам Issue #12 comment 7752420478. Продолжить ранее разрешённую разработку VE-C-AUDIO-01 rev.2 и C01–C05, обязательные проверки и создание единого QA APK после D1.»
 Audio owner execution request recorded in Issue #22, exact corrected Handover rev.2. No new product Decision or changed content/rights. Separate technical scope under D041/D042, exact base, approved paths and independent control registration in VERSION_C_CONTROL.md. No direct C push, no self-authorization, no relaxation of D039/D041/D044/D045. Unified QA APK after D1 only.
+
+## Decision 047 rev.1 — оптимизация процесса разработки и интеграции Vela (16.12.2026)
+
+**Статус: утверждено владельцем. Регистрация решения; не разрешение на изменение Android-кода, CI или защит.**
+
+Дословная команда владельца:
+> Утверждаю решение Decision 047 rev.1 — оптимизация процесса разработки и интеграции Vela в предложенном объёме. SHA базы b60a839cf35d31fd54f48e9c969a7997705f4fb2. Зарегистрировать решение без изменения Android-кода.
+
+База development/version-c: `b60a839cf35d31fd54f48e9c969a7997705f4fb2`, проверена непосредственно до регистрации.
+
+### Утверждённое изменение порядка работы
+1. Сохранить архитектуру Android, утверждённые продуктовые требования и scope C01–C05 по D046 rev.2; не повторять согласование уже разрешённой разработки. Параллельная подготовка и тестирование, последовательная интеграция готовых пакетов с контролем текущей базы, зависимостей и отдельными контрольными точками.
+2. Отменить обязательное предварительное практическое доказательство пяти независимых откатов C01–C05 из финальной C как условие единого QA APK (RB-04..08, только соответствующие положения центрального rollback audit #7669879586 и Handover Issues #13–17). Не отменять хранение отдельного diff, истории, зависимости, точных SHA и merge records. Реальный независимый revert/исправление при необходимости — отдельное согласование, проверка оставшихся функций и совместимости данных. Не требовать доказательства произвольной обратимости заранее.
+3. Сохранить A/B/main/QA75, историю, резервирование и проверяемое восстановление исходников, безопасную миграцию и сохранение пользовательских данных, совместимость подписи/versionCode и предусмотренный безопасный forward rollback. Никакого удаления данных, force push, обхода защит. Сохранить независимое ревью, все обязательные продуктовые тесты, доказательства на соответствующем SHA и D1/D2/D3. Не разрешать APK до D1; AAB/Play не разрешены.
+4. Разделить техническое тестирование и административный admission; последний оценивает доказательства только после их получения. Не повторять успешные технические проверки при неизменных соответствующих входах и отсутствии обоснованной технической необходимости. Не выдавать PASS за отсутствующее/неуспешное доказательство.
+5. Разрешить раннее диагностическое тестирование незавершённых кандидатов без права merge, приёмки или выдачи APK; полный зарегистрированный тестовый план и независимое ревью остаются обязательными для допуска. Не расширять функциональные задания ради оптимизации.
+6. При блокере классифицировать причину (продукт, тест, CI, среда, административное условие), предъявить доказательства, выбрать кратчайший безопасный путь, не повторять полный цикл автоматически. Не останавливать независимые работы ради необязательного совершенствования инфраструктуры.
+
+D047 rev.1 заменяет только описанные требования организации интеграции и пяти предварительных откатов. Остальные положения D039/D041/D042/D043/D044/D045/D046, права, защиты, тестовые планы и полномочия сохраняются. Отдельный технический scope/авторизация необходимы для изменения исполняемых CI/скриптов/проверок; настоящее утверждение не даёт такого разрешения.
+
+### Точная контрольная точка
+PR #25 открыт, candidate `cb13f82f398a50ddef01b3e4f0d6f847c7c33743`, base совпадает с утверждённым. Full CI 49750085799 PASS, fast 49750096364 PASS, review #7763657042 completed/no findings; integrated C CI 49746955921 attempt 2 PASS. Admission 49750096359 failed ранее из-за отсутствовавшего на момент запуска ревью. Текущий кратчайший путь по действующему D046 — повтор только admission на неизменном SHA, проверка обязательных условий перед merge. Не изменять PR25 ради регистрации D047 и не аннулировать его успешные доказательства.
+
+Запись в центральном журнале Issue #12 фиксирует утверждение сейчас. Синхронизация docs/DECISIONS.md и связанных положений в следующем согласованном docs-only control PR после завершения PR25; не создавать параллельный конкурирующий control PR и не запускать сборки исключительно для дублирования записи. До такой синхронизации и отдельного технического допуска действующие исполняемые gates не обходить. Никакого изменения Android, CI, веток, подписей или сборок в рамках этой регистрации.
+
+### Narrow C02 rev.3 / C04 rev.2 owner authorization
+Issue #12 comment 7771700881; base 07c2c5f6659464bb968a341f837c8b4dfe858d17. 
+
+## D047 rev.1 and narrow D046 scope supplements — 16.12.2026
+Owner D047 #7765047945 and C02 rev.3/C04 rev.2 authorization #7771700881 are controlling. This registration changes only five exact allowlist paths, revisions and approved base for the two packages. C02: four existing regression fixtures update expected approved HOME score/title/navigation, no removal of test IDs or unrelated assertions. C04: GameProgressStore.kt only markIntroSeen uses existing persist() instead of direct commit(), preserving stale-attempt guard, keys, data format, all other behavior. Existing failedMarkerDoesNotAdvance is mandatory red/green. Native actual timing evidence remains mandatory. D047 cancels only pre-demonstrated five independent final reverts RB-04..08, not backup/restore, data preservation, forward rollback, existing executable gates, CI or independent review. No new product change. No repeat C03 successful technical evidence solely for docs; respect exact-target executable admission. Parallel preparation/testing, serial merges. Unified QA after D1.
