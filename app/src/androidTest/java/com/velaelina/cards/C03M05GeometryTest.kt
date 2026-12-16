@@ -190,8 +190,11 @@ class C03M05GeometryTest {
                 val id = q.task.id.substringAfterLast('.')
                 geometry(id)
                 val pair = requireNotNull(pairs[id])
-                upper("start_label").assertTextEquals(labels[pair.first])
-                upper("target_label").assertTextEquals(labels[pair.second])
+                for((role,label) in listOf("start_label" to labels[pair.first],"target_label" to labels[pair.second])) {
+                    val text=rule.onNode(hasText(label) and hasAnyAncestor(hasTestTag("m05_upper_"+role)),
+                        useUnmergedTree=true)
+                    text.assertTextEquals(label).assertIsDisplayed()
+                }
                 val fitted = rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaTextFits),useUnmergedTree=true).fetchSemanticsNodes()
                 assertTrue(fitted.isNotEmpty())
                 fitted.forEach { assertTrue(language.tag + "/" + id,it.config[VelaTextFits]) }
