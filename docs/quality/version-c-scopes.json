@@ -39,12 +39,16 @@
     },
     "C-02": {
       "authorized": true,
-      "revision": 2,
-      "decision": "D042 rev.2 / C-02 rev.2 / D046 rev.2",
-      "base_sha": "b60a839cf35d31fd54f48e9c969a7997705f4fb2",
+      "revision": 3,
+      "decision": "D042 rev.2 / C-02 rev.2 / D046 rev.2 / scope rev.3 owner authorization #7771700881",
+      "base_sha": "07c2c5f6659464bb968a341f837c8b4dfe858d17",
       "paths": [
+        "app/src/androidTest/java/com/velaelina/cards/AdditionalNavigationTest.kt",
         "app/src/androidTest/java/com/velaelina/cards/C02CatalogueTest.kt",
         "app/src/androidTest/java/com/velaelina/cards/C02HomeScoreTest.kt",
+        "app/src/androidTest/java/com/velaelina/cards/GameJourneyTest.kt",
+        "app/src/androidTest/java/com/velaelina/cards/M03InstrumentedTest.kt",
+        "app/src/androidTest/java/com/velaelina/cards/NavigationRegressionTest.kt",
         "app/src/main/java/com/velaelina/cards/GameProgressStore.kt",
         "app/src/main/java/com/velaelina/cards/HomeLanguageGrid.kt",
         "app/src/main/java/com/velaelina/cards/MainActivity.kt",
@@ -102,12 +106,13 @@
     },
     "C-04": {
       "authorized": true,
-      "revision": 1,
-      "decision": "D042 rev.2 / C-04 rev.1 / D046 rev.2",
-      "base_sha": "b60a839cf35d31fd54f48e9c969a7997705f4fb2",
+      "revision": 2,
+      "decision": "D042 rev.2 / C-04 rev.1 / D046 rev.2 / scope rev.2 owner authorization #7771700881",
+      "base_sha": "07c2c5f6659464bb968a341f837c8b4dfe858d17",
       "paths": [
         "app/src/androidTest/java/com/velaelina/cards/M04DemoLifecycleTest.kt",
         "app/src/androidTest/java/com/velaelina/cards/M04M05JourneyTest.kt",
+        "app/src/main/java/com/velaelina/cards/GameProgressStore.kt",
         "app/src/main/java/com/velaelina/cards/M04Lesson.kt",
         "app/src/test/java/com/velaelina/cards/M04DemoTimelineTest.kt",
         "docs/quality/c-tests-C-04.json"

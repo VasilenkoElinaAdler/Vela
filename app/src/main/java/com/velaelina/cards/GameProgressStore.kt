@@ -309,7 +309,7 @@ internal class GameProgressStore(private val prefs: SharedPreferences, private v
 
     fun markIntroSeen(mission:TrainingMission<*>,attemptId:String):Boolean {
         if(string(key("training_attempt_id_v4",mission))!=attemptId)return false
-        return prefs.edit().putString(key("training_intro_v1",mission),attemptId).commit()
+        return persist(prefs.edit().putString(key("training_intro_v1",mission),attemptId))
     }
 
     fun voiceHintSeen(mission:TrainingMission<*>):Boolean =
