@@ -309,4 +309,46 @@ class VersionCChecks(unittest.TestCase):
             with self.assertRaises(ValueError):vc.verify_frame_evidence(root)
 
 
+    def test_audio_route_bound_to_reviewed_registration(self):
+        import version_c_gate as vc
+        from unittest.mock import patch
+        current='a'*40;head='b'*40
+        paths=['scripts/audio_inventory.py',vc.ai.POLICY_FILE]
+        rec={'branch':vc.AUDIO_BRANCH,'pre_registration_base':vc.AUDIO_PRE_REGISTRATION_BASE,'owner_acceptance_comment':7754472795,'authorization_issue':22,'paths':paths}
+        def trial(*,actual=paths,parents=None,tree='c'*40,ancestry=True,record=rec):
+            def fake_git(*args):
+                if args==('rev-list','--parents','-n','1',current):return ' '.join(parents or [current,vc.AUDIO_PRE_REGISTRATION_BASE,vc.AUDIO_REGISTRATION_HEAD])
+                if args==('rev-parse',current+'^{tree}'):return tree
+                if args==('rev-parse',vc.AUDIO_REGISTRATION_HEAD+'^{tree}'):return 'c'*40
+                raise AssertionError(args)
+            with patch.object(vc,'git',side_effect=fake_git),patch.object(vc,'ancestor',return_value=ancestry),patch.object(vc,'audio_registration_at',return_value=rec),patch.object(vc.ai,'registration',return_value=record),patch.object(vc.ai,'load_registry'):
+                return vc.check_audio_route(current,head,actual)
+        self.assertEqual(trial(),rec);self.assertTrue(vc.full_route(vc.AUDIO_BRANCH,'push'))
+        for kw in ({'actual':paths+['app/src/main/AndroidManifest.xml']},{'actual':paths[:-1]},{'parents':[current,vc.AUDIO_PRE_REGISTRATION_BASE]},{'tree':'d'*40},{'ancestry':False},{'record':dict(rec,authorization_issue=99)}):
+            with self.assertRaises(ValueError):trial(**kw)
+        for path in vc.AUDIO_RESERVED:
+            with self.assertRaises(ValueError):vc.package_scope({'authorized':True,'revision':1,'decision':'TEST','base_sha':BASE,'paths':[path]})
+
+    def test_audio_evidence_requires_exact_ids_and_identity(self):
+        import version_c_gate as vc
+        expected=['test_audio_inventory.Test.test_one','test_audio_inventory.Test.test_two']
+        registration={'python_tests':expected};head='a'*40
+        report=dict(schema=1,candidate_sha=head,run_id='1',run_attempt='1',passed=expected,tests=2,failures=0,errors=0,skips=0,unexpected_successes=0,expected_failures=0)
+        vc.audio_test_evidence(report,head,'1','1',registration)
+        for change in ({'passed':expected[:-1]},{'passed':[expected[0]]*2},{'tests':3},{'skips':1},{'failures':1},{'candidate_sha':'b'*40},{'run_attempt':'2'}):
+            with self.assertRaises(ValueError):vc.audio_test_evidence(dict(report,**change),head,'1','1',registration)
+
+    def test_audio_control_is_append_only(self):
+        import version_c_gate as vc
+        a=vc.ai;rec={'schema':1,'task':'VE-C-AUDIO-01','revision':2,'policy_files':{a.POLICY_FILE:'a'*64,a.REFERENCE_FILE:'b'*64}}
+        old=a.MARKER_BEGIN+'\n```json\n'+json.dumps(rec)+'\n```\n'+a.MARKER_END
+        def entry(n):
+            r={'schema':1,'resources':[str(n)]};p={'schema':1,'references_sha256':a.digest(a.canonical(r))}
+            return dict(decision='TEST '+str(n),policy=p,references=r,policy_sha256=a.digest(a.canonical(p)),references_sha256=a.digest(a.canonical(r)))
+        def append(items):return old+'\n'+a.DATA_BEGIN+'\n```json\n'+json.dumps({'schema':1,'entries':items})+'\n```\n'+a.DATA_END
+        one=entry(1);two=entry(2)
+        vc.check_audio_control(old,append([one]));vc.check_audio_control(append([one]),append([one,two]))
+        for changed in (old,append([two]),append([two,one]),append([dict(one,policy_sha256='0'*64)])):
+            with self.assertRaises(ValueError):vc.check_audio_control(append([one]),changed)
+
 if __name__=="__main__":unittest.main()

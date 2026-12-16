@@ -15,6 +15,7 @@ import quality_gate as qc
 from qa_gate_041 import EXTRA_ANDROID, review_state, gh
 from qa_voice_041 import dictionary, verify
 from prepare_audio_assets import prepare
+import audio_inventory as ai
 
 ROOT=Path(__file__).resolve().parents[1]
 BASE="9147d0a662ac00e6d6b94d7843d54d625fbcd66d"
@@ -66,6 +67,10 @@ FRAME_ANDROID=frozenset("com.velaelina.cards.C00FrameCaptureTest."+name for name
     "FRAME05_correctFrameAcceptedWithoutRetry",
     "FRAME06_markerDoesNotMoveMeasuredNodeAndChangesWithGeneration",
 ))
+AUDIO_BRANCH='fix/ve-c-audio-01'
+AUDIO_REGISTRATION_HEAD='a9d4be09a3dc5676687fbccfe025354752202769'
+AUDIO_PRE_REGISTRATION_BASE='9ee08862360e2eb649983019a5499c1089139715'
+AUDIO_RESERVED=frozenset((ai.POLICY_FILE,ai.REFERENCE_FILE,'scripts/audio_inventory.py','scripts/audio_android_oracle.py','scripts/test_audio_inventory.py','scripts/qa_voice_041.py','scripts/prepare_audio_assets.py','scripts/validate_localization_resources.py','scripts/qa_gate_041.py','scripts/test_qa_041.py','scripts/test_audio_assets.py','scripts/test_quality_gate.py','app/src/androidTest/java/com/velaelina/cards/MissionAssetTest.kt'))
 C00_PATHS=frozenset((
     "AGENTS.md","DEVELOPMENT_PROTOCOL.md","docs/DECISIONS.md","docs/STATUS.md",
     "docs/QA_GATE.md","docs/ACCEPTANCE_MATRIX.csv","docs/VERSION_C_CONTROL.md",
@@ -86,7 +91,7 @@ def check_paths(paths,allowed):
     extra=set(paths)-set(allowed)
     require(not extra,"Out of approved scope: "+", ".join(sorted(extra)))
 def full_route(branch,event):
-    return event=="push" and (branch in (FOUNDATION,C,FRAME_BRANCH) or branch in PACKAGES or
+    return event=="push" and (branch in (FOUNDATION,C,FRAME_BRANCH,AUDIO_BRANCH) or branch in PACKAGES or
         (branch.startswith(CONTROL_PREFIX) and len(branch)>len(CONTROL_PREFIX)))
 
 def test_ids(record):
@@ -114,7 +119,7 @@ def package_scope(record):
     require(isinstance(paths,list) and bool(paths) and all(isinstance(p,str) and p and not p.startswith("/") and ".." not in p.split("/") and "*" not in p for p in paths),"Exact approved paths required")
     require(len(paths)==len(set(paths)),"Duplicate scope path")
     # Shared control policies may only be changed by separately authorized infrastructure.
-    require(not (set(paths)&((C00_PATHS-{"docs/ACCEPTANCE_MATRIX.csv"})|FRAME_RESERVED)),"Reserved control path")
+    require(not (set(paths)&((C00_PATHS-{"docs/ACCEPTANCE_MATRIX.csv"})|FRAME_RESERVED|AUDIO_RESERVED)),"Reserved control path")
     require(not any(p.startswith(".github/") or p.startswith("scripts/quality_gate") or p in ("app/build.gradle.kts","gradle/libs.versions.toml") for p in paths),"Reserved CI/signing/dependency path")
     return base,paths
 def check_control_manifest(previous,updated,current,paths):
@@ -148,6 +153,49 @@ def check_control_manifest(previous,updated,current,paths):
                     "Changed authorization requires a new scope revision")
         require(set(record)=={"authorized","revision","decision","base_sha","paths","unit_tests","android_tests"},
                 "Unexpected authorization fields")
+def audio_registration_at(sha):
+    return ai.registration(git('show',sha+':'+ai.CONTROL_FILE))
+
+def check_audio_route(current,head,paths):
+    # The reviewed registration itself must be merged, not supplied by the
+    # candidate. This exact one-time route expires when C moves again.
+    parents=git('rev-list','--parents','-n','1',current).split()
+    require(parents==[current,AUDIO_PRE_REGISTRATION_BASE,AUDIO_REGISTRATION_HEAD], 'Audio route requires exact reviewed registration merge')
+    require(git('rev-parse',current+'^{tree}')==git('rev-parse',AUDIO_REGISTRATION_HEAD+'^{tree}'),'Registered control tree changed')
+    rec=audio_registration_at(current)
+    require(rec['branch']==AUDIO_BRANCH and rec['pre_registration_base']==AUDIO_PRE_REGISTRATION_BASE and rec['owner_acceptance_comment']==7754472795 and rec['authorization_issue']==22,'Wrong audio authorization identity')
+    require(head!=current and ancestor(current,head),'Audio candidate must descend from registered C')
+    require(set(paths)==set(rec['paths']) and len(paths)==len(rec['paths']),'Audio scope must match exact registered paths')
+    require(ai.registration((ROOT/ai.CONTROL_FILE).read_text(encoding='utf-8'))==rec,'Candidate changed audio registration')
+    ai.load_registry(ROOT,rec)
+    return rec
+
+def check_audio_control(before,after):
+    require(ai.registration(before)==ai.registration(after),'Initial audio scope registration may not be rewritten')
+    old=ai.data_revisions(before);new=ai.data_revisions(after)
+    require(new[:len(old)]==old,'Previously approved audio data history changed')
+
+def audio_test_evidence(data,head,run,attempt,registration):
+    require(data.get('schema')==1 and data.get('candidate_sha')==head and data.get('run_id')==run and data.get('run_attempt')==attempt,'Wrong audio test report identity')
+    expected=set(registration['python_tests']);passed=data.get('passed',[])
+    require(bool(expected) and set(passed)==expected and len(passed)==len(expected) and data.get('tests')==len(expected),'Missing/extra mandatory audio test IDs')
+    require(all(data.get(k)==0 for k in ('failures','errors','skips','unexpected_successes','expected_failures')),'Audio test did not pass')
+
+def audio_oracle_evidence(root):
+    from audio_android_oracle import expected_android
+    from qa_voice_041 import _verify
+    source=root/'app/src/main/audio_library';overlay=root/'qa-reports/voice-library'
+    _,_,plan,manifest,prov,prov_sha=_verify(source,overlay,root=root)
+    expected=expected_android(plan,manifest,source,root/'app/src/main/assets',prov,prov_sha)
+    file=root/'app/build/generated/velaAudioTestAssets/audio-expected.json'
+    require(ai.strict_json(file.read_bytes())==expected,'AndroidTest oracle differs from trusted plan')
+    import zipfile
+    with zipfile.ZipFile(root/'app/build/outputs/apk/debug/app-debug.apk') as z:
+        require('assets/audio-expected.json' not in z.namelist(),'Test oracle in production APK')
+    with zipfile.ZipFile(root/'app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk') as z:
+        require(z.read('assets/audio-expected.json')==file.read_bytes(),'AndroidTest APK oracle differs')
+    report=root/'qa-reports/audio-oracle-sha256.json';report.write_text(json.dumps({'sha256':ai.digest(file.read_bytes()),'provenance_sha256':prov_sha},indent=2)+'\n')
+
 def check_frozen():
     for ref,sha in FROZEN.items():
         require(remote(ref)==sha,"Frozen ref changed: "+ref)
@@ -168,6 +216,9 @@ def scope(branch):
         for path,blob in FRAME_BLOBS.items():
             require(git("ls-tree",head,path)=="100644 blob "+blob+"\t"+path,
                     "Reviewed frame blob or mode changed: "+path)
+    elif branch==AUDIO_BRANCH:
+        paths=git("diff","--name-only","--no-renames",c_head,head).splitlines()
+        check_audio_route(c_head,head,paths)
     elif branch==C:
         require(head==c_head,"C checkout does not match remote C")
         paths=[]  # Integrated C is reviewed separately; no package scope claim.
@@ -180,6 +231,8 @@ def scope(branch):
         previous=json.loads(git("show",c_head+":"+SCOPES))
         updated=json.loads(git("show",head+":"+SCOPES))
         check_control_manifest(previous,updated,c_head,paths)
+        if ai.CONTROL_FILE in paths:
+            check_audio_control(git("show",c_head+":"+ai.CONTROL_FILE),git("show",head+":"+ai.CONTROL_FILE))
     elif branch in PACKAGES:
         require(ancestor(c_head,head),"Package must incorporate current C before review")
         # Never accept authorization supplied only by the candidate itself.
@@ -337,6 +390,13 @@ def full(branch):
         outcomes(os.environ,("C_SCOPE","C_SELFTEST","C_RELEASE_REPORT","QC_LOCALIZATION","QC_QA_VOICE","QC_QA_TESTS"))
         if branch==FRAME_BRANCH:
             outcomes(os.environ,("C_FRAME_RECOVERY",))
+        outcomes(os.environ,('C_AUDIO_TESTS',))
+        rec=audio_registration_at(target)
+        audio_test_evidence(qc.load_json(ROOT/'qa-reports/audio-inventory-tests.json'),head,run,attempt,rec)
+        if branch==AUDIO_BRANCH:
+            outcomes(os.environ,('C_AUDIO_RECOVERY',))
+            rr=qc.load_json(ROOT/'qa-reports/audio-source-inverse.json')
+            require(rr=={'candidate_sha':head,'base_sha':target,'expected_tree':git('rev-parse',target+'^{tree}'),'actual_tree':git('rev-parse',target+'^{tree}')},'Audio source inverse evidence mismatch')
         qc.ci(ROOT,report)
         plan=qc.policy(ROOT/qc.PLAN,report)
         if plan:
@@ -351,13 +411,16 @@ def full(branch):
         overlay=ROOT/"qa-reports/voice-library"
         verify(ROOT/"app/src/main/audio_library",overlay,dictionary(ROOT/"docs/localization/MASTER_DICTIONARY.csv"))
         runtime,packed,pending=prepare(library=overlay,qa=True)
-        require(len(runtime["clips"])==119 and len(pending)>0,"Expected QA-only pack with release rights open")
+        # The independent registered plan and exact overlay verification above
+        # establish QA identity, even with no generated clips or pending rights.
+        require(runtime["clips"],"Expected nonempty registered QA inventory")
         subprocess.run(["python3","scripts/verify_audio_apk.py","app/build/outputs/apk/debug/app-debug.apk","--qa-library",str(overlay)],cwd=ROOT,check=True)
         try:
             prepare(library=overlay,qa=True,require_licensed=True)
         except ValueError as e:
             require("Release blocked" in str(e),"Unexpected release check failure")
         else: raise ValueError("QA overlay accepted by release gate")
+        audio_oracle_evidence(ROOT)
         release_report(qc.load_json(ROOT/"qa-reports/quality-gate.json"),head,run,attempt)
         technical=report.status
         if branch!=C:

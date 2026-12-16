@@ -4,22 +4,27 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 val generatedVelaAssets = layout.buildDirectory.dir("generated/velaAssets")
+val generatedAudioTestAssets = layout.buildDirectory.dir("generated/velaAudioTestAssets")
 val qaVoiceLibrary = providers.gradleProperty("velaQaVoiceLibrary")
 val prepareVelaAssets by tasks.registering(Exec::class) {
     val script = rootProject.file("scripts/prepare_audio_assets.py")
     inputs.file(script)
+    inputs.files(listOf("scripts/audio_inventory.py", "scripts/audio_android_oracle.py", "scripts/qa_voice_041.py", "docs/localization/MASTER_DICTIONARY.csv", "docs/localization/audio-inventory-approval.json", "docs/localization/audio-required-references.json", "docs/VERSION_C_CONTROL.md").map { rootProject.file(it) })
+    inputs.dir("src/main/res")
+    inputs.dir("src/main/java")
+    inputs.file("src/main/AndroidManifest.xml")
+    inputs.property("qaProvenanceSha256", providers.environmentVariable("VELA_QA_PROVENANCE_SHA256").orElse(""))
     inputs.file(rootProject.file("design/VELA_M03_HANDOVER_v1.0.0.zip"))
     inputs.dir("src/main/assets")
     inputs.dir("src/main/audio_library")
     inputs.property("qaVoiceLibrary", qaVoiceLibrary.orElse(""))
     if (qaVoiceLibrary.isPresent) {
         inputs.dir(rootProject.file(qaVoiceLibrary.get()))
-        inputs.file(rootProject.file("scripts/qa_voice_041.py"))
-        inputs.file(rootProject.file("docs/localization/MASTER_DICTIONARY.csv"))
     }
     outputs.dir(generatedVelaAssets)
+    outputs.dir(generatedAudioTestAssets)
     workingDir(rootProject.projectDir)
-    val args = mutableListOf("python3", script.absolutePath, "--output", generatedVelaAssets.get().asFile.absolutePath)
+    val args = mutableListOf("python3", script.absolutePath, "--output", generatedVelaAssets.get().asFile.absolutePath, "--oracle-output", generatedAudioTestAssets.get().asFile.absolutePath)
     if (qaVoiceLibrary.isPresent) args.addAll(listOf("--qa-library", rootProject.file(qaVoiceLibrary.get()).absolutePath))
     commandLine(args)
 }
@@ -49,8 +54,10 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     sourceSets.getByName("main").assets.setSrcDirs(listOf(generatedVelaAssets.get().asFile))
+    sourceSets.getByName("androidTest").assets.setSrcDirs(listOf(generatedAudioTestAssets.get().asFile))
 }
 tasks.named("preBuild").configure { dependsOn(prepareVelaAssets) }
+tasks.matching { it.name.endsWith("AndroidTestAssets") }.configureEach { dependsOn(prepareVelaAssets) }
 tasks.matching { it.name == "preReleaseBuild" || it.name == "assembleRelease" || it.name == "bundleRelease" }.configureEach { dependsOn(verifyLicensedAudio) }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.05.01"))
