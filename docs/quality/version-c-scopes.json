@@ -3,39 +3,180 @@
   "baseline": "9147d0a662ac00e6d6b94d7843d54d625fbcd66d",
   "packages": {
     "C-01": {
-      "authorized": false,
-      "revision": null,
-      "decision": null,
-      "base_sha": null,
-      "paths": []
+      "authorized": true,
+      "revision": 5,
+      "decision": "D042 rev.2 / C-01 rev.5 / D046 rev.2",
+      "base_sha": "b60a839cf35d31fd54f48e9c969a7997705f4fb2",
+      "paths": [
+        "app/src/androidTest/java/com/velaelina/cards/IntegrationMissionScreenTest.kt",
+        "app/src/androidTest/java/com/velaelina/cards/MissionChromeUiTest.kt",
+        "app/src/main/assets/vela_parts_assets_v2.zip",
+        "app/src/main/java/com/velaelina/cards/M03Field.kt",
+        "app/src/main/java/com/velaelina/cards/M04Steering.kt",
+        "app/src/main/java/com/velaelina/cards/M05CourseChange.kt",
+        "app/src/main/java/com/velaelina/cards/M06Maneuvers.kt",
+        "app/src/main/java/com/velaelina/cards/M07AnswerField.kt",
+        "app/src/main/java/com/velaelina/cards/MissionFieldFrame.kt",
+        "app/src/main/java/com/velaelina/cards/MissionHeader.kt",
+        "app/src/main/java/com/velaelina/cards/PartsLesson.kt",
+        "app/src/main/java/com/velaelina/cards/ProgressHeader.kt",
+        "app/src/main/java/com/velaelina/cards/TrainingLesson.kt",
+        "app/src/test/java/com/velaelina/cards/C01ChromeOracleTest.kt",
+        "docs/quality/c-tests-C-01.json"
+      ],
+      "unit_tests": [
+        "com.velaelina.cards.C01ChromeOracleTest.missionIdentityAndTaskCounts",
+        "com.velaelina.cards.C01ChromeOracleTest.fieldAspectsAndContainedRect"
+      ],
+      "android_tests": [
+        "com.velaelina.cards.MissionChromeUiTest.activeMissionTitleAndRealAccessibleScoreInAllLocales",
+        "com.velaelina.cards.MissionChromeUiTest.actualOuterInnerFramesAndCorners",
+        "com.velaelina.cards.MissionChromeUiTest.fullTitleBoundsAcrossProfilesAndFontScales",
+        "com.velaelina.cards.MissionChromeUiTest.realTouchTargetsAndNavigationRemainUnchanged",
+        "com.velaelina.cards.MissionChromeUiTest.scoreFeedbackResultAndRecoveryStates",
+        "com.velaelina.cards.MissionChromeUiTest.m01OriginalOutsideMaskAndAssetGeometry"
+      ]
     },
     "C-02": {
-      "authorized": false,
-      "revision": null,
-      "decision": null,
-      "base_sha": null,
-      "paths": []
+      "authorized": true,
+      "revision": 2,
+      "decision": "D042 rev.2 / C-02 rev.2 / D046 rev.2",
+      "base_sha": "b60a839cf35d31fd54f48e9c969a7997705f4fb2",
+      "paths": [
+        "app/src/androidTest/java/com/velaelina/cards/C02CatalogueTest.kt",
+        "app/src/androidTest/java/com/velaelina/cards/C02HomeScoreTest.kt",
+        "app/src/main/java/com/velaelina/cards/GameProgressStore.kt",
+        "app/src/main/java/com/velaelina/cards/HomeLanguageGrid.kt",
+        "app/src/main/java/com/velaelina/cards/MainActivity.kt",
+        "app/src/main/java/com/velaelina/cards/MissionCatalogue.kt",
+        "app/src/main/res/drawable-nodpi/c02_m01.webp",
+        "app/src/main/res/drawable-nodpi/c02_m02.webp",
+        "app/src/main/res/drawable-nodpi/c02_m03.webp",
+        "app/src/main/res/drawable-nodpi/c02_m04.webp",
+        "app/src/main/res/drawable-nodpi/c02_m05.webp",
+        "app/src/main/res/drawable-nodpi/c02_m06.webp",
+        "app/src/main/res/drawable-nodpi/c02_m07.webp",
+        "app/src/test/java/com/velaelina/cards/C02ScoreProjectionTest.kt",
+        "docs/quality/c-tests-C-02.json"
+      ],
+      "unit_tests": [
+        "com.velaelina.cards.C02ScoreProjectionTest.independentTotalsAndUnreadableLocale"
+      ],
+      "android_tests": [
+        "com.velaelina.cards.C02HomeScoreTest.homeScoreUsesAllFourLocalesWithoutNewWrites",
+        "com.velaelina.cards.C02HomeScoreTest.scoreChangesAndLocaleIsolation",
+        "com.velaelina.cards.C02HomeScoreTest.homeAndResultActionsFitAllLocales",
+        "com.velaelina.cards.C02CatalogueTest.sevenApprovedIconsAndOnlyButtonsNavigate",
+        "com.velaelina.cards.C02CatalogueTest.allRoutesAndLockedPrerequisitesAcrossLocales",
+        "com.velaelina.cards.C02CatalogueTest.activeWonLostMasteredAndLegacyStates",
+        "com.velaelina.cards.C02CatalogueTest.restartCancelAndRecoveryPreserveHistory",
+        "com.velaelina.cards.C02CatalogueTest.approvedIconBytesAndActionBounds"
+      ]
     },
     "C-03": {
-      "authorized": false,
-      "revision": null,
-      "decision": null,
-      "base_sha": null,
-      "paths": []
+      "authorized": true,
+      "revision": 1,
+      "decision": "D042 rev.2 / C-03 rev.1 / D046 rev.2",
+      "base_sha": "b60a839cf35d31fd54f48e9c969a7997705f4fb2",
+      "paths": [
+        "app/src/androidTest/java/com/velaelina/cards/C03M05GeometryTest.kt",
+        "app/src/main/java/com/velaelina/cards/M05CourseChange.kt",
+        "app/src/main/java/com/velaelina/cards/M05Lesson.kt",
+        "app/src/test/java/com/velaelina/cards/C03GeometryOracleTest.kt",
+        "docs/quality/c-tests-C-03.json"
+      ],
+      "unit_tests": [
+        "com.velaelina.cards.C03GeometryOracleTest.catalogueAndPlacements",
+        "com.velaelina.cards.C03GeometryOracleTest.signedHeadingAndSailOpening"
+      ],
+      "android_tests": [
+        "com.velaelina.cards.C03M05GeometryTest.mirroredUpperSlotsArrowAndLabels",
+        "com.velaelina.cards.C03M05GeometryTest.photoScenariosAndUnchangedControls",
+        "com.velaelina.cards.C03M05GeometryTest.allEightTasksAndBothPlacements",
+        "com.velaelina.cards.C03M05GeometryTest.correctAnswerAnimationAndPivots",
+        "com.velaelina.cards.C03M05GeometryTest.errorRetryRestoreAndScores",
+        "com.velaelina.cards.C03M05GeometryTest.allLocalesAndBounds",
+        "com.velaelina.cards.C03M05GeometryTest.m06LegacyRendererUnchanged",
+        "com.velaelina.cards.C03M05GeometryTest.originalAssetsAndOfflineNavigation"
+      ]
     },
     "C-04": {
-      "authorized": false,
-      "revision": null,
-      "decision": null,
-      "base_sha": null,
-      "paths": []
+      "authorized": true,
+      "revision": 1,
+      "decision": "D042 rev.2 / C-04 rev.1 / D046 rev.2",
+      "base_sha": "b60a839cf35d31fd54f48e9c969a7997705f4fb2",
+      "paths": [
+        "app/src/androidTest/java/com/velaelina/cards/M04DemoLifecycleTest.kt",
+        "app/src/androidTest/java/com/velaelina/cards/M04M05JourneyTest.kt",
+        "app/src/main/java/com/velaelina/cards/M04Lesson.kt",
+        "app/src/test/java/com/velaelina/cards/M04DemoTimelineTest.kt",
+        "docs/quality/c-tests-C-04.json"
+      ],
+      "unit_tests": [
+        "com.velaelina.cards.M04DemoTimelineTest.independentPhaseOracle",
+        "com.velaelina.cards.M04DemoTimelineTest.boundariesAndContinuousAngles"
+      ],
+      "android_tests": [
+        "com.velaelina.cards.M04DemoLifecycleTest.inputBlockedDuringDemo",
+        "com.velaelina.cards.M04DemoLifecycleTest.successfulMarkerEnablesNewGesture",
+        "com.velaelina.cards.M04DemoLifecycleTest.exitDuringEveryPhaseRestarts",
+        "com.velaelina.cards.M04DemoLifecycleTest.completedAttemptDoesNotReplay",
+        "com.velaelina.cards.M04DemoLifecycleTest.newAttemptReplaysAndKeepsAchievements",
+        "com.velaelina.cards.M04DemoLifecycleTest.backgroundDuringEveryPhaseRestarts",
+        "com.velaelina.cards.M04DemoLifecycleTest.activityRecreationPreservesMarker",
+        "com.velaelina.cards.M04DemoLifecycleTest.staleMarkerNeverEnablesInput",
+        "com.velaelina.cards.M04DemoLifecycleTest.persistedSnapshotAcrossFourLocales",
+        "com.velaelina.cards.M04DemoLifecycleTest.failedMarkerDoesNotAdvance",
+        "com.velaelina.cards.M04DemoLifecycleTest.demoAndBackgroundExcludedFromActiveTime",
+        "com.velaelina.cards.M04DemoLifecycleTest.actualTimingAndLocalizedBounds"
+      ]
     },
     "C-05": {
-      "authorized": false,
-      "revision": null,
-      "decision": null,
-      "base_sha": null,
-      "paths": []
+      "authorized": true,
+      "revision": 4,
+      "decision": "D042 rev.2 / C-05 rev.4 / D046 rev.2 / approved Addendum 01 and Master Dictionary rev.2",
+      "base_sha": "b60a839cf35d31fd54f48e9c969a7997705f4fb2",
+      "paths": [
+        "app/src/androidTest/java/com/velaelina/cards/M06LessonTest.kt",
+        "app/src/androidTest/java/com/velaelina/cards/M06StageStorageTest.kt",
+        "app/src/androidTest/java/com/velaelina/cards/M06TrajectoryAssetTest.kt",
+        "app/src/main/java/com/velaelina/cards/GameProgressStore.kt",
+        "app/src/main/java/com/velaelina/cards/M06AttemptState.kt",
+        "app/src/main/java/com/velaelina/cards/M06Lesson.kt",
+        "app/src/main/java/com/velaelina/cards/M06Rev3Field.kt",
+        "app/src/main/java/com/velaelina/cards/M06TrajectoryModel.kt",
+        "app/src/main/java/com/velaelina/cards/SailingBoat.kt",
+        "app/src/main/java/com/velaelina/cards/TrainingLesson.kt",
+        "app/src/main/java/com/velaelina/cards/TrainingMission.kt",
+        "app/src/main/res/raw/m06_trajectories_rev3.csv",
+        "app/src/main/res/values-en/strings.xml",
+        "app/src/main/res/values-fr/strings.xml",
+        "app/src/main/res/values-ru/strings.xml",
+        "app/src/main/res/values/strings.xml",
+        "app/src/test/java/com/velaelina/cards/M06AttemptStateTest.kt",
+        "app/src/test/java/com/velaelina/cards/M06TrajectoryModelTest.kt",
+        "docs/localization/MASTER_DICTIONARY.csv",
+        "docs/quality/c-tests-C-05.json"
+      ],
+      "unit_tests": [
+        "com.velaelina.cards.M06AttemptStateTest.stageOneNeutralAndCleanFinalUsesSharedRule",
+        "com.velaelina.cards.M06AttemptStateTest.eitherErrorCostsOneAndKeepsStage",
+        "com.velaelina.cards.M06AttemptStateTest.exactMarkerRoundTripAndStaleObservation",
+        "com.velaelina.cards.M06AttemptStateTest.canonicalCasesAndMirrorsAlternateAcrossAttempts",
+        "com.velaelina.cards.M06AttemptStateTest.allFourCleanGiveFourStarsAndLegacyStillSingleStage",
+        "com.velaelina.cards.M06TrajectoryModelTest.interpolationPreservesUnwrappedHeadingAndIndependentSails"
+      ],
+      "android_tests": [
+        "com.velaelina.cards.M06StageStorageTest.exactStageAndLocaleRestore",
+        "com.velaelina.cards.M06TrajectoryAssetTest.approvedExactEightTrajectoriesAndMirrorOracle",
+        "com.velaelina.cards.M06StageStorageTest.atomicFailureAndStaleCallbackNeverMutateProgress",
+        "com.velaelina.cards.M06StageStorageTest.legacyAndNewAttemptsRemainIsolated",
+        "com.velaelina.cards.M06LessonTest.twoStageObservationAndErrorGateAllCases",
+        "com.velaelina.cards.M06LessonTest.realPlaybackFramesAndBothTacks",
+        "com.velaelina.cards.M06LessonTest.lifecycleReplayAndActiveTime",
+        "com.velaelina.cards.M06LessonTest.fourLocalesQuestionsBoundsAndAudio",
+        "com.velaelina.cards.M06LessonTest.lossRestartAndLegacyResultsRemainReadable"
+      ]
     }
   }
 }
