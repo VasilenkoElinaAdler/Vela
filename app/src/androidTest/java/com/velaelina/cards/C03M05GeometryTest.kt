@@ -2,6 +2,11 @@ package com.velaelina.cards
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.BitmapFactory
+import androidx.activity.compose.setContent
+import androidx.compose.material3.MaterialTheme
+import androidx.test.platform.app.InstrumentationRegistry
+import java.security.MessageDigest
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
@@ -95,16 +100,155 @@ class C03M05GeometryTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+
+    // The existing shell-owned capture path survives instrumentation uninstall.
+    // These are actual screenshots, not C00 frame-token matched captures.
+    private fun export(name: String) {
+        rule.waitForIdle()
+        val nodes = listOf("start", "target", "arrow", "wind", "start_label", "target_label")
+            .associateWith { upper(it).fetchSemanticsNode() }
+        val bitmap = requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+        try { C00PixelEvidence.record(rule.activity, name, bitmap, nodes) } finally { bitmap.recycle() }
+    }
+
+    private fun answer(store: GameProgressStore, index: Int) {
+        val revision = store.resumeAttempt(M05Mission).revision
+        rule.onNodeWithTag("m05_choice_" + index).performScrollTo().assertIsEnabled().performTouchInput { click() }
+        rule.waitUntil(5000) { store.resumeAttempt(M05Mission).revision == revision + 1 }
+        rule.mainClock.advanceTimeBy(3000L)
+        rule.waitForIdle()
+    }
+
     @Test fun allEightTasksAndBothPlacements() {
-        for (id in (1..8).map { "%02d".format(java.util.Locale.ROOT, it) }) for (left in listOf(true, false)) {
-            open(id, left)
-            geometry(id)
-            for (index in 0..1) rule.onNodeWithTag("m05_choice_$index").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        for (left in listOf(true,false)) {
+            // Preserve all 16 actual presentations, but use two complete attempts
+            // rather than recreating the Activity and clearing state 16 times.
+            open("01",left)
             val store = GameProgressStore(context)
-            val before = store.resumeAttempt(M05Mission)
-            rule.onNodeWithTag("m05_choice_${if (left) 0 else 1}").performScrollTo().performTouchInput { click() }
-            rule.waitUntil(5000) { store.resumeAttempt(M05Mission).revision == before.revision+1 }
-            assertEquals(1, store.load(M05Mission).stars)
+            val questions = store.resumeAttempt(M05Mission).questions
+            for ((i,q) in questions.withIndex()) {
+                val id = q.task.id.substringAfterLast('.')
+                geometry(id)
+                export("c03-es-" + id + "-" + if(left) "l" else "r")
+                for (index in 0..1) rule.onNodeWithTag("m05_choice_" + index).performScrollTo()
+                    .assertIsDisplayed().assertIsEnabled()
+                answer(store, if(left) 0 else 1)
+                assertEquals(i+1,store.load(M05Mission).stars)
+            }
+            assertEquals(8,store.load(M05Mission).stars)
         }
+    }
+
+    @Test fun errorRetryRestoreAndScores() {
+        open("07",true)
+        val store = GameProgressStore(context)
+        val before = store.resumeAttempt(M05Mission)
+        answer(store,1)
+        val error = store.resumeAttempt(M05Mission)
+        assertEquals(2,error.lives)
+        assertEquals(0,error.stars)
+        assertEquals(before.questions,error.questions)
+        assertEquals(before.index,error.index)
+        assertTrue(error.progress.taskHadError)
+        assertEquals(before.progress.earned,error.progress.earned)
+        rule.activityRule.scenario.recreate()
+        val restored = store.resumeAttempt(M05Mission)
+        assertEquals(before.attemptId,restored.attemptId)
+        assertEquals(error.questions,restored.questions)
+        assertEquals(error.revision,restored.revision)
+        assertTrue(restored.progress.taskHadError)
+        rule.onNodeWithTag("mission_home").performClick()
+        rule.onNodeWithTag("home_play").performScrollTo().performClick()
+        rule.onNodeWithTag("mission_m05").performScrollTo().performClick()
+        geometry("07")
+        answer(store,0)
+        assertEquals(2,store.load(M05Mission).lives)
+        assertEquals(0,store.load(M05Mission).stars)
+        assertEquals(setOf("course_change.07"),store.load(M05Mission).completed)
+        assertEquals(before.progress.earned,store.load(M05Mission).earned)
+    }
+
+    @Test fun allLocalesAndBounds() {
+        val pairs = mapOf("01" to (2 to 1), "02" to (1 to 0), "03" to (0 to 1),
+            "04" to (1 to 2), "05" to (2 to 0), "06" to (0 to 2), "07" to (2 to 0), "08" to (0 to 2))
+        // Exact approved D040 rows 27–29, independent of production label selection.
+        val words = mapOf(
+            AppLanguage.EN to listOf("CLOSE-HAULED","BEAM REACH","BROAD REACH"),
+            AppLanguage.FR to listOf("PRÈS","TRAVERS","GRAND LARGUE"),
+            AppLanguage.RU to listOf("БЕЙДЕВИНД","ГАЛФВИНД","БАКШТАГ"))
+        // ES already has 16 cases above. All 8 IDs in each remaining locale,
+        // with both answer placements represented, and exact bounds/words.
+        for ((language,labels) in words) {
+            val left = language != AppLanguage.FR
+            open("01",left,language)
+            val store = GameProgressStore(context,language)
+            for (q in store.resumeAttempt(M05Mission).questions) {
+                val id = q.task.id.substringAfterLast('.')
+                geometry(id)
+                val pair = requireNotNull(pairs[id])
+                upper("start_label").assertTextEquals(labels[pair.first])
+                upper("target_label").assertTextEquals(labels[pair.second])
+                val fitted = rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaTextFits),useUnmergedTree=true).fetchSemanticsNodes()
+                assertTrue(fitted.isNotEmpty())
+                fitted.forEach { assertTrue(language.tag + "/" + id,it.config[VelaTextFits]) }
+                export("c03-" + language.tag + "-" + id + "-" + if(left) "l" else "r")
+                val a = rule.onNodeWithTag("m05_choice_0").performScrollTo().assertIsEnabled().fetchSemanticsNode()
+                val b = rule.onNodeWithTag("m05_choice_1").performScrollTo().assertIsEnabled().fetchSemanticsNode()
+                assertTrue(abs(a.size.width-b.size.width)<=1)
+                assertTrue(abs(a.size.height-b.size.height)<=1)
+                answer(store,if(left) 0 else 1)
+            }
+            assertEquals(8,store.load(M05Mission).stars)
+        }
+    }
+
+    @Test fun m06LegacyRendererUnchanged() {
+        for (exercise in TackChangeExercise.entries) {
+            val audio = AudioController(context)
+            try {
+                rule.activityRule.scenario.recreate()
+                rule.runOnIdle {
+                    rule.activity.setContent {
+                        MaterialTheme(typography=VelaTypography) { TackChangeScreen(exercise,audio,{},{}) }
+                    }
+                }
+                rule.onNodeWithTag("m06_choice_proa").assertIsNotEnabled()
+                rule.onNodeWithTag("m06_choice_popa").assertIsNotEnabled()
+                rule.onAllNodesWithTag("m05_upper_start",useUnmergedTree=true).assertCountEquals(0)
+                rule.onNodeWithTag("m06_play").performScrollTo().performClick()
+                rule.mainClock.advanceTimeBy(3800L)
+                rule.waitForIdle()
+                rule.onNodeWithTag("m06_choice_proa").assertIsEnabled()
+                rule.onNodeWithTag("m06_choice_popa").assertIsEnabled()
+                rule.onNodeWithTag("m06_choice_"+exercise.crossing.name.lowercase()).performScrollTo().performTouchInput { click() }
+                rule.onNodeWithTag("m06_choice_proa").assertIsNotEnabled()
+                rule.onNodeWithTag("m06_choice_popa").assertIsNotEnabled()
+            } finally { rule.runOnIdle { audio.stop() } }
+        }
+    }
+
+    @Test fun originalAssetsAndOfflineNavigation() {
+        val expected = mapOf(
+            R.drawable.m05_hull to "573f739af051a63448d95a2a4b54a825865f8b702289bc6a8d7c3cb77e171d92",
+            R.drawable.m05_main to "28b30d73d3aea9a83180dd7da96c9eaf4aa84df7d7bd6b2a2e3bf36f86700870",
+            R.drawable.m05_jib to "9ac46b1cc9c8bac4422ee02cf0166cf3daa58dae744a87f27816a8ecab093551")
+        for ((res,hash) in expected) {
+            val bytes=context.resources.openRawResource(res).use { it.readBytes() }
+            val digest=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
+            assertEquals(hash,digest)
+            val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size)
+            try { assertEquals(1026,bitmap.width); assertEquals(1026,bitmap.height) } finally { bitmap.recycle() }
+        }
+        open("02",false)
+        val store = GameProgressStore(context)
+        val before = store.resumeAttempt(M05Mission)
+        rule.onNodeWithTag("mission_home").performClick()
+        rule.onNodeWithTag("home_play").performScrollTo().performClick()
+        rule.onNodeWithTag("mission_m05").performScrollTo().performClick()
+        geometry("02")
+        val after = store.resumeAttempt(M05Mission)
+        assertEquals(before.attemptId,after.attemptId)
+        assertEquals(before.questions,after.questions)
+        assertEquals(before.revision,after.revision)
     }
 }
