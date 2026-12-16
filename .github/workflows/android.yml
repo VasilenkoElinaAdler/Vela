@@ -78,7 +78,11 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends espeak ffmpeg
           fi
-          python3 scripts/qa_voice_041.py generate --output qa-reports/voice-library
+          python3 scripts/qa_voice_041.py generate --output qa-reports/voice-library | tee qa-reports/qa-voice-producer.log
+          VELA_QA_PROVENANCE_SHA256=$(sed -n 's/^PROVENANCE_SHA256=//p' qa-reports/qa-voice-producer.log)
+          [[ "$VELA_QA_PROVENANCE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          export VELA_QA_PROVENANCE_SHA256
+          echo "VELA_QA_PROVENANCE_SHA256=$VELA_QA_PROVENANCE_SHA256" >> "$GITHUB_ENV"
           python3 scripts/qa_voice_041.py verify --output qa-reports/voice-library
           echo "ORG_GRADLE_PROJECT_velaQaVoiceLibrary=$GITHUB_WORKSPACE/qa-reports/voice-library" >> "$GITHUB_ENV"
       - name: QA voice and review gate negative tests
@@ -351,7 +355,7 @@ jobs:
             echo "Seven missions / 43 training tasks. Regata is not active."
             echo "Pedagogical validation, actual device listening, final studio audio rights and release gates remain open."
             if [[ "$GITHUB_REF" == 'refs/heads/qa/vela-b-041' ]]; then
-              echo "Decision 041: 116 temporary QA voice positions + 3 existing effects; not final studio recordings."
+              echo "Decision 041: registered QA inventory; temporary speech is not final studio recordings."
               cp qa-reports/qa-041-gate.json qa-apk/
               cp qa-reports/voice-library/qa_voice_provenance.json qa-apk/
             fi

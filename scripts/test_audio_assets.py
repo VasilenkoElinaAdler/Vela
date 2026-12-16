@@ -5,7 +5,8 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
-from prepare_audio_assets import ASSETS, LIBRARY, ART_PACKS, M03_HANDOVER, prepare, mission_art
+from prepare_audio_assets import ASSETS, LIBRARY, ART_PACKS, M03_HANDOVER, prepare, mission_art, stage_assets
+import audio_inventory as ai
 
 class AudioAssetsTest(unittest.TestCase):
     def manifest(self):
@@ -61,7 +62,18 @@ class AudioAssetsTest(unittest.TestCase):
             m["events"]["seagull.ups"]="fixture.replacement"
             (lib/"audio_manifest.json").write_text(json.dumps(m))
             (lib/"unselected.ogg").write_bytes(b"not audio; must not be packed")
-            updated, packed, _=prepare(library=lib,output=out)
+            # A candidate manifest cannot approve itself. The production path must reject it.
+            with self.assertRaisesRegex(ValueError,"Event map differs from policy|Source manifest differs"):
+                prepare(library=lib,output=out)
+            # Independently simulated approved data revision, for this test only.
+            data,pb,_,rb,rh=ai.registered_inputs(Path(__file__).resolve().parents[1])
+            policy=ai.strict_json(pb);policy["events"]=m["events"]
+            c=m["clips"]["fixture.replacement"]
+            policy["source_bindings"]["fixture.replacement"]={"record_sha256":ai.record_hash(c),"bytes_sha256":c["source"]["sha256"]}
+            new_policy=ai.canonical(policy)
+            planned=ai.plan(data,new_policy,ai.digest(new_policy),rb,rh,m,"preview")
+            updated,packed,_=ai.build(planned,m,lib,ASSETS)
+            stage_assets(ASSETS,out,updated,packed)
             self.assertEqual(original["voices"],updated["voices"])
             for key, value in original["events"].items():
                 if key!="seagull.ups": self.assertEqual(value,updated["events"][key])
@@ -107,12 +119,12 @@ class AudioAssetsTest(unittest.TestCase):
             m=self.manifest()
             voice(m)["license"]={"status":"unverified","identifier":"UNKNOWN","source":"test fixture","notes":"not published"}
             lib=self.stage(tmp,m)
-            with self.assertRaisesRegex(ValueError,"Release blocked"):
+            with self.assertRaisesRegex(ValueError,"Release (?:blocked|missing|rights)|Source record not approved|Source manifest differs"):
                 prepare(library=lib,require_licensed=True)
         for mutation, error in [
-            (lambda m:voice(m)["source"].update(sha256="0"*64),"(?i)checksum"),
-            (incomplete,"Incomplete"),
-            (lambda m:voice(m).update(license={"status":"verified","identifier":"UNKNOWN","source":"test","notes":"test"}),"rights evidence"),
+            (lambda m:voice(m)["source"].update(sha256="0"*64),"(?i)checksum|source record not approved|source manifest differs"),
+            (incomplete,"Invalid active locales|Source locales|Source manifest differs"),
+            (lambda m:voice(m).update(license={"status":"verified","identifier":"UNKNOWN","source":"test","notes":"test"}),"rights evidence|source record not approved|Source manifest differs"),
         ]:
             with tempfile.TemporaryDirectory() as tmp:
                 m=self.manifest();mutation(m);lib=self.stage(tmp,m)

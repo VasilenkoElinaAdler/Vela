@@ -3,6 +3,11 @@ import csv, json, tempfile, unittest
 from pathlib import Path
 from quality_gate import (Report, audit, dictionary, resources, audio, junit, steps, artifact, scope, sha, LANGS, RES, AUDIO, PACKAGE, DICTIONARY, REQUIRED_STEPS, context_check, policy, human_gate)
 
+# Independently specified minimal legacy fixture, not a production registry.
+FIXTURE_LOCALIZATION={"reference_only":["label_current_stars"],"aliases":{"finish":["mission_view_result"]},"layouts":{"layout_m06_question":"m06_question"}}
+def fixture_resources(root,rows,r):
+    return resources(root,rows,r,localization=FIXTURE_LOCALIZATION)
+
 class GateTest(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
@@ -48,13 +53,13 @@ class GateTest(unittest.TestCase):
     def test_empty_dictionary(self):
         self.write(DICTIONARY,"resource_id,kind,es,en,fr,ru,status,source,voice_id\n");self.assertIsNone(dictionary(self.root,self.r))
     def test_missing_translation(self):
-        self.translations();(self.root/RES/"values-fr/strings.xml").unlink();resources(self.root,self.rows(),self.r);self.assertIn("RESOURCE_MISSING",self.codes())
+        self.translations();(self.root/RES/"values-fr/strings.xml").unlink();fixture_resources(self.root,self.rows(),self.r);self.assertIn("RESOURCE_MISSING",self.codes())
     def test_wrong_translation(self):
-        self.translations();self.write(RES+"/values-en/strings.xml",'<resources><string name="home_play">Jugar</string></resources>');resources(self.root,self.rows(),self.r);self.assertIn("RESOURCE_MISMATCH",self.codes())
+        self.translations();self.write(RES+"/values-en/strings.xml",'<resources><string name="home_play">Jugar</string></resources>');fixture_resources(self.root,self.rows(),self.r);self.assertIn("RESOURCE_MISMATCH",self.codes())
     def test_qualifier(self):
-        self.translations();self.write(RES+"/values-fr-rFR/strings.xml",'<resources><string name="home_play">Jugar</string></resources>');resources(self.root,self.rows(),self.r);self.assertIn("RESOURCE_OVERRIDE",self.codes())
+        self.translations();self.write(RES+"/values-fr-rFR/strings.xml",'<resources><string name="home_play">Jugar</string></resources>');fixture_resources(self.root,self.rows(),self.r);self.assertIn("RESOURCE_OVERRIDE",self.codes())
     def test_correct_resources(self):
-        self.translations();resources(self.root,self.rows(),self.r);self.assertEqual(self.r.status,"PASS")
+        self.translations();fixture_resources(self.root,self.rows(),self.r);self.assertEqual(self.r.status,"PASS")
     def test_decision040_reference_alias_and_layout_exact(self):
         rows=self.rows()
         rows["label_current_stars"]={"kind":"text","runtime_use":"reference_only_no_extra_label","visibility":"reference",**{l:"Reference" for l in LANGS}}
@@ -63,17 +68,17 @@ class GateTest(unittest.TestCase):
         for lang in LANGS:
             d="values" if lang=="es" else "values-"+lang
             self.write(RES+"/"+d+"/strings.xml",'<resources><string name="home_play">'+rows["home_play"][lang]+'</string><string name="m06_question">Approved question</string><string name="layout_m06_question">Approved\\nquestion</string><string name="mission_view_result">Result</string><string name="finish">Result</string></resources>')
-        resources(self.root,rows,self.r);self.assertEqual(self.r.status,"PASS")
+        fixture_resources(self.root,rows,self.r);self.assertEqual(self.r.status,"PASS")
         p=self.root/RES/"values-fr/strings.xml"
         p.write_text(p.read_text().replace("Approved\\nquestion","Changed\\nquestion").replace('name="finish">Result','name="finish">Wrong'),encoding="utf-8")
-        resources(self.root,rows,self.r);self.assertEqual(2,sum(f["check"]=="RESOURCE_MISMATCH" for f in self.r.findings))
+        fixture_resources(self.root,rows,self.r);self.assertEqual(2,sum(f["check"]=="RESOURCE_MISMATCH" for f in self.r.findings))
     def test_unapproved_reference_and_layout_still_fail(self):
         rows=self.rows()
         rows["home_play"].update(runtime_use="reference_only_no_extra_label",visibility="reference")
         self.translations()
         p=self.root/RES/"values-en/strings.xml"
         p.write_text(p.read_text().replace("</resources>",'<string name="layout_home_play">Play</string></resources>'),encoding="utf-8")
-        resources(self.root,rows,self.r)
+        fixture_resources(self.root,rows,self.r)
         self.assertIn("RESOURCE_REFERENCE",self.codes());self.assertIn("RESOURCE_UNREGISTERED",self.codes())
     def test_wrong_audio(self):
         self.manifest(wrong=True);audio(self.root,self.rows(),self.r);self.assertIn("AUDIO_ROUTE",self.codes())

@@ -5,6 +5,7 @@ on:
       - development/version-c
       - feature/c00-foundation
       - fix/c00-frame-sync-r5
+      - fix/ve-c-audio-01
       - 'control/c-scope-*'
       - 'control/c-rollback-*'
       - feature/c01-ui
@@ -77,6 +78,24 @@ jobs:
           mkdir -p qa-reports
           printf '{"candidate_sha":"%s","base_sha":"%s","expected_tree":"%s","actual_tree":"%s"}\n' "$GITHUB_SHA" "$BASE" "$EXPECTED" "$ACTUAL" > qa-reports/frame-source-inverse.json
           test "$ACTUAL" = "$EXPECTED"
+      - name: Rehearse exact audio source inverse in isolated clone
+        id: audio_recovery
+        if: ${{ github.ref_name == 'fix/ve-c-audio-01' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE=$(git rev-parse refs/remotes/origin/development/version-c)
+          TMP=$(mktemp -d)
+          trap 'rm -rf "$TMP"' EXIT
+          git clone --no-local --no-checkout . "$TMP/restore"
+          git -C "$TMP/restore" checkout --detach "$GITHUB_SHA"
+          git diff --binary --full-index "$BASE" HEAD > "$TMP/forward.patch"
+          git -C "$TMP/restore" apply --reverse --index "$TMP/forward.patch"
+          EXPECTED=$(git rev-parse "$BASE^{tree}")
+          ACTUAL=$(git -C "$TMP/restore" write-tree)
+          mkdir -p qa-reports
+          printf '{"candidate_sha":"%s","base_sha":"%s","expected_tree":"%s","actual_tree":"%s"}\n' "$GITHUB_SHA" "$BASE" "$EXPECTED" "$ACTUAL" > qa-reports/audio-source-inverse.json
+          test "$ACTUAL" = "$EXPECTED"
       - name: Install Android SDK
         shell: bash
         run: |
@@ -119,9 +138,16 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends espeak ffmpeg
           fi
-          python3 scripts/qa_voice_041.py generate --output qa-reports/voice-library
+          python3 scripts/qa_voice_041.py generate --output qa-reports/voice-library | tee qa-reports/qa-voice-producer.log
+          VELA_QA_PROVENANCE_SHA256=$(sed -n 's/^PROVENANCE_SHA256=//p' qa-reports/qa-voice-producer.log)
+          [[ "$VELA_QA_PROVENANCE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          export VELA_QA_PROVENANCE_SHA256
+          echo "VELA_QA_PROVENANCE_SHA256=$VELA_QA_PROVENANCE_SHA256" >> "$GITHUB_ENV"
           python3 scripts/qa_voice_041.py verify --output qa-reports/voice-library
           echo "ORG_GRADLE_PROJECT_velaQaVoiceLibrary=$GITHUB_WORKSPACE/qa-reports/voice-library" >> "$GITHUB_ENV"
+      - name: Expandable inventory independent regression tests
+        id: audio_tests
+        run: python3 scripts/test_audio_inventory.py --report qa-reports/audio-inventory-tests.json
       - name: QA voice and review gate negative tests
         id: qa_tests
         run: python3 scripts/test_qa_041.py
@@ -280,6 +306,8 @@ jobs:
         env:
           C_SCOPE: ${{ steps.c_scope.outcome }}
           C_FRAME_RECOVERY: ${{ steps.frame_recovery.outcome }}
+          C_AUDIO_RECOVERY: ${{ steps.audio_recovery.outcome }}
+          C_AUDIO_TESTS: ${{ steps.audio_tests.outcome }}
           C_SELFTEST: ${{ steps.c_selftest.outcome }}
           C_RELEASE_REPORT: ${{ steps.c_release_report.outcome }}
           QC_SELFTEST: ${{ steps.qc_selftest.outcome }}

@@ -10,14 +10,13 @@ import json
 import re
 import shutil
 import zipfile
+import tempfile
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "app/src/main/assets"
 LIBRARY = ROOT / "app/src/main/audio_library"
-TERMS = set("proa popa babor estribor timon foque vela_mayor casco orza botavara mastil".split())
-TERMS.update({"cenida", "traves", "largo", "empopada"})
-ACTIVE_EVENTS = {"answer.correct", "answer.wrong", "seagull.ups", "seagull.streak", "mission.complete"}
 ART_PACKS = {
     "vela_parts_assets_v2.zip": {"boat.webp", "reaction_error.webp", "reaction_streak.webp", "reaction_finish.webp"},
     "vela_parts_side_assets.zip": {"boat_side.webp"},
@@ -71,7 +70,9 @@ def read_clip(clip, name, library, assets):
             data = z.read(source["entry"])
         require(sha(data) == source["sha256"], f"Legacy checksum mismatch: {name}")
     elif set(source) == {"file", "sha256"}:
-        p = (library / source["file"]).resolve()
+        relative=Path(source["file"])
+        require(not relative.is_absolute() and ".." not in relative.parts and "\\" not in source["file"], f"Missing/unsafe source: {name}")
+        p = (library / relative).resolve()
         require(library.resolve() in p.parents and p.suffix.lower() == ".ogg" and p.is_file(), f"Missing/unsafe source: {name}")
         require(p.stat().st_size <= MAX_CLIP_BYTES, f"Oversize file: {name}")
         data = p.read_bytes()
@@ -99,85 +100,72 @@ def mission_art(assets=ASSETS):
             files[path] = data
     return files
 
-def prepare(library=LIBRARY, assets=ASSETS, output=None, require_licensed=False, qa=False):
-    require(not (qa and require_licensed), "Release blocked: QA-only voice overlay")
-    required_terms = TERMS
-    if qa:
-        from qa_voice_041 import dictionary, verify
-        rows = dictionary(ROOT / "docs/localization/MASTER_DICTIONARY.csv")
-        verify(LIBRARY, library, rows)
-        required_terms = set(rows)
-    graphics = mission_art(assets)
-    m = json.loads((library / "audio_manifest.json").read_text(encoding="utf-8"))
-    require(m["schema"] == 1 and m["planned_language_count"] == 4, "Unknown audio manifest schema")
-    voices, events, clips = m["voices"], m["events"], m["clips"]
-    active = m["active_languages"]
-    require(active and len(set(active)) == len(active) and len(active) <= 4 and len(voices) <= 4, "Invalid language slots")
-    require("es" in active and set(active) <= set(voices), "Spanish baseline missing")
-    for lang, words in voices.items():
-        require(re.fullmatch(r"[a-z]{2,3}(?:-[a-zA-Z0-9]+)*", lang), f"Invalid language: {lang}")
-        require(set(words) <= required_terms, f"Unexpected term IDs: {lang}")
-        if lang in active:
-            require(set(words) == required_terms, f"Incomplete active language: {lang}")
-    require(ACTIVE_EVENTS <= set(events) and all(events[x] is not None for x in ACTIVE_EVENTS), "Required event missing")
-    selected = set(x for lang in active for x in voices[lang].values()) | {x for x in events.values() if x is not None}
-    require(selected <= set(clips), "Unknown selected clip")
-    for lang in active:
-        require(all(clips[c]["category"] == "voice" for c in voices[lang].values()), "Non-voice clip mapped as speech")
-    require(all(clips[c]["category"] != "voice" for c in events.values() if c is not None), "Voice used as effect")
-    out = {}
-    pending = []
-    packed = {}
-    for name in sorted(selected):
-        clip = clips[name]
-        require(re.fullmatch(r"[a-z0-9_.-]+", name), f"Invalid clip ID: {name}")
-        require(clip["category"] in CATEGORIES, f"Unknown audio category: {name}")
-        vol = clip["volume"]
-        require(type(vol) in (float, int) and 0 <= vol <= 1, f"Volume outside 0..1: {name}")
-        rights = clip["license"]
-        require(rights["status"] in ("verified", "unverified") and all(isinstance(rights.get(k), str) and rights[k].strip() for k in ("identifier","source","notes")), f"Missing license record: {name}")
-        if rights["status"] == "verified":
-            require(rights["identifier"].upper() != "UNKNOWN" and bool(rights.get("evidence")), f"Missing rights evidence: {name}")
-        else:
-            pending.append(name)
-        data = read_clip(clip, name, library, assets)
-        digest = sha(data)
-        path = "audio/clips/" + digest + ".ogg"
-        packed[path] = data
-        out[name] = {"path":path,"category":clip["category"],"volume":vol,"sha256":digest,"bytes":len(data),"license":rights}
-    require(sum(len(x) for x in packed.values()) <= MAX_AUDIO_BYTES, "Selected audio exceeds 4 MB budget")
-    if require_licensed:
-        require(not pending, "Release blocked by unverified audio rights: " + ", ".join(pending))
-    runtime = {"schema":1,"active_languages":active,"voices":{lang:voices[lang] for lang in active},"events":events,"clips":out}
-    if output is not None:
-        output = output.resolve()
-        require(output != ROOT.resolve() and output != library.resolve() and output != assets.resolve(), "Refusing to overwrite source")
-        # Only a marked generated directory may be replaced.
-        if output.exists():
-            require((output / ".vela-generated").exists() or not any(output.iterdir()), f"Refusing to overwrite {output}")
-            shutil.rmtree(output)
-        output.mkdir(parents=True)
-        (output / ".vela-generated").write_text("generated; do not edit\n")
-        for archive, names in ART_PACKS.items():
-            with zipfile.ZipFile(assets / archive) as src, zipfile.ZipFile(output / archive, "w", zipfile.ZIP_DEFLATED) as dst:
-                require(names <= set(src.namelist()), f"Missing artwork: {archive}")
-                for name in sorted(names):
-                    data = src.read(name)
-                    require(data[:4] == b"RIFF" and data[8:12] == b"WEBP", f"Invalid WebP: {name}")
-                    dst.writestr(name, data)
-        for files in (graphics, packed):
-            for path, data in files.items():
-                p = output / path
-                p.parent.mkdir(parents=True, exist_ok=True)
-                p.write_bytes(data)
-        (output / "audio/audio_manifest.json").write_text(json.dumps(runtime, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Audio: {len(out)} selected clip IDs, {len(packed)} unique OGG files, {sum(len(x) for x in packed.values())} bytes; {len(pending)} unverified rights (preview only)")
-    return runtime, packed, pending
+def verify_staged(assets,output,runtime,packed):
+    """Verify exactly the selected output and original artwork, no extra files."""
+    output=Path(output);graphics=mission_art(assets)
+    expected={'.vela-generated','audio/audio_manifest.json',*ART_PACKS,*graphics,*packed}
+    actual={str(x.relative_to(output)) for x in output.rglob('*') if x.is_file()}
+    require(actual==expected,'Unexpected staged asset: '+str(sorted(actual^expected)))
+    require(json.loads((output/'audio/audio_manifest.json').read_text(encoding='utf-8'))==runtime,'Staged runtime manifest differs')
+    for path,b in {**graphics,**packed}.items():require((output/path).read_bytes()==b,'Changed staged asset: '+path)
+    for archive,names in ART_PACKS.items():
+        with zipfile.ZipFile(assets/archive) as src,zipfile.ZipFile(output/archive) as dst:
+            require(set(dst.namelist())==names and len(dst.namelist())==len(names),'Unexpected staged archive')
+            for name in names:require(src.read(name)==dst.read(name),'Changed staged artwork: '+name)
+    return runtime
 
-if __name__ == "__main__":
-    p = argparse.ArgumentParser()
-    p.add_argument("--output", type=Path)
-    p.add_argument("--require-licensed", action="store_true")
-    p.add_argument("--qa-library", type=Path)
-    args = p.parse_args()
-    prepare(library=args.qa_library or LIBRARY, output=args.output, require_licensed=args.require_licensed, qa=args.qa_library is not None)
+
+def stage_assets(assets,output,runtime,packed):
+    """The single production staging path. Retain all original artwork checks."""
+    requested=Path(output).absolute();output=requested.resolve();root=ROOT.resolve()
+    require(requested==output and output not in root.parents and output!=root and (root not in output.parents or output==root/"app/build/generated/velaAssets"), "Refusing to overwrite source or symlink")
+    if output.exists():
+        require(output.is_dir() and ((output / ".vela-generated").is_file() or not any(output.iterdir())), f"Refusing to overwrite {output}")
+    graphics=mission_art(assets);output.parent.mkdir(parents=True,exist_ok=True)
+    temp=Path(tempfile.mkdtemp(prefix=".vela-stage-",dir=output.parent))
+    try:
+        (temp/".vela-generated").write_text("generated; do not edit\n")
+        for archive,names in ART_PACKS.items():
+            with zipfile.ZipFile(assets/archive) as src,zipfile.ZipFile(temp/archive,"w",zipfile.ZIP_DEFLATED) as dst:
+                require(names<=set(src.namelist()), f"Missing artwork: {archive}")
+                for name in sorted(names):
+                    data=src.read(name);require(data[:4]==b"RIFF" and data[8:12]==b"WEBP",f"Invalid WebP: {name}");dst.writestr(name,data)
+        for files in (graphics,packed):
+            for path,data in files.items():
+                p=temp/path;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data)
+        (temp/"audio/audio_manifest.json").write_text(json.dumps(runtime,ensure_ascii=False,indent=2),encoding="utf-8")
+        verify_staged(assets,temp,runtime,packed)
+        if output.exists():shutil.rmtree(output)
+        os.rename(temp,output)
+    finally:
+        if temp.exists():shutil.rmtree(temp)
+
+
+def prepare(library=LIBRARY, assets=ASSETS, output=None, require_licensed=False, qa=False, oracle_output=None):
+    import audio_inventory as inventory
+    require(not (qa and require_licensed), "Release blocked: QA-only voice overlay")
+    library=Path(library);assets=Path(assets)
+    mission_art(assets)  # Preserve source art validation even without staging.
+    if qa:
+        from qa_voice_041 import _verify
+        runtime,packed,planned,manifest,prov,prov_sha=_verify(LIBRARY,library)
+    else:
+        manifest=inventory.strict_json((library/"audio_manifest.json").read_bytes())
+        planned=inventory.registered_plan(ROOT,manifest,"release" if require_licensed else "preview")
+        runtime,packed,evidence=inventory.build(planned,manifest,library,assets)
+        prov=inventory.canonical(evidence);prov_sha=inventory.digest(prov)
+    pending=[cid for cid,clip in runtime["clips"].items() if clip["license"]["status"]!="verified"]
+    if output is not None:stage_assets(assets,output,runtime,packed)
+    if oracle_output is not None:
+        from audio_android_oracle import expected_android
+        target=Path(oracle_output).resolve();expected_dir=ROOT/"app/build/generated/velaAudioTestAssets"
+        require(target==expected_dir or (ROOT not in target.parents and target!=ROOT and target not in ROOT.parents),"Test oracle must be outside source and production assets")
+        if output is not None:require(target!=Path(output).resolve() and Path(output).resolve() not in target.parents,"Test oracle cannot enter production assets")
+        oracle=expected_android(planned,manifest,LIBRARY if qa else library,assets,prov,prov_sha)
+        target.mkdir(parents=True,exist_ok=True);(target/"audio-expected.json").write_bytes(inventory.canonical(oracle)+b"\n")
+    print(f"Audio: {len(runtime['clips'])} selected clip IDs, {len(packed)} unique OGG files, {sum(len(x) for x in packed.values())} bytes; {len(pending)} unverified rights (preview only)")
+    return runtime,packed,pending
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser();p.add_argument("--output",type=Path);p.add_argument("--require-licensed",action="store_true");p.add_argument("--qa-library",type=Path);p.add_argument("--oracle-output",type=Path);args=p.parse_args()
+    prepare(library=args.qa_library or LIBRARY,output=args.output,require_licensed=args.require_licensed,qa=args.qa_library is not None,oracle_output=args.oracle_output)
