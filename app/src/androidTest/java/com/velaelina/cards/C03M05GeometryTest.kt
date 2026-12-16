@@ -331,14 +331,24 @@ class C03M05GeometryTest {
                 assertTrue("target hull "+id,matchesPose(target,end,null,mirror))
                 assertFalse("wrong final heading must be rejected",matchesPose(initial,end,a1,mirror))
                 export("c03-animation-"+id+"-initial")
+                // Compact has a partially visible choice below the complete upper
+                // diagram. Scrolling with a frozen Compose clock can await a
+                // scroll animation forever. Keep the viewport, tap the visible
+                // clipped choice and step only the mission animation.
+                val choice=rule.onNodeWithTag("m05_choice_0").assertIsDisplayed().assertIsEnabled()
+                val choiceBounds=choice.fetchSemanticsNode().boundsInRoot
+                assertTrue("visible answer area before freezing clock",choiceBounds.width>0f && choiceBounds.height>0f)
+                android.util.Log.i("VelaC03Diag","animation "+id+" before tap "+choiceBounds)
                 rule.mainClock.autoAdvance=false
-                rule.onNodeWithTag("m05_choice_0").performScrollTo().performTouchInput { click() }
+                choice.performTouchInput { click(center) }
+                android.util.Log.i("VelaC03Diag","animation "+id+" after tap")
                 rule.mainClock.advanceTimeByFrame()
                 var priorFraction=-1
                 for((index,delta) in listOf(320L,320L,384L).withIndex()) {
                     rule.mainClock.advanceTimeBy(delta)
                     rule.waitForIdle()
-                    upper("start").performScrollTo().assertIsDisplayed()
+                    upper("start").assertIsDisplayed()
+                    android.util.Log.i("VelaC03Diag","animation "+id+" frame "+index+" before capture")
                     val rendered=boatFrame("start")
                     try {
                         val fraction=if(index==2)90 else (1..89).firstOrNull { degree ->
