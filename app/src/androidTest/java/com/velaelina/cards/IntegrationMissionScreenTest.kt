@@ -31,20 +31,27 @@ class IntegrationMissionScreenTest {
         val rudder = mutableFloatStateOf(0f)
         val target = mutableFloatStateOf(-25f)
         var wentHome = false
+        val generation = C00FrameCapture.nextToken()
         rule.runOnIdle {
             rule.activity.setSpanishPreviewContent {
                 MaterialTheme(colorScheme = darkColorScheme(), typography = VelaTypography) {
-                    SteeringScreen(heading.floatValue, rudder.floatValue, target.floatValue,
-                        onHome = { wentHome = true }, onMissions = {})
+                    C00FrameCapture.MarkedContent(generation) {
+                        SteeringScreen(heading.floatValue, rudder.floatValue, target.floatValue,
+                            onHome = { wentHome = true }, onMissions = {})
+                    }
                 }
             }
         }
         val field = rule.onNodeWithTag("m04_steering_field").performScrollTo().assertIsDisplayed()
         val bounds = field.fetchSemanticsNode()
-        capture("m04-steering.png") { bitmap ->
+        val captured = C00FrameCapture.capture(rule,rule.activity,"m04-steering",generation,mapOf("field" to bounds))
+        capture("m04-steering.png", captured) { bitmap ->
             // At neutral heading, this sample is inside the beige stern next to the tiller pivot.
             val scale = bounds.size.width / 767f
             val origin = bounds.positionInWindow
+            C00PixelEvidence.record(rule.activity, "m04-steering", bitmap, mapOf("field" to bounds),
+                sample = intArrayOf((origin.x + 420f * scale).roundToInt(),
+                    (origin.y + 729f * scale).roundToInt()))
             val pixel = bitmap.getPixel((origin.x + 420f * scale).roundToInt(),
                 (origin.y + 729f * scale).roundToInt())
             assertTrue("The neutral tiller pivot must meet the hull at the stern",
@@ -129,11 +136,13 @@ class IntegrationMissionScreenTest {
         stern.assertTextContains("TRASLUCHADA", substring = false).assertIsNotEnabled()
     }
 
-    private fun capture(name: String, inspect: (Bitmap) -> Unit = {}) {
-        rule.waitForIdle()
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        automation.waitForIdle(300, 5_000)
-        val bitmap = requireNotNull(automation.takeScreenshot())
+    private fun capture(name: String, captured: Bitmap? = null, inspect: (Bitmap) -> Unit = {}) {
+        val bitmap = captured ?: run {
+            rule.waitForIdle()
+            val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+            automation.waitForIdle(300, 5_000)
+            requireNotNull(automation.takeScreenshot())
+        }
         try {
             inspect(bitmap)
             rule.activity.openFileOutput(name, android.content.Context.MODE_PRIVATE).use { output ->
@@ -142,5 +151,83 @@ class IntegrationMissionScreenTest {
         } finally {
             bitmap.recycle()
         }
+    }
+}
+
+
+/** C00 rev.3: diagnostic-only transport. Preserve original screenshot/assertions.
+ * Shell-owned files survive UTP uninstall. Normal test execution is unchanged. */
+internal object C00PixelEvidence {
+    private const val DIR = "/data/local/tmp/vela-c00-diag"
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private fun enabled() =
+        InstrumentationRegistry.getArguments().getString("velaC00PixelDiagnostics") == "true"
+
+    @android.annotation.TargetApi(31)
+    private fun write(name: String, bytes: ByteArray) {
+        require(name.matches(Regex("[a-z0-9._-]+")))
+        val fds = instrumentation.uiAutomation.executeShellCommandRw("dd of=$DIR/$name")
+        android.os.ParcelFileDescriptor.AutoCloseOutputStream(fds[1]).use { it.write(bytes) }
+        val response = android.os.ParcelFileDescriptor.AutoCloseInputStream(fds[0]).use { it.readBytes() }
+        android.util.Log.i("VelaC00Diag", "shell write " + name + " bytes=" + bytes.size + " response=" + String(response))
+    }
+
+    fun record(activity: MainActivity, name: String, bitmap: Bitmap,
+        nodes: Map<String, androidx.compose.ui.semantics.SemanticsNode>, sample: IntArray? = null,
+        frame: org.json.JSONObject? = null) {
+        if (!enabled()) return
+        if (android.os.Build.VERSION.SDK_INT < 31) {
+            android.util.Log.e("VelaC00Diag", "Diagnostic export requires API 31+")
+            return
+        }
+        runCatching {
+            val recorded = android.os.SystemClock.elapsedRealtimeNanos()
+            val png = java.io.ByteArrayOutputStream().use { out ->
+                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out))
+                out.toByteArray()
+            }
+            write("$name.png", png)
+            val metadata = org.json.JSONObject()
+                .put("name", name).put("recordedElapsedNanos", recorded)
+                .put("bitmapWidth", bitmap.width).put("bitmapHeight", bitmap.height)
+                .put("bitmapConfig", bitmap.config?.name ?: "unknown")
+                .put("sdk", android.os.Build.VERSION.SDK_INT)
+                .put("sha256", java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(png).joinToString("") { "%02x".format(it.toInt() and 255) })
+            val nodeData = org.json.JSONObject()
+            for ((key, node) in nodes) {
+                val pos = node.positionInWindow
+                val root = node.positionInRoot
+                nodeData.put(key, org.json.JSONObject()
+                    .put("windowX", pos.x.toDouble()).put("windowY", pos.y.toDouble())
+                    .put("rootX", root.x.toDouble()).put("rootY", root.y.toDouble())
+                    .put("width", node.size.width).put("height", node.size.height))
+            }
+            metadata.put("nodes", nodeData)
+            if (frame != null) metadata.put("frame",frame)
+            if (sample != null) {
+                val x = sample[0]; val y = sample[1]
+                metadata.put("sampleX", x).put("sampleY", y)
+                if (x in 0 until bitmap.width && y in 0 until bitmap.height) {
+                    val pixel = bitmap.getPixel(x, y)
+                    metadata.put("sampleArgb", pixel).put("sampleRed", Color.red(pixel))
+                        .put("sampleGreen", Color.green(pixel)).put("sampleBlue", Color.blue(pixel))
+                } else metadata.put("sampleOutOfBounds", true)
+            }
+            instrumentation.runOnMainSync {
+                val decor = activity.window.decorView
+                val screen = IntArray(2); val window = IntArray(2)
+                decor.getLocationOnScreen(screen); decor.getLocationInWindow(window)
+                val configuration = activity.resources.configuration
+                metadata.put("decorScreenX", screen[0]).put("decorScreenY", screen[1])
+                    .put("decorWindowX", window[0]).put("decorWindowY", window[1])
+                    .put("decorWidth", decor.width).put("decorHeight", decor.height)
+                    .put("densityDpi", configuration.densityDpi)
+                    .put("fontScale", configuration.fontScale.toDouble())
+                    .put("orientation", configuration.orientation)
+            }
+            write("$name.json", metadata.toString(2).toByteArray(Charsets.UTF_8))
+            android.util.Log.i("VelaC00Diag", metadata.toString())
+        }.onFailure { android.util.Log.e("VelaC00Diag", "Evidence export failed: $name", it) }
     }
 }

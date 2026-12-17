@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [development/version-b]
   push:
-    branches: [main, stabilization/0.3.6, integration/m01-m06, qa/vela-stability, development/version-b, qa/quality-control-039, development/localization-040, qa/vela-b-041]
+    branches: [main, stabilization/0.3.6, integration/m01-m06, qa/vela-stability, development/version-b, qa/quality-control-039, development/localization-040, qa/vela-b-041, recovery/version-c-from-b]
 permissions:
   contents: read
   actions: read
@@ -19,7 +19,7 @@ jobs:
       actions: read
       pull-requests: read
       issues: read
-    timeout-minutes: 30
+    timeout-minutes: ${{ github.ref == 'refs/heads/recovery/version-c-from-b' && 45 || 30 }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -32,7 +32,7 @@ jobs:
         with:
           gradle-version: '8.11.1'
           # Only trusted long-lived integration and QA refs may populate their branch-scoped cache.
-          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/integration/m01-m06' && github.ref != 'refs/heads/qa/vela-stability' }}
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/integration/m01-m06' && github.ref != 'refs/heads/qa/vela-stability' && github.ref != 'refs/heads/recovery/version-c-from-b' }}
       - name: Install Android SDK
         shell: bash
         run: |
@@ -56,7 +56,7 @@ jobs:
           test -x "$SDK/build-tools/35.0.0/aapt2"
       - name: Quality control self-tests
         id: qc_selftest
-        if: (github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039' || github.ref == 'refs/heads/qa/vela-b-041')
+        if: (github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039' || (github.ref == 'refs/heads/qa/vela-b-041' || github.ref == 'refs/heads/recovery/version-c-from-b'))
         run: python3 -m unittest discover -s scripts -p 'test_quality_gate.py' -v
       - name: Validate training isolation from retired cards
         id: qc_isolation
@@ -66,11 +66,11 @@ jobs:
         run: python3 scripts/validate_parts.py
       - name: Validate approved localization resources
         id: qc_localization
-        if: github.ref == 'refs/heads/development/localization-040' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/vela-b-041'
+        if: github.ref == 'refs/heads/development/localization-040' || github.ref == 'refs/heads/development/version-b' || (github.ref == 'refs/heads/qa/vela-b-041' || github.ref == 'refs/heads/recovery/version-c-from-b')
         run: python3 scripts/validate_localization_resources.py
       - name: Generate temporary four-language QA speech (Decision 041)
         id: qa_voice
-        if: github.ref == 'refs/heads/qa/vela-b-041'
+        if: (github.ref == 'refs/heads/qa/vela-b-041' || github.ref == 'refs/heads/recovery/version-c-from-b')
         shell: bash
         run: |
           set -euo pipefail
@@ -83,14 +83,14 @@ jobs:
           echo "ORG_GRADLE_PROJECT_velaQaVoiceLibrary=$GITHUB_WORKSPACE/qa-reports/voice-library" >> "$GITHUB_ENV"
       - name: QA voice and review gate negative tests
         id: qa_tests
-        if: github.ref == 'refs/heads/qa/vela-b-041'
+        if: (github.ref == 'refs/heads/qa/vela-b-041' || github.ref == 'refs/heads/recovery/version-c-from-b')
         run: python3 scripts/test_qa_041.py
       - name: Verify audio manifest, source bytes and replacement isolation
         id: qc_audio
         run: |
           python3 scripts/prepare_audio_assets.py
           python3 -m unittest discover -s scripts -p 'test_audio_assets.py'
-          if [[ "$GITHUB_REF" == 'refs/heads/qa/vela-b-041' ]]; then
+          if [[ "$GITHUB_REF" == 'refs/heads/qa/vela-b-041' || "$GITHUB_REF" == 'refs/heads/recovery/version-c-from-b' ]]; then
             python3 scripts/prepare_audio_assets.py --qa-library qa-reports/voice-library
           fi
       - name: Verify M04 handover artwork and geometry findings
@@ -108,7 +108,7 @@ jobs:
           exit "$rc"
       - name: Verify complete Gradle dependency cache (QA)
         id: qc_offline
-        if: (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039' || github.ref == 'refs/heads/qa/vela-b-041' || github.ref == 'refs/heads/development/localization-040')
+        if: (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039' || (github.ref == 'refs/heads/qa/vela-b-041' || github.ref == 'refs/heads/recovery/version-c-from-b') || github.ref == 'refs/heads/development/localization-040')
         run: |
           rc=0
           gradle --no-daemon --offline --rerun-tasks :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest || rc=$?
@@ -158,7 +158,7 @@ jobs:
           "$TOOLS/aapt" dump permissions "$APK" | tee apk-permissions.txt
           if grep -F 'android.permission.INTERNET' apk-permissions.txt; then exit 1; fi
           cat apk-certificate.txt apk-sha256.txt >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$GITHUB_REF" == 'refs/heads/qa/vela-b-041' ]]; then
+          if [[ "$GITHUB_REF" == 'refs/heads/qa/vela-b-041' || "$GITHUB_REF" == 'refs/heads/recovery/version-c-from-b' ]]; then
             python3 scripts/verify_audio_apk.py "$APK" --qa-library qa-reports/voice-library | tee audio-package-report.txt
           else
             python3 scripts/verify_audio_apk.py "$APK" | tee audio-package-report.txt
@@ -175,9 +175,13 @@ jobs:
           STATUS=unavailable
           BASELINE_RUN=46161276018
           BASELINE_ARTIFACT=vela-elina-cards-debug
-          if [[ "$GITHUB_REF" == 'refs/heads/development/version-b' || "$GITHUB_REF" == 'refs/heads/qa/quality-control-039' || "$GITHUB_REF" == 'refs/heads/qa/vela-b-041' ]]; then
+          if [[ "$GITHUB_REF" == 'refs/heads/development/version-b' || "$GITHUB_REF" == 'refs/heads/qa/quality-control-039' || "$GITHUB_REF" == 'refs/heads/qa/vela-b-041' || "$GITHUB_REF" == 'refs/heads/recovery/version-c-from-b' ]]; then
             BASELINE_RUN=48665764568
             BASELINE_ARTIFACT=vela-elina-cards-QA-only-99c82d7aff79b85ed920ffc1f353768011f75801
+          fi
+          if [[ "$GITHUB_REF" == 'refs/heads/recovery/version-c-from-b' ]]; then
+            BASELINE_RUN=48957950476
+            BASELINE_ARTIFACT=vela-elina-cards-QA-only-9147d0a662ac00e6d6b94d7843d54d625fbcd66d
           fi
           if gh run download "$BASELINE_RUN" --name "$BASELINE_ARTIFACT" --dir baseline && "$SIGNER" verify --print-certs baseline/app-debug.apk > baseline-cert.txt; then
             OLD=$(grep 'certificate SHA-256 digest:' baseline-cert.txt | head -1)
@@ -198,7 +202,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Automated Android gameplay journey
-        if: github.ref != 'refs/heads/qa/vela-stability' && github.ref != 'refs/heads/development/version-b' && github.ref != 'refs/heads/qa/quality-control-039' && github.ref != 'refs/heads/qa/vela-b-041' && github.ref != 'refs/heads/development/localization-040'
+        if: github.ref != 'refs/heads/qa/vela-stability' && github.ref != 'refs/heads/development/version-b' && github.ref != 'refs/heads/qa/quality-control-039' && github.ref != 'refs/heads/qa/vela-b-041' && github.ref != 'refs/heads/recovery/version-c-from-b' && github.ref != 'refs/heads/development/localization-040'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -209,7 +213,7 @@ jobs:
           script: bash scripts/run_android_checks.sh "${{ steps.signing.outputs.status }}"
       - name: QA Android Default on a fresh emulator
         id: qa_default
-        if: success() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039' || github.ref == 'refs/heads/qa/vela-b-041' || github.ref == 'refs/heads/development/localization-040')
+        if: success() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039' || (github.ref == 'refs/heads/qa/vela-b-041' || github.ref == 'refs/heads/recovery/version-c-from-b') || github.ref == 'refs/heads/development/localization-040')
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -219,10 +223,10 @@ jobs:
           force-avd-creation: true
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/run_qa_android_profile.sh default "${{ steps.signing.outputs.status }}"
+          script: if [[ "$GITHUB_REF" == 'refs/heads/recovery/version-c-from-b' ]]; then bash scripts/run_c00_frame_profile.sh default "${{ steps.signing.outputs.status }}"; else bash scripts/run_qa_android_profile.sh default "${{ steps.signing.outputs.status }}"; fi
       - name: QA Android Compact on a fresh emulator
         id: qa_compact
-        if: ${{ !cancelled() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039' || github.ref == 'refs/heads/qa/vela-b-041' || github.ref == 'refs/heads/development/localization-040') && (steps.qa_default.outcome == 'success' || steps.qa_default.outcome == 'failure') }}
+        if: ${{ !cancelled() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039' || (github.ref == 'refs/heads/qa/vela-b-041' || github.ref == 'refs/heads/recovery/version-c-from-b') || github.ref == 'refs/heads/development/localization-040') && (steps.qa_default.outcome == 'success' || steps.qa_default.outcome == 'failure') }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -232,7 +236,7 @@ jobs:
           force-avd-creation: true
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/run_qa_android_profile.sh compact "${{ steps.signing.outputs.status }}"
+          script: if [[ "$GITHUB_REF" == 'refs/heads/recovery/version-c-from-b' ]]; then bash scripts/run_c00_frame_profile.sh compact "${{ steps.signing.outputs.status }}"; else bash scripts/run_qa_android_profile.sh compact "${{ steps.signing.outputs.status }}"; fi
       - name: Decision 039 evidence and localization gate
         id: qc_gate
         if: ${{ always() && (github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039') }}
@@ -288,6 +292,9 @@ jobs:
           QC_QA_TESTS: ${{ steps.qa_tests.outcome }}
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/qa_gate_041.py
+      - name: Recovery checkpoint — mandatory exact test evidence (no APK delivery)
+        if: ${{ always() && github.ref == 'refs/heads/recovery/version-c-from-b' }}
+        run: python3 scripts/recovery_test_evidence.py
       - name: Upload Android test reports
         if: always()
         uses: actions/upload-artifact@v6

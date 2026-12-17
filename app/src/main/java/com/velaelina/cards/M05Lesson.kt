@@ -95,7 +95,10 @@ private fun CourseExerciseField(question:CoursePrompt,feedback:TrainingFeedback?
         VelaFitText(stringResource(R.string.m05_question),color=VelaPalette.Gold,fontSize=24.sp,textAlign=TextAlign.Center)
         SailingExerciseField(art,task.transition.from,task.transition.to,
             task.transition.pose(fraction,task.mirrored),task.transition.target(task.mirrored),
-            reverseArrow=(task.transition.cazar==task.mirrored)) {
+            // Vertical arc describes cazar/lascar; horizontal reflection only
+            // changes the reading direction of the already mirrored poses.
+            reverseArrow=!task.transition.cazar, observeM05Upper=true,
+            m05RightToLeft=task.mirrored) {
             VelaFitText(stringResource(R.string.m05_choose),color=Color.White,textAlign=TextAlign.Center)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 repeat(2){index ->

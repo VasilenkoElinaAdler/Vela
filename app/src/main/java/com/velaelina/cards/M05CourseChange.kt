@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -159,6 +160,8 @@ internal fun SailingExerciseField(
     startingPose: SailingPose,
     endingPose: SailingPose,
     reverseArrow: Boolean = false,
+    observeM05Upper: Boolean = false,
+    m05RightToLeft: Boolean = false,
     choices: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(18.dp)
@@ -169,15 +172,18 @@ internal fun SailingExerciseField(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        WindArrows(Modifier.width(64.dp).height(28.dp))
+        WindArrows(Modifier.width(64.dp).height(28.dp).m05UpperTag(observeM05Upper, "wind"))
         VelaFitText(stringResource(R.string.m05_wind), color = VelaPalette.Gold)
-        CourseLabels(from, to)
+        CourseLabels(from, to, observeM05Upper, m05RightToLeft)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            CourseBoat(artwork, startingPose, Modifier.weight(1f))
-            TurnArrow(Modifier.width(40.dp).height(32.dp).graphicsLayer {
+            val leftPose = if (m05RightToLeft) endingPose else startingPose
+            val rightPose = if (m05RightToLeft) startingPose else endingPose
+            CourseBoat(artwork, leftPose, Modifier.weight(1f).m05UpperTag(observeM05Upper, if (m05RightToLeft) "target" else "start"))
+            TurnArrow(Modifier.width(40.dp).height(32.dp).m05UpperTag(observeM05Upper, "arrow").graphicsLayer {
+                scaleX = if (m05RightToLeft) -1f else 1f
                 scaleY = if (reverseArrow) -1f else 1f
             })
-            CourseBoat(artwork, endingPose, Modifier.weight(1f))
+            CourseBoat(artwork, rightPose, Modifier.weight(1f).m05UpperTag(observeM05Upper, if (m05RightToLeft) "start" else "target"))
         }
         choices()
     }
@@ -187,14 +193,16 @@ internal fun SailingExerciseField(
  * Keep the full approved words and the from/to ordering, even at large font scale.
  */
 @Composable
-private fun CourseLabels(from: M03Course, to: M03Course) {
-    val labels = listOf(stringResource(from.labelRes), stringResource(to.labelRes))
+private fun CourseLabels(from: M03Course, to: M03Course, observeM05Upper: Boolean, rightToLeft: Boolean) {
+    val labels = if (rightToLeft) listOf(stringResource(to.labelRes), stringResource(from.labelRes))
+        else listOf(stringResource(from.labelRes), stringResource(to.labelRes))
+    val roles = if (rightToLeft) listOf("target_label", "start_label") else listOf("start_label", "target_label")
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val font = equalLabelFont(labels, maxWidth / 2, 16.sp)
         if (font != null) {
             Row(Modifier.fillMaxWidth()) {
-                for (label in labels) {
-                    VelaMeasuredText(label, Modifier.weight(1f), color = VelaPalette.Lilac,
+                for ((index, label) in labels.withIndex()) {
+                    VelaMeasuredText(label, Modifier.weight(1f).m05UpperTag(observeM05Upper, roles[index]), color = VelaPalette.Lilac,
                         fontSize = font, textAlign = TextAlign.Center)
                 }
             }
@@ -202,14 +210,17 @@ private fun CourseLabels(from: M03Course, to: M03Course) {
             // At extreme widths/font scales, separate the captions vertically.
             // Start/end alignment still associates each caption with its own boat.
             Column(Modifier.fillMaxWidth()) {
-                VelaFitText(labels[0], Modifier.align(Alignment.Start), color = VelaPalette.Lilac,
+                VelaFitText(labels[0], Modifier.align(Alignment.Start).m05UpperTag(observeM05Upper, roles[0]), color = VelaPalette.Lilac,
                     fontSize = 16.sp)
-                VelaFitText(labels[1], Modifier.align(Alignment.End), color = VelaPalette.Lilac,
+                VelaFitText(labels[1], Modifier.align(Alignment.End).m05UpperTag(observeM05Upper, roles[1]), color = VelaPalette.Lilac,
                     fontSize = 16.sp)
             }
         }
     }
 }
+
+private fun Modifier.m05UpperTag(enabled: Boolean, role: String): Modifier =
+    if (enabled) testTag("m05_upper_$role") else this
 
 @Composable
 private fun CourseBoat(artwork: SailingArtwork, pose: SailingPose, modifier: Modifier) {
