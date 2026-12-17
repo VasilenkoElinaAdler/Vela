@@ -76,7 +76,8 @@ internal fun ProgressHeader(progress: GameProgress, total: Int, mission: Trainin
             require(index>=0)
             val number=(index+1).toString().padStart(2,'0')
             VelaFitText("$number · ${stringResource(mission.titleRes)}",
-                modifier=Modifier.testTag("mission_header_title"),color=VelaPalette.Gold,fontSize=15.sp)
+                modifier=Modifier.testTag("mission_header_title"),color=VelaPalette.Gold,fontSize=15.sp,
+                plannedLines=plannedMissionTitle(mission.titleRes)?.let { "$number · $it" })
         }
     }
 }

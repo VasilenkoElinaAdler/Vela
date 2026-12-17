@@ -51,6 +51,8 @@ class M06LessonTest {
             rule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
             rule.waitUntil(5000){store.resumeAttempt(mission).revision==before+1}
             rule.mainClock.advanceTimeBy(2500L)
+            rule.waitUntil(10000) { store.resumeAttempt(mission).progress.outcome != null ||
+                rule.onAllNodes(hasTestTag("m06_play") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
             rule.waitForIdle()
         }
         fun answer(choice:WindCrossing)=answerTag("m06_choice_"+choice.name.lowercase())
@@ -172,6 +174,8 @@ class M06LessonTest {
         rule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
         rule.waitUntil(5000){state().revision==before+1}
         rule.mainClock.advanceTimeBy(3000L)
+        rule.waitUntil(10000) { state().progress.outcome != null ||
+            rule.onAllNodes(hasTestTag("m06_play") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         rule.waitForIdle()
     }
 
@@ -231,7 +235,7 @@ class M06LessonTest {
                     exportFrame(key+"-initial")
                     rule.mainClock.autoAdvance=false
                     play.performTouchInput{click(center)}
-                    rule.mainClock.advanceTimeByFrame()
+                    repeat(4){rule.mainClock.advanceTimeByFrame();rule.waitForIdle()}
                     rule.mainClock.advanceTimeBy(duration(q)/2)
                     rule.waitForIdle()
                     assertFalse(state().m06!!.observed)
@@ -241,7 +245,9 @@ class M06LessonTest {
                         assertFalse("real yacht pixels must move "+key,initial.sameAs(middle))
                         exportFrame(key+"-middle")
                         rule.mainClock.advanceTimeBy(duration(q)/2+1000L)
-                        rule.waitForIdle()
+                        // A batched virtual advance does not guarantee a native Canvas draw.
+                        // Pump the final rendered frame and its following frame callback.
+                        repeat(4){rule.mainClock.advanceTimeByFrame();rule.waitForIdle()}
                         assertTrue(state().m06!!.observed)
                         val end=field.captureToImage().asAndroidBitmap()
                         try {
@@ -339,7 +345,7 @@ class M06LessonTest {
             assertTrue(kotlin.math.abs(a.size.height-b.size.height)<=1)
             val fitted=rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaTextFits),useUnmergedTree=true).fetchSemanticsNodes()
             assertTrue(fitted.isNotEmpty())
-            fitted.forEach{assertTrue(it.config[VelaTextFits])}
+            fitted.forEach{assertTrue(language.tag+": "+it.config,it.config[VelaTextFits])}
         }
     }
 

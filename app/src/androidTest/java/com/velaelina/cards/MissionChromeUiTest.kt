@@ -48,7 +48,9 @@ class MissionChromeUiTest {
     private fun checkTitle(language:AppLanguage,i:Int,stars:Int=0,lives:Int=3) {
         val label=(i+1).toString().padStart(2,'0')+" · "+expected.getValue(language)[i]
         val local=language.localizedContext(context)
-        rule.onNodeWithTag("mission_header_title").assertTextEquals(label).assertIsDisplayed()
+        val title=rule.onNodeWithTag("mission_header_title").assertIsDisplayed()
+        val actual=title.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].single().text
+        assertEquals(label,actual.replace(Regex("\\s+")," "))
         rule.onNodeWithTag("progress_stars").assertContentDescriptionEquals(local.getString(R.string.progress_tasks,stars,counts[i]))
         rule.onNodeWithTag("progress_hearts").assertContentDescriptionEquals(local.getString(R.string.progress_lives,lives,3))
         rule.onNodeWithText(local.getString(R.string.progress_attempt_stars,stars,counts[i])).assertDoesNotExist()
