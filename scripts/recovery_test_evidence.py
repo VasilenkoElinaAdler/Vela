@@ -60,6 +60,24 @@ def verify_frame_evidence(directory):
     return sorted(seen)
 
 
+def verify_m04_wallclock(directory):
+    directory=Path(directory)
+    for i in range(5):
+        for label in ("initial","phase-600","phase-1550","phase-2800","phase-3900","phase-4600","interactive"):
+            name=f"c04-wall-{i}-{label}"
+            m=json.loads(next(directory.rglob(name+".json")).read_text())
+            f=m["frame"]; t=f["trace"]
+            require(t["attempt"]==i and f["captureBefore"]<=f["captureAfter"],"M04 capture identity")
+            require(f["demoArrow"]==(label!="interactive"),"M04 visible arrow state")
+            require(abs((t["end"]-t["start"])/1e6-t["durationMs"])<0.001,"M04 monotonic trace discrepancy")
+            require(4940<=t["durationMs"]<=5460 and 940<=t["initialHoldMs"]<=1460 and 840<=t["resultHoldMs"]<=1360,"M04 measured duration/holds")
+            samples=t["samples"]
+            require(len(samples)>=10 and all(a["before"]<=a["after"] for a in samples),"Missing real screenshot samples")
+            require(all(a["after"]<=b["before"] for a,b in zip(samples,samples[1:])),"M04 samples not monotonic")
+            require(any(a["red"] for a in samples) and not samples[-1]["red"],"M04 visible transition missing")
+    return True
+
+
 def audio_test_evidence(data,head,run,attempt,registration):
     require(data.get('schema')==1 and data.get('candidate_sha')==head and data.get('run_id')==run and data.get('run_attempt')==attempt,'Wrong audio test report identity')
     expected=set(registration['python_tests']);passed=data.get('passed',[])
@@ -109,10 +127,11 @@ def main():
         for label in ("unit-online","unit-offline"):
             qc.junit(Path("qa-reports")/label,set(plan["unit"])|unit,report,label)
         for profile in ("default","compact"):
-            qc.junit(Path("qa-reports")/profile/"xml",baseline|FRAME_ANDROID|android,report,profile)
+            qc.junit(Path("qa-reports")/profile/"xml",baseline|FRAME_ANDROID|android|{"com.velaelina.cards.M04WallClockTest.fiveAttemptsOnRealFrameClock"},report,profile)
             try:
                 verify_frame_evidence(Path("qa-reports")/profile/"frame-evidence")
-            except (ValueError,OSError) as exc:
+                verify_m04_wallclock(Path("qa-reports")/profile/"frame-evidence")
+            except (ValueError,OSError,StopIteration,KeyError,TypeError) as exc:
                 report.add("FRAME_EVIDENCE","C00",profile,"complete frame pairs",str(exc),"Inspect actual capture.")
         qc.artifact(Path("app/build/outputs/apk/debug/app-debug.apk"),Path("apk-sha256.txt"),report)
     try:

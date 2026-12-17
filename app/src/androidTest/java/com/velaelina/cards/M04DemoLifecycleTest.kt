@@ -1,11 +1,20 @@
 package com.velaelina.cards
 
 import android.content.Context
+import android.graphics.Bitmap
+import androidx.activity.compose.setContent
+import androidx.test.core.app.ActivityScenario
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import android.content.SharedPreferences
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
@@ -381,6 +390,161 @@ class M04DemoLifecycleTest {
         } finally {
             rule.mainClock.autoAdvance=true
             check(AppLanguage.select(context,AppLanguage.ES))
+        }
+    }
+}
+
+
+/** Real Android render clock; deliberately has NO Compose test rule or virtual clock.
+ * The actual demo-only red arrow does not occur in any of the four original
+ * layers (verified source bytes). Its first/last visible frames bound the
+ * visible demo; actual source poses and the existing interaction test cover
+ * phase geometry and the new gesture. No game state is advanced by this test. */
+class M04WallClockTest {
+    private data class Capture(val bitmap:Bitmap,val before:Long,val after:Long,val red:Boolean,val top:Int) {
+        val midpoint get()=(before+after)/2
+    }
+    private fun capture():Capture {
+        val start=SystemClock.elapsedRealtimeNanos()
+        val bitmap=requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+        val end=SystemClock.elapsedRealtimeNanos()
+        var count=0
+        var top=bitmap.height
+        val row=IntArray(bitmap.width)
+        // The red-only scan is independent of demo model fields/clock.
+        for(y in bitmap.height/5 until bitmap.height step 2) {
+            bitmap.getPixels(row,0,bitmap.width,0,y,bitmap.width,1)
+            for(x in bitmap.width/10 until bitmap.width*9/10 step 2) {
+                val p=row[x]
+                if(android.graphics.Color.red(p)>230 && android.graphics.Color.green(p)<30 &&
+                    android.graphics.Color.blue(p)<30) {count++;top=minOf(top,y)}
+            }
+        }
+        return Capture(bitmap,start,end,count>20,top)
+    }
+
+    private fun changed(a:Bitmap,b:Bitmap,top:Int):Int {
+        assertEquals(a.width,b.width);assertEquals(a.height,b.height)
+        val pa=IntArray(a.width);val pb=IntArray(b.width)
+        var changes=0
+        for(y in top until a.height*95/100 step 4) {
+            a.getPixels(pa,0,a.width,0,y,a.width,1)
+            b.getPixels(pb,0,b.width,0,y,b.width,1)
+            for(x in a.width/10 until a.width*9/10 step 4) {
+                val p=pa[x];val q=pb[x]
+                if(kotlin.math.abs(android.graphics.Color.red(p)-android.graphics.Color.red(q))+
+                    kotlin.math.abs(android.graphics.Color.green(p)-android.graphics.Color.green(q))+
+                    kotlin.math.abs(android.graphics.Color.blue(p)-android.graphics.Color.blue(q))>35)changes++
+            }
+        }
+        return changes
+    }
+
+    @Test fun fiveAttemptsOnRealFrameClock() {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs=context.getSharedPreferences("vela_progress",Context.MODE_PRIVATE)
+        val prior=PartsMission.TOP.required+PartsMission.SIDE.required+M03Mission.required
+        check(AppLanguage.select(context,AppLanguage.ES))
+        for(index in 0 until 5) {
+            check(prefs.edit().clear().putBoolean("training_migrated_v2",true)
+                .putStringSet("training_earned_tasks_v2",prior).commit())
+            val store=GameProgressStore(context,AppLanguage.ES)
+            val state=store.newAttempt(M04Mission)
+            val id=requireNotNull(state.attemptId)
+            val captures=mutableListOf<Pair<String,Capture>>()
+            var previous:Capture?=null
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                lateinit var activity:MainActivity
+                scenario.onActivity { a->a.setContent {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize())
+                }}
+                SystemClock.sleep(100)
+                val initial=capture()
+                assertFalse("red demo arrow must not exist on HOME",initial.red)
+                initial.bitmap.recycle()
+                // Native production composable in the real Activity and Recomposer,
+                // without the Compose testing clock. Only route selection is fixture setup.
+                val launch=SystemClock.elapsedRealtimeNanos()
+                scenario.onActivity { a->
+                    activity=a
+                    val localized=AppLanguage.ES.localizedContext(a)
+                    val audio=AudioController(a)
+                    a.setContent {
+                        MaterialTheme(colorScheme=darkColorScheme(),typography=VelaTypography) {
+                            CompositionLocalProvider(LocalContext provides localized,LocalConfiguration provides localized.resources.configuration) {
+                                M04Lesson(store,audio,{}, {}, {}, false,{})
+                            }
+                        }
+                    }
+                }
+                var first:Long?=null
+                var lastMotion:Long?=null
+                var firstMotion:Long?=null
+                var end:Long?=null
+                var roiTop=0
+                val milestones=mutableListOf(600L,1550L,2800L,3900L,4600L)
+                val trace=mutableListOf<org.json.JSONObject>()
+                try {
+                    while(SystemClock.elapsedRealtimeNanos()-launch<10_000_000_000L) {
+                        val frame=capture()
+                        val earlier=previous
+                        val now=frame.midpoint
+                        if(first==null && frame.red) {
+                            first=now;roiTop=frame.top
+                            captures.add("initial" to frame.copy(bitmap=requireNotNull(frame.bitmap.copy(Bitmap.Config.ARGB_8888,false))))
+                        }
+                        val begin=first
+                        var motion=0
+                        if(begin!=null && frame.red && earlier?.red==true) {
+                            motion=changed(earlier.bitmap,frame.bitmap,roiTop)
+                            if(motion>16) {if(firstMotion==null)firstMotion=now;lastMotion=now}
+                        }
+                        trace.add(org.json.JSONObject().put("before",frame.before).put("after",frame.after)
+                            .put("red",frame.red).put("changedSamples",motion))
+                        if(begin!=null && frame.red && milestones.isNotEmpty() &&
+                            (now-begin)/1_000_000L>=milestones.first()) {
+                            val phase=milestones.removeAt(0)
+                            captures.add("phase-"+phase to frame.copy(bitmap=requireNotNull(frame.bitmap.copy(Bitmap.Config.ARGB_8888,false))))
+                        }
+                        previous=frame
+                        earlier?.bitmap?.recycle()
+                        if(begin!=null && !frame.red) {
+                            end=now
+                            captures.add("interactive" to frame.copy(bitmap=requireNotNull(frame.bitmap.copy(Bitmap.Config.ARGB_8888,false))))
+                            break
+                        }
+                        SystemClock.sleep(24)
+                    }
+                    val start=requireNotNull(first){"No demo arrow reached a real Android display"}
+                    val stop=requireNotNull(end){"Demo arrow never disappeared"}
+                    val duration=(stop-start)/1_000_000.0
+                    val initialHold=(requireNotNull(firstMotion){"No yacht movement"}-start)/1_000_000.0
+                    val resultHold=(stop-requireNotNull(lastMotion))/1_000_000.0
+                    val report=org.json.JSONObject().put("attempt",index).put("start",start).put("end",stop)
+                        .put("durationMs",duration).put("initialHoldMs",initialHold).put("resultHoldMs",resultHold)
+                        .put("samples",org.json.JSONArray(trace))
+                    android.util.Log.i("VelaC00Diag","C04 real-clock "+report.toString())
+                    for((name,frame) in captures) {
+                        val metadata=org.json.JSONObject().put("captureBefore",frame.before).put("captureAfter",frame.after)
+                            .put("demoArrow",frame.red).put("trace",report)
+                        C00PixelEvidence.record(activity,"c04-wall-"+index+"-"+name,frame.bitmap,emptyMap(),frame=metadata)
+                    }
+                    assertTrue("Real visible duration: "+duration,duration in 4940.0..5460.0)
+                    assertTrue("Real initial hold: "+initialHold,initialHold in 940.0..1460.0)
+                    assertTrue("Real final hold: "+resultHold,resultHold in 840.0..1360.0)
+                    assertTrue("All five actual phase images required",milestones.isEmpty())
+                    assertTrue("Demo completion must be durable",store.introSeen(M04Mission,id))
+                    val deadline=SystemClock.elapsedRealtime()+1000
+                    while(!store.load(M04Mission).timingOpen && SystemClock.elapsedRealtime()<deadline) SystemClock.sleep(20)
+                    val after=store.resumeAttempt(M04Mission)
+                    assertTrue("Interactive render must enable timing",after.progress.timingOpen)
+                    assertEquals(state.attemptId,after.attemptId)
+                    assertEquals(0,after.revision);assertEquals(3,after.lives);assertEquals(0,after.stars)
+                } finally {
+                    previous?.bitmap?.recycle()
+                    captures.forEach{it.second.bitmap.recycle()}
+                }
+            }
         }
     }
 }

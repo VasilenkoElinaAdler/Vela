@@ -182,10 +182,11 @@ class C02CatalogueTest {
             try { assertEquals(512,bitmap.width);assertEquals(512,bitmap.height) } finally { bitmap.recycle() }
             val icon=rule.onNodeWithTag("c02_icon_"+id,useUnmergedTree=true).performScrollTo().assertIsDisplayed()
             val b=icon.getUnclippedBoundsInRoot()
-            assertTrue(abs(b.width.value-80f)<.6f)
-            assertTrue(abs(b.height.value-80f)<.6f)
+            assertTrue(abs((b.right-b.left).value-80f)<.6f)
+            assertTrue(abs((b.bottom-b.top).value-80f)<.6f)
             val button=action(id).assertIsDisplayed()
-            assertTrue(button.getUnclippedBoundsInRoot().height.value>=48f)
+            val buttonBounds=button.getUnclippedBoundsInRoot()
+            assertTrue((buttonBounds.bottom-buttonBounds.top).value>=48f)
             icon.performScrollTo()
             val screenshot=requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
             try { C00PixelEvidence.record(rule.activity,"c02-icon-"+id,screenshot,

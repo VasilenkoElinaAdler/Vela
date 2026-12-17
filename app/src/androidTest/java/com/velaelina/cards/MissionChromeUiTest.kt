@@ -165,8 +165,8 @@ class MissionChromeUiTest {
         val backButton=rule.onNodeWithTag("missions_back").getUnclippedBoundsInRoot()
         val listen=rule.onNodeWithTag("mission_listen").getUnclippedBoundsInRoot()
         for(bounds in listOf(home,backButton,listen)) {
-            assertTrue(bounds.height.value>=47.5f)
-            assertTrue(bounds.width.value>=47.5f)
+            assertTrue((bounds.bottom-bounds.top).value>=47.5f)
+            assertTrue((bounds.right-bounds.left).value>=47.5f)
         }
         val store=GameProgressStore(context)
         val before=store.resumeAttempt(PartsMission.TOP)

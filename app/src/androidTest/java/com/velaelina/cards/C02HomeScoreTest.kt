@@ -144,7 +144,7 @@ class C02HomeScoreTest {
             val action=rule.onNodeWithTag("mission_top").performScrollTo().assertIsEnabled()
                 .assertTextEquals(fixedResult[i])
             val b=action.getUnclippedBoundsInRoot()
-            assertTrue(b.height.value>=48f)
+            assertTrue((b.bottom-b.top).value>=48f)
             rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaTextFits),useUnmergedTree=true)
                 .fetchSemanticsNodes().forEach { assertTrue(it.config[VelaTextFits]) }
             val store=GameProgressStore(context,language)
