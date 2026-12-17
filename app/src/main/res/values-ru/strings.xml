@@ -104,4 +104,22 @@
     <string name="layout_m05_title">Приведение\nи уваливание</string>
     <string name="layout_m06_title">Повороты оверштаг\nи фордевинд</string>
     <string name="layout_m06_question">Поворот фордевинд\nили оверштаг?</string>
+    <string name="m06_quality_tack_question">Как меняется скорость?</string>
+    <string name="m06_quality_tack_moderate">УМЕРЕННАЯ ПОТЕРЯ</string>
+    <string name="m06_quality_tack_accentuated">СИЛЬНАЯ ПОТЕРЯ</string>
+    <string name="m06_quality_gybe_question">Как переходит гик?</string>
+    <string name="m06_quality_gybe_controlled">ПЛАВНЫЙ ПЕРЕХОД</string>
+    <string name="m06_quality_gybe_abrupt">РЕЗКИЙ ПЕРЕБРОС</string>
+    <string name="m06_stage2_prompt">Тип определён. Теперь оцени выполнение.</string>
+    <string name="m06_review_again">Посмотри манёвр ещё раз.</string>
+    <string name="m06_explain_tack">При оверштаге скорость временно снижается.</string>
+    <string name="m06_explain_tack_loss">При этом оверштаге яхта сильно теряет ход, затем восстанавливает его.</string>
+    <string name="m06_explain_gybe">В этом повороте фордевинд переход гика контролируют.</string>
+    <string name="m06_explain_gybe_abrupt">Здесь гик перебрасывается резко и без контроля. Он может ударить по экипажу.</string>
+    <string name="layout_m06_explain_gybe">В этом повороте фордевинд\nпереход гика контролируют.</string>
+    <string name="layout_m06_explain_gybe_abrupt">Здесь гик перебрасывается\nрезко и без контроля.\nОн может ударить\nпо экипажу.</string>
+    <string name="layout_m06_explain_tack">При оверштаге\nскорость временно\nснижается.</string>
+    <string name="layout_m06_explain_tack_loss">При этом оверштаге\nяхта сильно теряет ход,\nзатем восстанавливает его.</string>
+    <string name="layout_m06_quality_gybe_question">Как переходит\nгик?</string>
+    <string name="layout_m06_quality_tack_question">Как меняется\nскорость?</string>
 </resources>

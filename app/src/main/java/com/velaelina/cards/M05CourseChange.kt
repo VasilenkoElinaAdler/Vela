@@ -89,9 +89,9 @@ internal fun CourseChangeScreen(
         Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        MissionHeader(onHome, onMissions, progress, taskCount = 8)
+        MissionHeader(onHome, onMissions, progress, taskCount = 8, mission=M05Mission)
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).missionOuterFrame().padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -164,11 +164,11 @@ internal fun SailingExerciseField(
     m05RightToLeft: Boolean = false,
     choices: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = MissionChrome.shape
     Column(
         Modifier.widthIn(max = 440.dp).fillMaxWidth()
             .background(VelaPalette.Purple, shape)
-            .border(2.dp, VelaPalette.Lilac, shape).padding(10.dp),
+            .missionInnerFrame().padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {

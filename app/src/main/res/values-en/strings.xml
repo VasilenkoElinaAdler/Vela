@@ -104,4 +104,22 @@
     <string name="layout_m05_title">Heading up\nand bearing away</string>
     <string name="layout_m06_title">Tacking and\ngybing</string>
     <string name="layout_m06_question">Gybe or tack?</string>
+    <string name="m06_quality_tack_question">How does the speed change?</string>
+    <string name="m06_quality_tack_moderate">MODERATE LOSS</string>
+    <string name="m06_quality_tack_accentuated">MARKED LOSS</string>
+    <string name="m06_quality_gybe_question">How does the boom swing?</string>
+    <string name="m06_quality_gybe_controlled">SMOOTH SWING</string>
+    <string name="m06_quality_gybe_abrupt">ABRUPT SWING</string>
+    <string name="m06_stage2_prompt">Manoeuvre identified. Now look at how it is performed.</string>
+    <string name="m06_review_again">Watch the manoeuvre again.</string>
+    <string name="m06_explain_tack">The boat slows temporarily during the tack.</string>
+    <string name="m06_explain_tack_loss">In this tack the boat slows markedly, then regains speed.</string>
+    <string name="m06_explain_gybe">In this gybe the boom’s swing is controlled.</string>
+    <string name="m06_explain_gybe_abrupt">Here the boom swings abruptly and without control. It can strike the crew.</string>
+    <string name="layout_m06_explain_gybe">In this gybe the boom’s\nswing is controlled.</string>
+    <string name="layout_m06_explain_gybe_abrupt">Here the boom swings\nabruptly and without control.\nIt can strike the crew.</string>
+    <string name="layout_m06_explain_tack">The boat slows\ntemporarily during\nthe tack.</string>
+    <string name="layout_m06_explain_tack_loss">In this tack the boat\nslows markedly, then\nregains speed.</string>
+    <string name="layout_m06_quality_gybe_question">How does the\nboom swing?</string>
+    <string name="layout_m06_quality_tack_question">How does the\nspeed change?</string>
 </resources>

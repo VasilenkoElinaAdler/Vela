@@ -1,0 +1,20 @@
+{
+  "unit_tests": [
+    "com.velaelina.cards.M04DemoTimelineTest.independentPhaseOracle",
+    "com.velaelina.cards.M04DemoTimelineTest.boundariesAndContinuousAngles"
+  ],
+  "android_tests": [
+    "com.velaelina.cards.M04DemoLifecycleTest.inputBlockedDuringDemo",
+    "com.velaelina.cards.M04DemoLifecycleTest.successfulMarkerEnablesNewGesture",
+    "com.velaelina.cards.M04DemoLifecycleTest.exitDuringEveryPhaseRestarts",
+    "com.velaelina.cards.M04DemoLifecycleTest.completedAttemptDoesNotReplay",
+    "com.velaelina.cards.M04DemoLifecycleTest.newAttemptReplaysAndKeepsAchievements",
+    "com.velaelina.cards.M04DemoLifecycleTest.backgroundDuringEveryPhaseRestarts",
+    "com.velaelina.cards.M04DemoLifecycleTest.activityRecreationPreservesMarker",
+    "com.velaelina.cards.M04DemoLifecycleTest.staleMarkerNeverEnablesInput",
+    "com.velaelina.cards.M04DemoLifecycleTest.persistedSnapshotAcrossFourLocales",
+    "com.velaelina.cards.M04DemoLifecycleTest.failedMarkerDoesNotAdvance",
+    "com.velaelina.cards.M04DemoLifecycleTest.demoAndBackgroundExcludedFromActiveTime",
+    "com.velaelina.cards.M04DemoLifecycleTest.actualTimingAndLocalizedBounds"
+  ]
+}

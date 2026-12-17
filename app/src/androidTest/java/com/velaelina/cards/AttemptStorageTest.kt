@@ -204,6 +204,22 @@ class AttemptStorageTest {
     private fun <Q : Any> playClean(store: GameProgressStore, mission: TrainingMission<Q>) {
         var attempt = store.newAttempt(mission)
         repeat(mission.required.size) {
+            // M06 C05 uses the same durable attempt and score, but requires
+            // observation and both correct choices before awarding one task.
+            if (attempt.m06 != null) {
+                val playing = attempt.m06!!.beginObservation()
+                assertTrue(store.commitM06Observation(attempt, playing, mission))
+                attempt = attempt.copy(m06 = playing)
+                val observed = requireNotNull(playing.finishObservation(playing.generation))
+                assertTrue(store.commitM06Observation(attempt, observed, mission))
+                attempt = attempt.copy(m06 = observed)
+                val starsBefore = attempt.stars
+                val indexBefore = attempt.index
+                attempt = requireNotNull(store.commitAnswer(attempt, attempt.answer(true, 0f, 0f), mission)).advance()
+                assertEquals(2, attempt.m06!!.stage)
+                assertEquals(starsBefore, attempt.stars)
+                assertEquals(indexBefore, attempt.index)
+            }
             val answer = attempt.answer(true, 0f, 0f)
             attempt = requireNotNull(store.commitAnswer(attempt, answer, mission)).advance()
         }

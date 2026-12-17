@@ -41,6 +41,6 @@ class NavigationRegressionTest {
         rule.onNodeWithText("Jugar otra vez").revealOnScreen().performClick()
         rule.onNodeWithContentDescription("Esquema de un barco visto de lado").revealOnScreen()
         rule.onNodeWithText("← Inicio").performClick()
-        rule.onNodeWithText("Estrellas actuales: 13").assertExists()
+        rule.onNodeWithTag("home_global_score").performScrollTo().assertTextEquals("★ 13/172").assertIsDisplayed()
     }
 }

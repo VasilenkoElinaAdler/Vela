@@ -104,4 +104,22 @@
     <string name="layout_m05_title">Orzar y arribar</string>
     <string name="layout_m06_title">Virada y\ntrasluchada</string>
     <string name="layout_m06_question">¿Trasluchada o virada?</string>
+    <string name="m06_quality_tack_question">¿Cómo cambia la velocidad?</string>
+    <string name="m06_quality_tack_moderate">PÉRDIDA MODERADA</string>
+    <string name="m06_quality_tack_accentuated">PÉRDIDA ACENTUADA</string>
+    <string name="m06_quality_gybe_question">¿Cómo pasa la botavara?</string>
+    <string name="m06_quality_gybe_controlled">PASO SUAVE</string>
+    <string name="m06_quality_gybe_abrupt">PASO BRUSCO</string>
+    <string name="m06_stage2_prompt">Tipo identificado. Ahora observa cómo se realiza.</string>
+    <string name="m06_review_again">Observa de nuevo la maniobra.</string>
+    <string name="m06_explain_tack">Durante la virada la velocidad disminuye temporalmente.</string>
+    <string name="m06_explain_tack_loss">En esta virada el barco pierde mucha arrancada y luego recupera velocidad.</string>
+    <string name="m06_explain_gybe">En esta trasluchada se controla el paso de la botavara.</string>
+    <string name="m06_explain_gybe_abrupt">Aquí la botavara pasa bruscamente y sin control. Puede golpear a la tripulación.</string>
+    <string name="layout_m06_explain_gybe">En esta trasluchada\nse controla el paso\nde la botavara.</string>
+    <string name="layout_m06_explain_gybe_abrupt">Aquí la botavara pasa\nbruscamente y sin control.\nPuede golpear\na la tripulación.</string>
+    <string name="layout_m06_explain_tack">Durante la virada\nla velocidad disminuye\ntemporalmente.</string>
+    <string name="layout_m06_explain_tack_loss">En esta virada el barco\npierde mucha arrancada\ny luego recupera velocidad.</string>
+    <string name="layout_m06_quality_gybe_question">¿Cómo pasa\nla botavara?</string>
+    <string name="layout_m06_quality_tack_question">¿Cómo cambia\nla velocidad?</string>
 </resources>

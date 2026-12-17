@@ -34,12 +34,11 @@ internal fun M07AnswerField(
     modifier: Modifier = Modifier,
 ) {
     val frame = Color(0xFFAA78D9)
-    val fieldShape = RoundedCornerShape(18.dp)
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val width = minOf(maxWidth, maxHeight * (M07Geometry.WIDTH / M07Geometry.HEIGHT))
-            M07Field(question.pose, Modifier.width(width).clip(fieldShape).border(2.dp, frame, fieldShape))
+            M07Field(question.pose, Modifier.width(width).missionInnerFrame())
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val labels = question.choices.map { stringResource(it.labelRes) }

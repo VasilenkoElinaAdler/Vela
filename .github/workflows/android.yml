@@ -78,13 +78,20 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends espeak ffmpeg
           fi
-          python3 scripts/qa_voice_041.py generate --output qa-reports/voice-library
+          python3 scripts/qa_voice_041.py generate --output qa-reports/voice-library | tee qa-reports/qa-voice-producer.log
+          VELA_QA_PROVENANCE_SHA256=$(sed -n 's/^PROVENANCE_SHA256=//p' qa-reports/qa-voice-producer.log)
+          [[ "$VELA_QA_PROVENANCE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          export VELA_QA_PROVENANCE_SHA256
+          echo "VELA_QA_PROVENANCE_SHA256=$VELA_QA_PROVENANCE_SHA256" >> "$GITHUB_ENV"
           python3 scripts/qa_voice_041.py verify --output qa-reports/voice-library
           echo "ORG_GRADLE_PROJECT_velaQaVoiceLibrary=$GITHUB_WORKSPACE/qa-reports/voice-library" >> "$GITHUB_ENV"
       - name: QA voice and review gate negative tests
         id: qa_tests
         if: (github.ref == 'refs/heads/qa/vela-b-041' || github.ref == 'refs/heads/recovery/version-c-from-b')
         run: python3 scripts/test_qa_041.py
+      - name: Expanded audio inventory independent regression tests
+        if: github.ref == 'refs/heads/recovery/version-c-from-b'
+        run: python3 scripts/test_audio_inventory.py --report qa-reports/audio-inventory-tests.json
       - name: Verify audio manifest, source bytes and replacement isolation
         id: qc_audio
         run: |
@@ -223,7 +230,7 @@ jobs:
           force-avd-creation: true
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: if [[ "$GITHUB_REF" == 'refs/heads/recovery/version-c-from-b' ]]; then bash scripts/run_c00_frame_profile.sh default "${{ steps.signing.outputs.status }}"; else bash scripts/run_qa_android_profile.sh default "${{ steps.signing.outputs.status }}"; fi
+          script: if [ "$GITHUB_REF" = 'refs/heads/recovery/version-c-from-b' ]; then bash scripts/run_c00_frame_profile.sh default "${{ steps.signing.outputs.status }}"; else bash scripts/run_qa_android_profile.sh default "${{ steps.signing.outputs.status }}"; fi
       - name: QA Android Compact on a fresh emulator
         id: qa_compact
         if: ${{ !cancelled() && (github.ref == 'refs/heads/qa/vela-stability' || github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039' || (github.ref == 'refs/heads/qa/vela-b-041' || github.ref == 'refs/heads/recovery/version-c-from-b') || github.ref == 'refs/heads/development/localization-040') && (steps.qa_default.outcome == 'success' || steps.qa_default.outcome == 'failure') }}
@@ -236,7 +243,7 @@ jobs:
           force-avd-creation: true
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: if [[ "$GITHUB_REF" == 'refs/heads/recovery/version-c-from-b' ]]; then bash scripts/run_c00_frame_profile.sh compact "${{ steps.signing.outputs.status }}"; else bash scripts/run_qa_android_profile.sh compact "${{ steps.signing.outputs.status }}"; fi
+          script: if [ "$GITHUB_REF" = 'refs/heads/recovery/version-c-from-b' ]; then bash scripts/run_c00_frame_profile.sh compact "${{ steps.signing.outputs.status }}"; else bash scripts/run_qa_android_profile.sh compact "${{ steps.signing.outputs.status }}"; fi
       - name: Decision 039 evidence and localization gate
         id: qc_gate
         if: ${{ always() && (github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039') }}
@@ -254,7 +261,7 @@ jobs:
           QC_COMPACT: ${{ steps.qa_compact.outcome }}
         run: python3 scripts/quality_gate.py ci --out qa-reports/quality-gate.json
       - name: Record final release gate separately (not a QA permit)
-        if: ${{ always() && github.ref == 'refs/heads/qa/vela-b-041' }}
+        if: ${{ always() && (github.ref == 'refs/heads/qa/vela-b-041' || github.ref == 'refs/heads/recovery/version-c-from-b') }}
         env:
           QC_SELFTEST: ${{ steps.qc_selftest.outcome }}
           QC_ISOLATION: ${{ steps.qc_isolation.outcome }}
@@ -294,6 +301,21 @@ jobs:
         run: python3 scripts/qa_gate_041.py
       - name: Recovery checkpoint — mandatory exact test evidence (no APK delivery)
         if: ${{ always() && github.ref == 'refs/heads/recovery/version-c-from-b' }}
+        env:
+          QC_SELFTEST: ${{ steps.qc_selftest.outcome }}
+          QC_ISOLATION: ${{ steps.qc_isolation.outcome }}
+          QC_CURRICULUM: ${{ steps.qc_curriculum.outcome }}
+          QC_AUDIO: ${{ steps.qc_audio.outcome }}
+          QC_GEOMETRY: ${{ steps.qc_geometry.outcome }}
+          QC_ONLINE: ${{ steps.qc_online.outcome }}
+          QC_OFFLINE: ${{ steps.qc_offline.outcome }}
+          QC_APK: ${{ steps.qc_apk.outcome }}
+          QC_SIGNING: ${{ steps.signing.outcome }}
+          QC_DEFAULT: ${{ steps.qa_default.outcome }}
+          QC_COMPACT: ${{ steps.qa_compact.outcome }}
+          QC_LOCALIZATION: ${{ steps.qc_localization.outcome }}
+          QC_QA_VOICE: ${{ steps.qa_voice.outcome }}
+          QC_QA_TESTS: ${{ steps.qa_tests.outcome }}
         run: python3 scripts/recovery_test_evidence.py
       - name: Upload Android test reports
         if: always()

@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -98,11 +98,11 @@ class IntegrationMissionScreenTest {
 
         left.performClick()
         val completed = "Estrellas del intento: 1 de 8"
-        if (rule.onAllNodesWithText(completed).fetchSemanticsNodes().isEmpty()) {
+        if (rule.onAllNodesWithContentDescription(completed).fetchSemanticsNodes().isEmpty()) {
             rule.mainClock.advanceTimeBy(700)
             right.performClick()
         }
-        rule.onNodeWithText(completed).assertExists()
+        rule.onNodeWithContentDescription(completed).assertExists()
         left.assertIsNotEnabled()
         right.assertIsNotEnabled()
     }
@@ -123,7 +123,7 @@ class IntegrationMissionScreenTest {
         val stern = rule.onNodeWithTag("m06_choice_popa")
         bow.assertTextContains("VIRADA", substring = false).assertIsNotEnabled()
         stern.assertTextContains("TRASLUCHADA", substring = false).assertIsNotEnabled()
-        rule.onNodeWithText("Estrellas del intento: 0 de 4").assertExists()
+        rule.onNodeWithContentDescription("Estrellas del intento: 0 de 4").assertExists()
         rule.onNodeWithText("Ver maniobra").performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(3750)
         rule.waitForIdle()
@@ -131,7 +131,7 @@ class IntegrationMissionScreenTest {
         stern.performScrollTo().assertIsDisplayed().assertIsEnabled()
         capture("m06-tack-change.png")
         stern.performClick()
-        rule.onNodeWithText("Estrellas del intento: 1 de 4").assertExists()
+        rule.onNodeWithContentDescription("Estrellas del intento: 1 de 4").assertExists()
         bow.assertTextContains("VIRADA", substring = false).assertIsNotEnabled()
         stern.assertTextContains("TRASLUCHADA", substring = false).assertIsNotEnabled()
     }
