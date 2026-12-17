@@ -78,6 +78,7 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends espeak ffmpeg
           fi
+          mkdir -p qa-reports
           python3 scripts/qa_voice_041.py generate --output qa-reports/voice-library | tee qa-reports/qa-voice-producer.log
           VELA_QA_PROVENANCE_SHA256=$(sed -n 's/^PROVENANCE_SHA256=//p' qa-reports/qa-voice-producer.log)
           [[ "$VELA_QA_PROVENANCE_SHA256" =~ ^[0-9a-f]{64}$ ]]
