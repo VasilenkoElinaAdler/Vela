@@ -151,6 +151,9 @@ class C02CatalogueTest {
         assertEquals(snapshot,prefs.all)
         rule.onNodeWithTag("restart_courses").performScrollTo().performClick()
         rule.onNodeWithTag("confirm_restart").performClick()
+        // Restart is committed when the destination lesson initializes, not in the dialog callback.
+        rule.onNodeWithTag("mission_header").assertIsDisplayed()
+        rule.waitUntil(10000) { store.resumeAttempt(M03Mission).attemptId != active.attemptId }
         val fresh=store.resumeAttempt(M03Mission)
         assertNotEquals(active.attemptId,fresh.attemptId)
         assertEquals(0,fresh.revision)
