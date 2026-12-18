@@ -153,7 +153,7 @@ internal fun MissionRestartDialog(onDismiss: () -> Unit, onConfirm: () -> Unit, 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { VelaFitText(restart) },
-        text = { VelaFitText(message, plannedLines = messageLines) },
+        text = { VelaFitText(message, modifier = Modifier.fillMaxWidth().testTag("restart_warning"), plannedLines = messageLines) },
         confirmButton = {
             TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm_restart")) {
                 VelaFitText(restart)

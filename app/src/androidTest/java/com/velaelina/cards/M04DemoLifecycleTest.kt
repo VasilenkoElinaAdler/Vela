@@ -498,7 +498,9 @@ class M04WallClockTest {
                         if(begin!=null && frame.red && earlier?.red==true) {
                             motion=changed(earlier.bitmap,frame.bitmap,roiTop)
                             // Compare against the neutral frame for onset: small rudder steps can be below the per-frame threshold.
-                            if(firstMotion==null && changed(captures.first().second.bitmap,frame.bitmap,roiTop)>16) firstMotion=now
+                            // A static neutral reference has no moving pixels. Detect the first small
+                            // visible rudder displacement rather than waiting for 17 sampled pixels.
+                            if(firstMotion==null && changed(captures.first().second.bitmap,frame.bitmap,roiTop)>1) firstMotion=now
                             if(motion>16) lastMotion=now
                         }
                         trace.add(org.json.JSONObject().put("before",frame.before).put("after",frame.after)
