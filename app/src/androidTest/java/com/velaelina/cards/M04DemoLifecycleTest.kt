@@ -497,7 +497,9 @@ class M04WallClockTest {
                         var motion=0
                         if(begin!=null && frame.red && earlier?.red==true) {
                             motion=changed(earlier.bitmap,frame.bitmap,roiTop)
-                            if(motion>16) {if(firstMotion==null)firstMotion=now;lastMotion=now}
+                            // Compare against the neutral frame for onset: small rudder steps can be below the per-frame threshold.
+                            if(firstMotion==null && changed(captures.first().second.bitmap,frame.bitmap,roiTop)>16) firstMotion=now
+                            if(motion>16) lastMotion=now
                         }
                         trace.add(org.json.JSONObject().put("before",frame.before).put("after",frame.after)
                             .put("red",frame.red).put("changedSamples",motion))

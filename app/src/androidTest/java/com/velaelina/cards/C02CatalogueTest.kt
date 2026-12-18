@@ -143,7 +143,7 @@ class C02CatalogueTest {
         rule.onNodeWithTag("restart_courses").performScrollTo().performClick()
         val warning=context.getString(R.string.mission_restart_confirm,5)
         val planned=context.getString(R.string.layout_mission_restart_confirm,5)
-        rule.onNode(hasText(warning) or hasText(planned)).assertIsDisplayed()
+        rule.onNode(hasText(warning) or hasText(planned), useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithText("Cancelar").performClick()
         assertEquals(snapshot,prefs.all)
         rule.onNodeWithTag("restart_courses").performScrollTo().performClick()

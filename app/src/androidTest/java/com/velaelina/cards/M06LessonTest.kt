@@ -100,13 +100,15 @@ class M06LessonTest {
         val won=store.load(mission)
         assertEquals(3,won.stars)
         assertEquals(prior+mission.required,won.earned)
-        rule.onNodeWithText("Estrellas de la misión: 3 (+3)").performScrollTo().assertIsDisplayed()
+        rule.waitUntil(10000) { rule.onAllNodesWithText("Estrellas de la misión: 3 (+3)").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Estrellas de la misión: 3 (+3)").assertIsDisplayed()
         rule.onNodeWithText("Jugar otra vez").performScrollTo().performClick()
         val replay=store.resumeAttempt(mission)
         assertNotEquals(first.attemptId,replay.attemptId)
         assertNotEquals(first.m06!!.flipped,replay.m06!!.flipped)
         for(q in replay.questions){watch();answer(q.crossing);quality(q)}
-        rule.onNodeWithText("Estrellas de la misión: 4 (+1)").performScrollTo().assertIsDisplayed()
+        rule.waitUntil(10000) { rule.onAllNodesWithText("Estrellas de la misión: 4 (+1)").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Estrellas de la misión: 4 (+1)").assertIsDisplayed()
         assertEquals(won.earned,store.load(mission).earned)
         assertEquals(37,store.load(mission).permanentStars)
         rule.onNodeWithTag("next_mission").performScrollTo().performClick()

@@ -40,6 +40,6 @@ class M04TouchPreviewTest {
             assertTrue("Caña right should turn bow left: $heading",heading<0f)
             assertEquals(0f,rudder,.001f)
         }
-        rule.onNodeWithText("Estrellas del intento: 0 de 4").assertExists()
+        rule.onNodeWithTag("progress_stars").assertContentDescriptionEquals("Estrellas del intento: 0 de 4").assertIsDisplayed()
     }
 }
