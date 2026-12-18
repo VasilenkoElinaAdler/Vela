@@ -364,7 +364,7 @@ jobs:
           if-no-files-found: error
 
       - name: Prepare verified QA-only APK package
-        if: ${{ success() && (github.ref == 'refs/heads/qa/vela-stability' || (github.ref == 'refs/heads/development/version-b' && steps.qc_gate.outcome == 'success') || (github.ref == 'refs/heads/qa/vela-b-041' && steps.qa041_gate.outcome == 'success') || (github.ref == 'refs/heads/recovery/version-c-from-b' && steps.recovery_gate.outcome == 'success' && steps.recovery_review.outcome == 'success')) }}
+        if: ${{ success() && (github.ref == 'refs/heads/qa/vela-stability' || (github.ref == 'refs/heads/development/version-b' && steps.qc_gate.outcome == 'success') || (github.ref == 'refs/heads/qa/vela-b-041' && steps.qa041_gate.outcome == 'success') || (github.ref == 'refs/heads/recovery/version-c-from-b' && steps.recovery_gate.outcome == 'success' && steps.recovery_review.outcome == 'success' && steps.recovery_d1.outcome == 'success')) }}
         shell: bash
         run: |
           set -euo pipefail
@@ -412,7 +412,7 @@ jobs:
             echo "Pruebas internas: instalar solo en un dispositivo o perfil de pruebas limpio. No desinstalar versiones anteriores ni borrar datos. No publicar."
           } | tee qa-apk/QA-README.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Upload QA-only APK after successful checks
-        if: ${{ success() && (github.ref == 'refs/heads/qa/vela-stability' || (github.ref == 'refs/heads/development/version-b' && steps.qc_gate.outcome == 'success') || (github.ref == 'refs/heads/qa/vela-b-041' && steps.qa041_gate.outcome == 'success') || (github.ref == 'refs/heads/recovery/version-c-from-b' && steps.recovery_gate.outcome == 'success' && steps.recovery_review.outcome == 'success')) }}
+        if: ${{ success() && (github.ref == 'refs/heads/qa/vela-stability' || (github.ref == 'refs/heads/development/version-b' && steps.qc_gate.outcome == 'success') || (github.ref == 'refs/heads/qa/vela-b-041' && steps.qa041_gate.outcome == 'success') || (github.ref == 'refs/heads/recovery/version-c-from-b' && steps.recovery_gate.outcome == 'success' && steps.recovery_review.outcome == 'success' && steps.recovery_d1.outcome == 'success')) }}
         uses: actions/upload-artifact@v6
         with:
           name: vela-elina-cards-QA-only-${{ github.sha }}

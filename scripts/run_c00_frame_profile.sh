@@ -56,3 +56,6 @@ for state in pending complete; do
         if grep -E 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED' "$log"; then exit 1; fi
     done
 done
+
+# Run original native baseline capture only after candidate and process-death evidence are saved.
+bash scripts/c03_baseline_visual.sh "$profile"
