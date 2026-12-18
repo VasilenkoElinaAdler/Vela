@@ -300,7 +300,8 @@ jobs:
           QC_QA_TESTS: ${{ steps.qa_tests.outcome }}
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/qa_gate_041.py
-      - name: Recovery checkpoint — mandatory exact test evidence (no APK delivery)
+      - name: Recovery checkpoint — mandatory exact test evidence
+        id: recovery_gate
         if: ${{ always() && github.ref == 'refs/heads/recovery/version-c-from-b' }}
         env:
           QC_SELFTEST: ${{ steps.qc_selftest.outcome }}
@@ -318,6 +319,24 @@ jobs:
           QC_QA_VOICE: ${{ steps.qa_voice.outcome }}
           QC_QA_TESTS: ${{ steps.qa_tests.outcome }}
         run: python3 scripts/recovery_test_evidence.py
+      - name: Recovery independent review on exact candidate
+        id: recovery_review
+        if: ${{ success() && github.ref == 'refs/heads/recovery/version-c-from-b' && steps.recovery_gate.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PYTHONPATH=scripts python3 - <<'PY'
+          import json, os
+          from qa_gate_041 import gh, review_state, require
+          repo=os.environ["GITHUB_REPOSITORY"]
+          head=os.environ["GITHUB_SHA"]
+          require(repo=="VasilenkoElinaAdler/Vela","Unexpected repository")
+          pr=gh("repos/"+repo+"/pulls/31")
+          require(pr["state"]=="open" and pr["head"]["sha"]==head and pr["head"]["ref"]=="recovery/version-c-from-b" and pr["head"]["repo"]["full_name"]==repo and pr["base"]["sha"]=="9147d0a662ac00e6d6b94d7843d54d625fbcd66d","Wrong recovery review PR")
+          pages=gh("repos/"+repo+"/issues/31/comments","--paginate","--slurp")
+          result=review_state([c for page in pages for c in page],head)
+          with open("qa-reports/recovery-review.json","w") as f: json.dump(result,f)
+          PY
       - name: Upload Android test reports
         if: always()
         uses: actions/upload-artifact@v6
@@ -345,7 +364,7 @@ jobs:
           if-no-files-found: error
 
       - name: Prepare verified QA-only APK package
-        if: ${{ success() && (github.ref == 'refs/heads/qa/vela-stability' || (github.ref == 'refs/heads/development/version-b' && steps.qc_gate.outcome == 'success') || (github.ref == 'refs/heads/qa/vela-b-041' && steps.qa041_gate.outcome == 'success')) }}
+        if: ${{ success() && (github.ref == 'refs/heads/qa/vela-stability' || (github.ref == 'refs/heads/development/version-b' && steps.qc_gate.outcome == 'success') || (github.ref == 'refs/heads/qa/vela-b-041' && steps.qa041_gate.outcome == 'success') || (github.ref == 'refs/heads/recovery/version-c-from-b' && steps.recovery_gate.outcome == 'success' && steps.recovery_review.outcome == 'success')) }}
         shell: bash
         run: |
           set -euo pipefail
@@ -379,6 +398,11 @@ jobs:
             echo "Use a clean dedicated test device/profile with no previous Vela debug installation."
             echo "Do not uninstall an existing app, erase its data, or assume an in-place update works."
             echo "Seven missions / 43 training tasks. Regata is not active."
+            if [[ "$GITHUB_REF" == 'refs/heads/recovery/version-c-from-b' ]]; then
+              cp qa-reports/recovery-checkpoint.json qa-reports/recovery-review.json qa-apk/
+              cp qa-reports/voice-library/qa_voice_provenance.json qa-apk/
+              echo "Recovery C: temporary QA audio; not public release."
+            fi
             echo "Pedagogical validation, actual device listening, final studio audio rights and release gates remain open."
             if [[ "$GITHUB_REF" == 'refs/heads/qa/vela-b-041' ]]; then
               echo "Decision 041: 116 temporary QA voice positions + 3 existing effects; not final studio recordings."
@@ -388,7 +412,7 @@ jobs:
             echo "Pruebas internas: instalar solo en un dispositivo o perfil de pruebas limpio. No desinstalar versiones anteriores ni borrar datos. No publicar."
           } | tee qa-apk/QA-README.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Upload QA-only APK after successful checks
-        if: ${{ success() && (github.ref == 'refs/heads/qa/vela-stability' || (github.ref == 'refs/heads/development/version-b' && steps.qc_gate.outcome == 'success') || (github.ref == 'refs/heads/qa/vela-b-041' && steps.qa041_gate.outcome == 'success')) }}
+        if: ${{ success() && (github.ref == 'refs/heads/qa/vela-stability' || (github.ref == 'refs/heads/development/version-b' && steps.qc_gate.outcome == 'success') || (github.ref == 'refs/heads/qa/vela-b-041' && steps.qa041_gate.outcome == 'success') || (github.ref == 'refs/heads/recovery/version-c-from-b' && steps.recovery_gate.outcome == 'success' && steps.recovery_review.outcome == 'success')) }}
         uses: actions/upload-artifact@v6
         with:
           name: vela-elina-cards-QA-only-${{ github.sha }}
