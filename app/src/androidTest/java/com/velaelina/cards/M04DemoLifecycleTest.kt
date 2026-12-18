@@ -73,6 +73,43 @@ class M04DemoLifecycleTest {
         fail("intro/interactive handoff never completed within bounded virtual window")
     }
 
+    // External runner executes seed and restore in distinct OS processes.
+    @Test fun processDeathPersistence() {
+        val phase=InstrumentationRegistry.getArguments().getString("velaDeathPhase") ?: "local"
+        val file=java.io.File(context.filesDir,"m04-death-oracle.txt")
+        fun snapshot(): List<String> {
+            val a=store.resumeAttempt(M04Mission)
+            return listOf(a.attemptId.toString(),a.revision.toString(),a.lives.toString(),
+                a.stars.toString(),a.index.toString(),a.questions.toString(),
+                store.earnedTaskIds().sorted().joinToString(","),
+                store.introSeen(M04Mission,a.attemptId).toString())
+        }
+        try {
+            if(phase=="local" || phase.startsWith("seed-")) {
+                val id=enter()
+                if(phase=="seed-complete") complete(id) else { advance(1550); assertPending(id) }
+                file.writeText((listOf(android.os.Process.myPid().toString())+snapshot()).joinToString("\n"))
+                if(phase=="local") assertEquals(file.readLines().drop(1),snapshot())
+            } else {
+                check(phase=="restore-pending" || phase=="restore-complete")
+                val expected=file.readLines()
+                assertNotEquals("OS process must change",expected.first().toInt(),android.os.Process.myPid())
+                assertEquals(expected.drop(1),snapshot())
+                val id=store.resumeAttempt(M04Mission).attemptId
+                rule.onNodeWithTag("home_play").performScrollTo().performClick()
+                val mission=rule.onNodeWithTag("mission_m04").performScrollTo().assertIsEnabled()
+                rule.mainClock.autoAdvance=false
+                mission.performClick()
+                repeat(3){rule.mainClock.advanceTimeByFrame();rule.waitForIdle()}
+                rule.onNodeWithTag("m04_steering_field").assertIsDisplayed()
+                if(phase=="restore-pending") { advance(1000); assertPending(id); complete(id) }
+                else { assertTrue(store.introSeen(M04Mission,id)); assertEquals(expected.drop(1),snapshot()) }
+                assertEquals(expected.drop(1).dropLast(1),snapshot().dropLast(1))
+                assertTrue(store.introSeen(M04Mission,id))
+            }
+        } finally { rule.mainClock.autoAdvance=true }
+    }
+
     @Test fun inputBlockedDuringDemo() {
         try {
             val id = enter()

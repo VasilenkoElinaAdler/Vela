@@ -42,3 +42,17 @@ printf '%s\n' "$evidence" > "$out/frame-evidence-exit.txt"
 # Never convert an original FAIL into PASS; missing evidence also fails closed.
 if [[ "$rc" != 0 ]]; then exit "$rc"; fi
 if [[ "$pull" != 0 || "$evidence" != 0 ]]; then exit 1; fi
+
+# Separate instrumentation invocations with an actual OS force-stop between them.
+for state in pending complete; do
+    for phase in seed restore; do
+        if [[ "$phase" == restore ]]; then
+            timeout 15s adb shell am force-stop com.velaelina.cards.debug
+            if adb shell pidof com.velaelina.cards.debug | grep -q '[0-9]'; then exit 1; fi
+        fi
+        log="$out/process-death-$phase-$state.txt"
+        timeout 90s adb shell am instrument -w -r -e class 'com.velaelina.cards.M04DemoLifecycleTest#processDeathPersistence' -e velaDeathPhase "$phase-$state" com.velaelina.cards.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$log"
+        grep -F 'OK (1 test)' "$log"
+        if grep -E 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED' "$log"; then exit 1; fi
+    done
+done

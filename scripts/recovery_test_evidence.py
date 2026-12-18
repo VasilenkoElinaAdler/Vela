@@ -127,10 +127,14 @@ def main():
         for label in ("unit-online","unit-offline"):
             qc.junit(Path("qa-reports")/label,set(plan["unit"])|unit,report,label)
         for profile in ("default","compact"):
-            qc.junit(Path("qa-reports")/profile/"xml",baseline|FRAME_ANDROID|android|{"com.velaelina.cards.M04WallClockTest.fiveAttemptsOnRealFrameClock"},report,profile)
+            qc.junit(Path("qa-reports")/profile/"xml",baseline|FRAME_ANDROID|android|{"com.velaelina.cards.M04WallClockTest.fiveAttemptsOnRealFrameClock","com.velaelina.cards.M04DemoLifecycleTest.processDeathPersistence"},report,profile)
             try:
                 verify_frame_evidence(Path("qa-reports")/profile/"frame-evidence")
                 verify_m04_wallclock(Path("qa-reports")/profile/"frame-evidence")
+                for state in ("pending","complete"):
+                    for phase in ("seed","restore"):
+                        log=(Path("qa-reports")/profile/f"process-death-{phase}-{state}.txt").read_text()
+                        require("OK (1 test)" in log and not any(x in log for x in ("FAILURES!!!","INSTRUMENTATION_FAILED","INSTRUMENTATION_ABORTED")),"Missing real process death evidence "+phase+" "+state)
             except (ValueError,OSError,StopIteration,KeyError,TypeError) as exc:
                 report.add("FRAME_EVIDENCE","C00",profile,"complete frame pairs",str(exc),"Inspect actual capture.")
         qc.artifact(Path("app/build/outputs/apk/debug/app-debug.apk"),Path("apk-sha256.txt"),report)
