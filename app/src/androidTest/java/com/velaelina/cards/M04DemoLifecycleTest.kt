@@ -501,7 +501,7 @@ class M04WallClockTest {
                             // A static neutral reference has no moving pixels. Detect the first small
                             // visible rudder displacement rather than waiting for 17 sampled pixels.
                             if(firstMotion==null && changed(captures.first().second.bitmap,frame.bitmap,roiTop)>1) firstMotion=now
-                            if(motion>16) lastMotion=now
+                            if(motion>1) lastMotion=now
                         }
                         trace.add(org.json.JSONObject().put("before",frame.before).put("after",frame.after)
                             .put("red",frame.red).put("changedSamples",motion))
