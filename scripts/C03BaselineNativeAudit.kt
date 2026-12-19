@@ -1,5 +1,8 @@
 package com.velaelina.cards
 import android.content.Context
+import androidx.compose.ui.graphics.asAndroidBitmap
+import android.graphics.Color
+import kotlin.math.abs
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -34,14 +37,60 @@ class C03BaselineNativeAudit {
 
 
     @Test fun captureOriginalEightTasks() {
-        for(id in (1..8).map { "%02d".format(java.util.Locale.ROOT,it) }) {
-            open(id,true)
+        // Independent expected direction map from the approved C03 specification.
+        val pairs=listOf(2 to 1,1 to 0,0 to 1,1 to 2,2 to 0,0 to 2,2 to 0,0 to 2)
+        val labels=listOf("CEÑIDA","TRAVÉS","LARGO")
+        val rtl=setOf("02","04","06","07")
+        val audit=mutableListOf("task,placement,expected_rtl,actual_label_rtl,actual_arrow_rtl")
+        val failures=mutableListOf<String>()
+        for (left in listOf(true,false)) for (n in 1..8) {
+            val id="%02d".format(java.util.Locale.ROOT,n)
+            open(id,left)
             rule.onNodeWithTag("m05_choice_0").assertExists()
+            val placement=if(left)"l" else "r"
             rule.waitForIdle()
             val bitmap=requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
-            val file=java.io.File(context.filesDir,"baseline-m05-$id.png")
+            val file=java.io.File(context.filesDir,"baseline-m05-$id-$placement.png")
             try { file.outputStream().use { assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)) } }
             finally { bitmap.recycle() }
+            try {
+            val (from,to)=pairs[n-1]
+            val start=rule.onNodeWithText(labels[from],useUnmergedTree=true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val target=rule.onNodeWithText(labels[to],useUnmergedTree=true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val bottom=rule.onNodeWithText("Toca el dibujo correcto.",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot.top
+            val root=rule.onRoot().captureToImage().asAndroidBitmap()
+            // The frozen renderer has no arrow test tag. Crop the central
+            // gap between the two native label positions and the choices.
+            val cx=(start.center.x+target.center.x)/2
+            val half=20f*context.resources.displayMetrics.density
+            val x0=(cx-half).toInt().coerceAtLeast(0)
+            val x1=(cx+half).toInt().coerceAtMost(root.width)
+            val y0=maxOf(start.bottom,target.bottom).toInt().coerceAtLeast(0)
+            val y1=bottom.toInt().coerceAtMost(root.height)
+            assertTrue(x1>x0 && y1>y0)
+            val ink=mutableListOf<Int>()
+            for(y in y0 until y1) for(x in x0 until x1) {
+                val p=root.getPixel(x,y)
+                if(abs(Color.red(p)-226)<=24 && abs(Color.green(p)-201)<=24 && abs(Color.blue(p)-255)<=24) ink.add(x)
+            }
+            assertTrue("Native arrow ink $id missing",ink.isNotEmpty())
+            val min=ink.minOrNull()!!; val max=ink.maxOrNull()!!
+            assertTrue(max-min>10)
+            val leftInk=ink.count{it<min+(max-min)*.25f}
+            val rightInk=ink.count{it>max-(max-min)*.25f}
+            assertNotEquals("Arrowhead must be asymmetric",leftInk,rightInk)
+            val actualArrowRtl=leftInk>rightInk
+            val actualLabelRtl=start.center.x>target.center.x
+            val expected=id in rtl
+            // Four original red cases and four controls, both placements.
+            assertEquals("Frozen original label defect or positive control $id",expected,actualLabelRtl!=expected)
+            assertEquals("Frozen original arrow defect or positive control $id",expected,actualArrowRtl!=expected)
+            audit.add("$id,$placement,$expected,$actualLabelRtl,$actualArrowRtl")
+            } catch (e:AssertionError) {
+                failures.add("$id/$placement: "+e.message)
+            }
         }
+        java.io.File(context.filesDir,"baseline-m05-audit.csv").writeText(audit.joinToString("\n")+"\n")
+        assertTrue(failures.joinToString("\n"),failures.isEmpty())
     }
 }

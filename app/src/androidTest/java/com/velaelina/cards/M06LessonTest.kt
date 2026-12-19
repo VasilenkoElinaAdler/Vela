@@ -268,6 +268,83 @@ class M06LessonTest {
         }
     }
 
+
+    // Actual OS interruption in a dedicated clean emulator. The host observes a
+    // durable snapshot AND the same live PID, kills it, then starts restore.
+    @Test fun processDeathPersistence() {
+        val phase=InstrumentationRegistry.getArguments().getString("velaDeathPhase") ?: "local"
+        val file=java.io.File(context.filesDir,"m06-death-oracle.txt")
+        fun snapshot():List<String> {
+            val a=state()
+            return listOf(requireNotNull(a.attemptId),a.revision.toString(),a.lives.toString(),
+                a.stars.toString(),a.index.toString(),a.questions.toString(),
+                a.progress.completed.sorted().joinToString(","),store().earnedTaskIds().sorted().joinToString(","),
+                store().score(mission).toString(),requireNotNull(a.m06).encode())
+        }
+        try {
+            if(phase=="local" || phase.startsWith("seed-")) {
+                enter()
+                val q=requireNotNull(state().current)
+                watchCurrent()
+                choose(correctKind(q))
+                choose(opposite(correctQuality(q)))
+                assertEquals(2,state().m06!!.stage)
+                assertEquals(2,state().lives)
+                assertEquals(0,state().stars)
+                if(phase=="seed-complete") watchCurrent()
+                else {
+                    val play=rule.onNodeWithTag("m06_play").performScrollTo().assertIsEnabled()
+                    rule.mainClock.autoAdvance=false
+                    play.performTouchInput { click(center) }
+                    rule.mainClock.advanceTimeBy(1000L)
+                    rule.waitForIdle()
+                    assertFalse(state().m06!!.observed)
+                    assertLocked()
+                }
+                val before=snapshot()
+                if(phase=="local") {
+                    rule.activityRule.scenario.recreate()
+                    assertEquals(before,snapshot())
+                } else {
+                    val ready=java.io.File(context.filesDir,file.name+".tmp")
+                    ready.outputStream().use { out ->
+                        out.write((listOf(android.os.Process.myPid().toString())+before).joinToString("\n").toByteArray())
+                        out.fd.sync()
+                    }
+                    check(ready.renameTo(file))
+                    android.os.SystemClock.sleep(90000)
+                    fail("Host did not kill living M06 process")
+                }
+            } else {
+                check(phase=="restore-pending" || phase=="restore-complete")
+                val expected=file.readLines()
+                assertNotEquals("OS process must change",expected.first().toInt(),android.os.Process.myPid())
+                assertEquals(expected.drop(1),snapshot())
+                rule.onNodeWithTag("home_play").performScrollTo().performClick()
+                rule.onNodeWithTag("mission_m06").performScrollTo().assertIsEnabled().performClick()
+                assertEquals(2,state().m06!!.stage)
+                assertEquals(2,state().lives)
+                if(phase=="restore-pending") {
+                    assertFalse(state().m06!!.observed)
+                    assertLocked()
+                    watchCurrent()
+                } else {
+                    assertTrue(state().m06!!.observed)
+                    rule.onNodeWithTag("m06_quality_0").assertIsEnabled()
+                    rule.onNodeWithTag("m06_quality_1").assertIsEnabled()
+                }
+                val before=state()
+                val q=requireNotNull(before.current)
+                choose(correctQuality(q))
+                assertEquals(before.index+1,state().index)
+                assertEquals(before.stars,state().stars)
+                assertEquals(before.progress.completed+mission.taskId(q),state().progress.completed)
+                assertEquals(3,state().lives)
+                assertEquals(expected[8],store().earnedTaskIds().sorted().joinToString(","))
+            }
+        } finally { rule.mainClock.autoAdvance=true }
+    }
+
     @Test fun lifecycleReplayAndActiveTime() {
         enter()
         val before=state()

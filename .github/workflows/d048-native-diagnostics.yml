@@ -1,0 +1,165 @@
+name: D048 targeted native diagnostics
+on:
+  push:
+    branches: [recovery/version-c-from-b]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lifecycle:
+    name: M04/M06 process death (${{ matrix.profile }})
+    if: github.ref == 'refs/heads/recovery/version-c-from-b'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [default, compact]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+          cache-read-only: true
+      - name: Install Android SDK
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          if [[ -f "$SDK/platforms/android-36/android.jar" && -x "$SDK/build-tools/35.0.0/aapt2" ]]; then
+            echo 'Required Android SDK packages already installed.'
+          else
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            if [[ ! -x "$MANAGER" ]]; then
+              MANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+            fi
+            if [[ -z "$MANAGER" || ! -x "$MANAGER" ]]; then
+              echo '::error::Android SDK command-line tools not found'
+              exit 1
+            fi
+            "$MANAGER" --sdk_root="$SDK" 'platforms;android-36' 'build-tools;35.0.0'
+          fi
+          test -f "$SDK/platforms/android-36/android.jar"
+          test -x "$SDK/build-tools/35.0.0/aapt2"
+      - name: Generate authorized temporary QA voice
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v espeak || ! command -v ffmpeg; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends espeak ffmpeg
+          fi
+          mkdir -p qa-reports
+          python3 scripts/qa_voice_041.py generate --output qa-reports/voice-library | tee qa-reports/qa-voice-producer.log
+          digest=$(sed -n 's/^PROVENANCE_SHA256=//p' qa-reports/qa-voice-producer.log)
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          echo "VELA_QA_PROVENANCE_SHA256=$digest" >> "$GITHUB_ENV"
+          VELA_QA_PROVENANCE_SHA256="$digest" python3 scripts/qa_voice_041.py verify --output qa-reports/voice-library
+          echo "ORG_GRADLE_PROJECT_velaQaVoiceLibrary=$GITHUB_WORKSPACE/qa-reports/voice-library" >> "$GITHUB_ENV"
+      - name: Compile candidate and Android tests (no full regression)
+        run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run lifecycle native checks
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          avd-name: vela-d048-lifecycle-${{ matrix.profile }}
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/d048_process_death.sh "${{ matrix.profile }}"
+      - name: Upload diagnostics only
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: d048-lifecycle-${{ matrix.profile }}
+          path: qa-reports/${{ matrix.profile }}/process-death/
+          if-no-files-found: warn
+  baseline:
+    name: CI75 original native geometry (${{ matrix.profile }})
+    if: github.ref == 'refs/heads/recovery/version-c-from-b'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [default, compact]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+          cache-read-only: true
+      - name: Install Android SDK
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          if [[ -f "$SDK/platforms/android-36/android.jar" && -x "$SDK/build-tools/35.0.0/aapt2" ]]; then
+            echo 'Required Android SDK packages already installed.'
+          else
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            if [[ ! -x "$MANAGER" ]]; then
+              MANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+            fi
+            if [[ -z "$MANAGER" || ! -x "$MANAGER" ]]; then
+              echo '::error::Android SDK command-line tools not found'
+              exit 1
+            fi
+            "$MANAGER" --sdk_root="$SDK" 'platforms;android-36' 'build-tools;35.0.0'
+          fi
+          test -f "$SDK/platforms/android-36/android.jar"
+          test -x "$SDK/build-tools/35.0.0/aapt2"
+      - name: Build original CI75 with test-only capture
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=9147d0a662ac00e6d6b94d7843d54d625fbcd66d
+          git worktree add --detach .baseline-native-worktree "$base"
+          cp scripts/C03BaselineNativeAudit.kt .baseline-native-worktree/app/src/androidTest/java/com/velaelina/cards/
+          git -C .baseline-native-worktree diff --exit-code "$base" -- app/src/main app/build.gradle.kts
+          cd .baseline-native-worktree
+          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run baseline native checks
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          avd-name: vela-d048-baseline-${{ matrix.profile }}
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/d048_baseline_native.sh "${{ matrix.profile }}"
+      - name: Upload native evidence only
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: d048-baseline-${{ matrix.profile }}
+          path: qa-reports/${{ matrix.profile }}/baseline-visual/
+          if-no-files-found: warn

@@ -82,20 +82,34 @@ class M04DemoLifecycleTest {
             return listOf(a.attemptId.toString(),a.revision.toString(),a.lives.toString(),
                 a.stars.toString(),a.index.toString(),a.questions.toString(),
                 store.earnedTaskIds().sorted().joinToString(","),
-                store.introSeen(M04Mission,a.attemptId).toString())
+                store.introSeen(M04Mission,requireNotNull(a.attemptId)).toString())
         }
         try {
             if(phase=="local" || phase.startsWith("seed-")) {
                 val id=enter()
                 if(phase=="seed-complete") complete(id) else { advance(1550); assertPending(id) }
-                file.writeText((listOf(android.os.Process.myPid().toString())+snapshot()).joinToString("\n"))
-                if(phase=="local") assertEquals(file.readLines().drop(1),snapshot())
+                val before=snapshot()
+                if(phase=="local") {
+                    rule.activityRule.scenario.recreate()
+                    assertEquals(before,snapshot())
+                } else {
+                    val ready=java.io.File(context.filesDir,file.name+".tmp")
+                    ready.outputStream().use { out ->
+                        out.write((listOf(android.os.Process.myPid().toString())+before).joinToString("\n").toByteArray())
+                        out.fd.sync()
+                    }
+                    check(ready.renameTo(file))
+                    // The host must terminate this live instrumentation process.
+                    // A normal return/teardown is explicitly a failure.
+                    SystemClock.sleep(90000)
+                    fail("Host did not kill living M04 process")
+                }
             } else {
                 check(phase=="restore-pending" || phase=="restore-complete")
                 val expected=file.readLines()
                 assertNotEquals("OS process must change",expected.first().toInt(),android.os.Process.myPid())
                 assertEquals(expected.drop(1),snapshot())
-                val id=store.resumeAttempt(M04Mission).attemptId
+                val id=requireNotNull(store.resumeAttempt(M04Mission).attemptId)
                 rule.onNodeWithTag("home_play").performScrollTo().performClick()
                 val mission=rule.onNodeWithTag("mission_m04").performScrollTo().assertIsEnabled()
                 rule.mainClock.autoAdvance=false
