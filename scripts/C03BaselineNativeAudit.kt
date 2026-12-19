@@ -5,7 +5,6 @@ import android.graphics.Color
 import kotlin.math.abs
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
 import org.junit.Test
 import org.junit.Assert.*
@@ -49,16 +48,17 @@ class C03BaselineNativeAudit {
             rule.onNodeWithTag("m05_choice_0").assertExists()
             val placement=if(left)"l" else "r"
             rule.waitForIdle()
-            val bitmap=requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
-            val file=java.io.File(context.filesDir,"baseline-m05-$id-$placement.png")
-            try { file.outputStream().use { assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)) } }
-            finally { bitmap.recycle() }
             try {
             val (from,to)=pairs[n-1]
             val start=rule.onNodeWithText(labels[from],useUnmergedTree=true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             val target=rule.onNodeWithText(labels[to],useUnmergedTree=true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             val bottom=rule.onNodeWithText("Toca el dibujo correcto.",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot.top
             val root=rule.onRoot().captureToImage().asAndroidBitmap()
+            // The very same rendered native root bitmap is measured and saved.
+            // uiAutomation.takeScreenshot() could still show the previous screen
+            // after the semantics had updated (CI89 Default 01-l).
+            val file=java.io.File(context.filesDir,"baseline-m05-$id-$placement.png")
+            file.outputStream().use { assertTrue(root.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)) }
             // The frozen renderer has no arrow test tag. Crop the central
             // gap between the two native label positions and the choices.
             val cx=(start.center.x+target.center.x)/2

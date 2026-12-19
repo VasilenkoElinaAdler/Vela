@@ -279,7 +279,7 @@ class M06LessonTest {
             return listOf(requireNotNull(a.attemptId),a.revision.toString(),a.lives.toString(),
                 a.stars.toString(),a.index.toString(),a.questions.toString(),
                 a.progress.completed.sorted().joinToString(","),store().earnedTaskIds().sorted().joinToString(","),
-                store().score(mission).toString(),requireNotNull(a.m06).encode())
+                store().score(mission).toString(),a.progress.taskHadError.toString(),requireNotNull(a.m06).encode())
         }
         try {
             if(phase=="local" || phase.startsWith("seed-")) {
@@ -324,6 +324,7 @@ class M06LessonTest {
                 rule.onNodeWithTag("mission_m06").performScrollTo().assertIsEnabled().performClick()
                 assertEquals(2,state().m06!!.stage)
                 assertEquals(2,state().lives)
+                assertTrue(state().progress.taskHadError)
                 if(phase=="restore-pending") {
                     assertFalse(state().m06!!.observed)
                     assertLocked()
@@ -339,7 +340,8 @@ class M06LessonTest {
                 assertEquals(before.index+1,state().index)
                 assertEquals(before.stars,state().stars)
                 assertEquals(before.progress.completed+mission.taskId(q),state().progress.completed)
-                assertEquals(3,state().lives)
+                // The interrupted task had an error: correction adds neither a heart nor a star.
+                assertEquals(2,state().lives)
                 assertEquals(expected[8],store().earnedTaskIds().sorted().joinToString(","))
             }
         } finally { rule.mainClock.autoAdvance=true }
