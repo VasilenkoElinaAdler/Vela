@@ -43,19 +43,10 @@ printf '%s\n' "$evidence" > "$out/frame-evidence-exit.txt"
 if [[ "$rc" != 0 ]]; then exit "$rc"; fi
 if [[ "$pull" != 0 || "$evidence" != 0 ]]; then exit 1; fi
 
-# Separate instrumentation invocations with an actual OS force-stop between them.
-for state in pending complete; do
-    for phase in seed restore; do
-        if [[ "$phase" == restore ]]; then
-            timeout 15s adb shell am force-stop com.velaelina.cards.debug
-            if adb shell pidof com.velaelina.cards.debug | grep -q '[0-9]'; then exit 1; fi
-        fi
-        log="$out/process-death-$phase-$state.txt"
-        timeout 90s adb shell am instrument -w -r -e class 'com.velaelina.cards.M04DemoLifecycleTest#processDeathPersistence' -e velaDeathPhase "$phase-$state" com.velaelina.cards.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$log"
-        grep -F 'OK (1 test)' "$log"
-        if grep -E 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED' "$log"; then exit 1; fi
-    done
-done
 
-# Run original native baseline capture only after candidate and process-death evidence are saved.
+# Separate native lifecycle and B baseline evidence on the same profile.
+# C APK already survived the complete Gradle instrumentation run.
+bash scripts/d048_process_death.sh "$profile"
+sha256sum -c apk-sha256.txt
 bash scripts/c03_baseline_visual.sh "$profile"
+sha256sum -c apk-sha256.txt

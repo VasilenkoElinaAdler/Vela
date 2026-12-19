@@ -1,25 +1,29 @@
 #!/usr/bin/env bash
+# Final D1: original B test-only audit, on the same isolated profile after C.
 set -euo pipefail
+test "${GITHUB_ACTIONS:-}" = true
+test "$GITHUB_REF" = refs/heads/recovery/version-c-from-b
 profile="$1"
-out="$(pwd)/qa-reports/$profile/baseline-visual"
-mkdir -p "$out"
-base=9147d0a662ac00e6d6b94d7843d54d625fbcd66d
-work=$(mktemp -d)
-trap 'git worktree remove --force "$work" >/dev/null 2>&1 || true' EXIT
-git worktree add --detach "$work" "$base"
-test "$(git -C "$work" rev-parse HEAD)" = "$base"
-cp scripts/C03BaselineNativeAudit.kt "$work/app/src/androidTest/java/com/velaelina/cards/"
-# Only test source added to frozen baseline; production tree remains identical.
-git -C "$work" diff --exit-code "$base" -- app/src/main app/build.gradle.kts
-adb uninstall com.velaelina.cards.debug.test || true
-adb uninstall com.velaelina.cards.debug || true
-(cd "$work"; timeout 6m gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest)
-adb install "$work/app/build/outputs/apk/debug/app-debug.apk"
-adb install "$work/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
-timeout 120s adb shell am instrument -w -r -e class com.velaelina.cards.C03BaselineNativeAudit com.velaelina.cards.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
-grep -F 'OK (1 test)' "$out/instrumentation.txt"
-for id in 01 02 03 04 05 06 07 08; do
-  adb exec-out run-as com.velaelina.cards.debug cat "files/baseline-m05-$id.png" > "$out/baseline-m05-$id.png"
+out="qa-reports/$profile/baseline-visual"
+pkg=com.velaelina.cards.debug
+# Only this temporary runner's candidate is removed, after its evidence/hash is saved.
+adb uninstall "$pkg.test" || true
+adb uninstall "$pkg" || true
+bash scripts/d048_baseline_native.sh "$profile"
+for klass in D048BaselineM04Clock D048BaselineM06SingleStage; do
+    timeout 240s adb shell am instrument -w -r -e class "com.velaelina.cards.$klass" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/$klass.txt"
+    grep -F 'OK (1 test)' "$out/$klass.txt"
+    if grep -E 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED' "$out/$klass.txt"; then exit 1; fi
 done
-printf '%s\n' "$base" > "$out/base-sha.txt"
-(cd "$out"; sha256sum baseline-m05-*.png > SHA256SUMS.txt)
+for i in 0 1 2 3 4; do
+  for phase in first motion interactive; do
+    filename="baseline-m04-$i-$phase.png"
+    adb exec-out run-as "$pkg" cat "files/$filename" > "$out/$filename"
+  done
+  filename="baseline-m04-$i-trace.csv"
+  adb exec-out run-as "$pkg" cat "files/$filename" > "$out/$filename"
+done
+for filename in baseline-m04-audit.csv baseline-m06-audit.csv baseline-m06-first-question.png baseline-m06-next-question.png; do
+  adb exec-out run-as "$pkg" cat "files/$filename" > "$out/$filename"
+done
+(cd "$out"; sha256sum *.png *.csv > SHA256SUMS.txt)

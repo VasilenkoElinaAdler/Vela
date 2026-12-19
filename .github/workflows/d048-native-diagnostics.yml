@@ -2,6 +2,13 @@ name: D048 targeted native diagnostics
 on:
   push:
     branches: [recovery/version-c-from-b]
+    # The final D1 wiring commit must not launch these already-proven targeted jobs again.
+    paths:
+      - 'app/src/androidTest/java/com/velaelina/cards/M04DemoLifecycleTest.kt'
+      - 'app/src/androidTest/java/com/velaelina/cards/M06LessonTest.kt'
+      - 'scripts/C03BaselineNativeAudit.kt'
+      - 'scripts/d048_process_death.sh'
+      - 'scripts/d048_baseline_native.sh'
   workflow_dispatch:
 permissions:
   contents: read

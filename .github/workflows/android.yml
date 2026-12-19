@@ -1,12 +1,10 @@
 name: Android test APK
 on:
-  # D048 diagnostic pushes run d048-native-diagnostics.yml. Full recovery D1
-  # remains explicitly dispatchable after the targeted reports are inspected.
   workflow_dispatch:
   pull_request:
     branches: [development/version-b]
   push:
-    branches: [main, stabilization/0.3.6, integration/m01-m06, qa/vela-stability, development/version-b, qa/quality-control-039, development/localization-040, qa/vela-b-041]
+    branches: [main, stabilization/0.3.6, integration/m01-m06, qa/vela-stability, development/version-b, qa/quality-control-039, development/localization-040, qa/vela-b-041, recovery/version-c-from-b]
 permissions:
   contents: read
   actions: read
@@ -206,6 +204,17 @@ jobs:
           bash -n scripts/run_android_checks.sh
           bash -n scripts/run_qa_android_profile.sh
           python3 scripts/test_qa_android_profile.py
+      - name: Prepare frozen CI75 AndroidTest audit once
+        if: github.ref == 'refs/heads/recovery/version-c-from-b'
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=9147d0a662ac00e6d6b94d7843d54d625fbcd66d
+          git worktree add --detach .baseline-native-worktree "$base"
+          cp scripts/C03BaselineNativeAudit.kt scripts/D048BaselineC04C05.kt .baseline-native-worktree/app/src/androidTest/java/com/velaelina/cards/
+          git -C .baseline-native-worktree diff --exit-code "$base" -- app/src/main app/build.gradle.kts
+          cd .baseline-native-worktree
+          env -u ORG_GRADLE_PROJECT_velaQaVoiceLibrary -u VELA_QA_PROVENANCE_SHA256 gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Enable KVM for Android emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -339,6 +348,10 @@ jobs:
           result=review_state([c for page in pages for c in page],head)
           with open("qa-reports/recovery-review.json","w") as f: json.dump(result,f)
           PY
+      - name: Recovery D1 admission on exact candidate
+        id: recovery_d1
+        if: ${{ success() && github.ref == 'refs/heads/recovery/version-c-from-b' && steps.recovery_gate.outcome == 'success' && steps.recovery_review.outcome == 'success' }}
+        run: python3 scripts/recovery_d1_gate.py
       - name: Upload Android test reports
         if: always()
         uses: actions/upload-artifact@v6
@@ -401,7 +414,7 @@ jobs:
             echo "Do not uninstall an existing app, erase its data, or assume an in-place update works."
             echo "Seven missions / 43 training tasks. Regata is not active."
             if [[ "$GITHUB_REF" == 'refs/heads/recovery/version-c-from-b' ]]; then
-              cp qa-reports/recovery-checkpoint.json qa-reports/recovery-review.json qa-apk/
+              cp qa-reports/recovery-checkpoint.json qa-reports/recovery-review.json qa-reports/recovery-d1.json qa-apk/
               cp qa-reports/voice-library/qa_voice_provenance.json qa-apk/
               echo "Recovery C: temporary QA audio; not public release."
             fi

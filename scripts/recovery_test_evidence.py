@@ -127,15 +127,26 @@ def main():
         for label in ("unit-online","unit-offline"):
             qc.junit(Path("qa-reports")/label,set(plan["unit"])|unit,report,label)
         for profile in ("default","compact"):
-            qc.junit(Path("qa-reports")/profile/"xml",baseline|FRAME_ANDROID|android|{"com.velaelina.cards.M04WallClockTest.fiveAttemptsOnRealFrameClock","com.velaelina.cards.M04DemoLifecycleTest.processDeathPersistence"},report,profile)
+            qc.junit(Path("qa-reports")/profile/"xml",baseline|FRAME_ANDROID|android|{"com.velaelina.cards.M04WallClockTest.fiveAttemptsOnRealFrameClock","com.velaelina.cards.M04DemoLifecycleTest.processDeathPersistence","com.velaelina.cards.M06LessonTest.processDeathPersistence"},report,profile)
             try:
                 verify_frame_evidence(Path("qa-reports")/profile/"frame-evidence")
                 verify_m04_wallclock(Path("qa-reports")/profile/"frame-evidence")
-                for state in ("pending","complete"):
-                    for phase in ("seed","restore"):
-                        log=(Path("qa-reports")/profile/f"process-death-{phase}-{state}.txt").read_text()
-                        require("OK (1 test)" in log and not any(x in log for x in ("FAILURES!!!","INSTRUMENTATION_FAILED","INSTRUMENTATION_ABORTED")),"Missing real process death evidence "+phase+" "+state)
-            except (ValueError,OSError,StopIteration,KeyError,TypeError) as exc:
+                directory=Path("qa-reports")/profile/"process-death"
+                require((directory/"candidate-sha.txt").read_text().strip()==os.environ["GITHUB_SHA"],"Process death candidate mismatch")
+                expected=hashlib.sha256(Path("app/build/outputs/apk/debug/app-debug.apk").read_bytes()).hexdigest()
+                require((directory/"apk-sha256.txt").read_text().split()[0]==expected,"Process death APK mismatch")
+                for mission in ("m04","m06"):
+                    for state in ("pending","complete"):
+                        prefix=f"{mission}-{state}"
+                        trace=(directory/(prefix+"-pids.txt")).read_text()
+                        oracle=(directory/(prefix+"-oracle.txt")).read_text().splitlines()
+                        require(len(oracle)>=9 and oracle[0].isdigit(),"Missing durable seed")
+                        require("live_pid="+oracle[0]+"\n" in trace and "absent_after_force_stop=yes\n" in trace and "restore_pass=yes\n" in trace,"Missing live kill and restore "+prefix)
+                        seed=(directory/(prefix+"-seed.txt")).read_text()
+                        restore=(directory/(prefix+"-restore.txt")).read_text()
+                        require("OK (1 test)" not in seed,"Seed finished normally "+prefix)
+                        require("OK (1 test)" in restore and not any(x in restore for x in ("FAILURES!!!","INSTRUMENTATION_FAILED","INSTRUMENTATION_ABORTED")),"Missing real restore "+prefix)
+            except (ValueError,OSError,StopIteration,KeyError,TypeError,IndexError) as exc:
                 report.add("FRAME_EVIDENCE","C00",profile,"complete frame pairs",str(exc),"Inspect actual capture.")
         qc.artifact(Path("app/build/outputs/apk/debug/app-debug.apk"),Path("apk-sha256.txt"),report)
     try:
