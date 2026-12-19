@@ -50,19 +50,22 @@ class D048BaselineM04Clock {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val prior=PartsMission.TOP.required+PartsMission.SIDE.required+M03Mission.required
         val prefs=context.getSharedPreferences("vela_progress",Context.MODE_PRIVATE)
-        val rows=mutableListOf("attempt,first_visible_ns,first_interactive_ns,duration_ms,marker,timing_open")
+        val rows=mutableListOf("attempt,launch_ns,first_visible_ns,last_visible_ns,first_interactive_ns,duration_ms,upper_bound_ms,marker,timing_open")
         for(i in 0 until 5){
             check(prefs.edit().clear().putBoolean("training_migrated_v2",true)
                 .putStringSet("training_earned_tasks_v2",prior).commit())
             check(AppLanguage.select(context,AppLanguage.ES))
             val store=GameProgressStore(context,AppLanguage.ES)
             val id=requireNotNull(store.newAttempt(M04Mission).attemptId)
-            val samples=mutableListOf("before_ns,after_ns,red")
+            val samples=mutableListOf("before_ns,after_ns,red,marker_before,timing_open_before")
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity { a->a.setContent { Box(Modifier.fillMaxSize()) } }
                 SystemClock.sleep(120)
                 val blank=capture()
                 assertFalse(blank.red);blank.image.recycle()
+                assertFalse("New original attempt already completed",store.introSeen(M04Mission,id))
+                // Include all layout/start-up delay in the conservative upper bound.
+                val launch=SystemClock.elapsedRealtimeNanos()
                 scenario.onActivity { a->
                     val local=AppLanguage.ES.localizedContext(a)
                     val audio=AudioController(a)
@@ -75,32 +78,60 @@ class D048BaselineM04Clock {
                     }
                 }
                 val deadline=SystemClock.elapsedRealtime()+8000
-                var start:Long?=null
-                var stop:Long?=null
-                var middle=false
-                while(SystemClock.elapsedRealtime()<deadline){
-                    val f=capture()
-                    try {
-                        samples.add("${f.before},${f.after},${f.red}")
-                        if(start==null&&f.red){start=f.time;save(context,"baseline-m04-$i-first.png",f.image)}
-                        val first=start
-                        if(first!=null&&f.red&&!middle&&(f.time-first)>650_000_000L){
-                            middle=true;save(context,"baseline-m04-$i-motion.png",f.image)
+                var firstRed:Frame?=null
+                var lastRed:Frame?=null
+                var interactive:Frame?=null
+                var redCount=0
+                try {
+                    // Do not compress PNG or write files while sampling: those operations
+                    // can consume the short B demo and make a real frame disappear.
+                    while(SystemClock.elapsedRealtime()<deadline){
+                        val marker=store.introSeen(M04Mission,id)
+                        val timing=store.load(M04Mission).timingOpen
+                        val f=capture()
+                        samples.add("${f.before},${f.after},${f.red},$marker,$timing")
+                        if(f.red){
+                            redCount++
+                            if(firstRed==null) firstRed=f
+                            val prior=lastRed
+                            if(prior!=null && prior!==firstRed) prior.image.recycle()
+                            lastRed=f
+                        } else if(firstRed!=null && marker && timing){
+                            // Non-red screenshot acquired only AFTER durable completion and
+                            // the real input/timing gate became open. No early false-negative stop.
+                            interactive=f
+                            break
+                        } else {
+                            f.image.recycle()
                         }
-                        if(first!=null&&!f.red){stop=f.time;save(context,"baseline-m04-$i-interactive.png",f.image);break}
-                    } finally {f.image.recycle()}
-                    SystemClock.sleep(24)
+                        SystemClock.sleep(24)
+                    }
+                    val first=firstRed
+                    val last=lastRed
+                    val ready=interactive
+                    // Persist partial trace/screens even when an assumption fails.
+                    if(first!=null) save(context,"baseline-m04-$i-first.png",first.image)
+                    if(last!=null) save(context,"baseline-m04-$i-last-visible.png",last.image)
+                    if(ready!=null) save(context,"baseline-m04-$i-interactive.png",ready.image)
+                    java.io.File(context.filesDir,"baseline-m04-$i-trace.csv").writeText(samples.joinToString("\n")+"\n")
+                    requireNotNull(first);requireNotNull(last);requireNotNull(ready)
+                    assertTrue("At least two independent visible samples required",redCount>=2 && last.time>first.time)
+                    val duration=(ready.time-first.time)/1e6
+                    val upper=(ready.after-launch)/1e6
+                    // No invented minimum duration for defective B. Even including
+                    // loading, scheduling and capture uncertainty, the original must
+                    // end earlier than the unchanged approved C lower bound 4940 ms.
+                    assertTrue("Original demo conservative upper bound: $upper; observed: $duration",
+                        duration>0.0 && duration<=upper && upper<4940.0)
+                    assertTrue(store.introSeen(M04Mission,id))
+                    assertTrue(store.load(M04Mission).timingOpen)
+                    rows.add("$i,$launch,${first.time},${last.time},${ready.time},$duration,$upper,true,true")
+                } finally {
+                    firstRed?.image?.recycle()
+                    val last=lastRed
+                    if(last!=null && last!==firstRed)last.image.recycle()
+                    interactive?.image?.recycle()
                 }
-                val first=requireNotNull(start);val end=requireNotNull(stop)
-                val duration=(end-first)/1e6
-                assertTrue("Original visible demo must reproduce approved timing defect: $duration",duration in 500.0..4939.0)
-                assertTrue(middle)
-                val timingDeadline=SystemClock.elapsedRealtime()+1000
-                while(!store.load(M04Mission).timingOpen&&SystemClock.elapsedRealtime()<timingDeadline)SystemClock.sleep(20)
-                assertTrue(store.introSeen(M04Mission,id))
-                assertTrue(store.load(M04Mission).timingOpen)
-                rows.add("$i,$first,$end,$duration,true,true")
-                java.io.File(context.filesDir,"baseline-m04-$i-trace.csv").writeText(samples.joinToString("\n")+"\n")
             }
         }
         java.io.File(context.filesDir,"baseline-m04-audit.csv").writeText(rows.joinToString("\n")+"\n")

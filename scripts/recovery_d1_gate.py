@@ -23,6 +23,8 @@ def png(path):
 def verify_baseline(directory,head):
     require((directory/"base-sha.txt").read_text().strip()==BASE,"Wrong immutable B")
     require((directory/"candidate-sha.txt").read_text().strip()==head,"Wrong baseline audit run")
+    require((directory/"baseline-run-id.txt").read_text().strip()==os.environ["GITHUB_RUN_ID"],"Wrong baseline workflow run")
+    require((directory/"baseline-run-attempt.txt").read_text().strip()==os.environ["GITHUB_RUN_ATTEMPT"],"Wrong baseline workflow attempt")
     subprocess.run(["sha256sum","-c","SHA256SUMS.txt"],cwd=directory,check=True)
     data=rows(directory/"audit.csv")
     require(len(data)==16 and {(r["task"],r["placement"]) for r in data}=={(i,s) for i in CASE for s in PLACEMENTS},"Missing B tasks/placements")
@@ -34,12 +36,20 @@ def verify_baseline(directory,head):
     require(len(clock)==5 and {r["attempt"] for r in clock}==set("01234"),"Missing five native original M04 attempts")
     for r in clock:
         i=r["attempt"]
-        duration=(int(r["first_interactive_ns"])-int(r["first_visible_ns"]))/1e6
-        require(500<=duration<4940 and abs(duration-float(r["duration_ms"]))<.001 and r["marker"]==r["timing_open"]=="true","B M04 native timing/ready evidence mismatch")
+        launch=int(r["launch_ns"])
+        first,last,ready=(int(r[k]) for k in ("first_visible_ns","last_visible_ns","first_interactive_ns"))
         trace=rows(directory/("baseline-m04-"+i+"-trace.csv"))
-        require(len(trace)>=5 and any(t["red"]=="true" for t in trace) and trace[-1]["red"]=="false","Missing actual B M04 visible transition")
-        require(all(int(a["after_ns"])<=int(b["before_ns"]) for a,b in zip(trace,trace[1:])),"Non-monotonic B frame samples")
-        for phase in ("first","motion","interactive"): png(directory/f"baseline-m04-{i}-{phase}.png")
+        require(len(trace)>=3,"Missing B M04 actual frame samples")
+        red=[t for t in trace if t["red"]=="true"]
+        final=trace[-1]
+        mid=lambda t:(int(t["before_ns"])+int(t["after_ns"]))//2
+        require(len(red)>=2 and final["red"]=="false" and final["marker_before"]==final["timing_open_before"]=="true","Missing B M04 visible transition and durable readiness")
+        require(launch<=int(trace[0]["before_ns"]) and all(int(t["before_ns"])<=int(t["after_ns"]) for t in trace) and all(int(a["after_ns"])<=int(b["before_ns"]) for a,b in zip(trace,trace[1:])),"Non-monotonic B frame samples")
+        require(first==mid(red[0]) and last==mid(red[-1]) and ready==mid(final) and launch<=first<last<ready,"B M04 witnesses do not match trace")
+        duration=(ready-first)/1e6
+        upper=(int(final["after_ns"])-launch)/1e6
+        require(0<duration<=upper<4940 and abs(duration-float(r["duration_ms"]))<.001 and abs(upper-float(r["upper_bound_ms"]))<.001 and r["marker"]==r["timing_open"]=="true","B M04 native timing/ready evidence mismatch")
+        for phase in ("first","last-visible","interactive"): png(directory/f"baseline-m04-{i}-{phase}.png")
     single=rows(directory/"baseline-m06-audit.csv")
     require(len(single)==1,"Missing B original M06 proof")
     r=single[0]

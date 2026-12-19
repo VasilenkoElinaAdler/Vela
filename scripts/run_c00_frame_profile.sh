@@ -44,9 +44,8 @@ if [[ "$rc" != 0 ]]; then exit "$rc"; fi
 if [[ "$pull" != 0 || "$evidence" != 0 ]]; then exit 1; fi
 
 
-# Separate native lifecycle and B baseline evidence on the same profile.
+# Separate candidate native lifecycle evidence on the same profile.
+# Frozen B evidence is collected in independent fresh preflight jobs.
 # C APK already survived the complete Gradle instrumentation run.
 bash scripts/d048_process_death.sh "$profile"
-sha256sum -c apk-sha256.txt
-bash scripts/c03_baseline_visual.sh "$profile"
 sha256sum -c apk-sha256.txt
