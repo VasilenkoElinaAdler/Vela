@@ -1,0 +1,15 @@
+{
+  "unit_tests": [
+    "com.velaelina.cards.C02ScoreProjectionTest.independentTotalsAndUnreadableLocale"
+  ],
+  "android_tests": [
+    "com.velaelina.cards.C02HomeScoreTest.homeScoreUsesAllFourLocalesWithoutNewWrites",
+    "com.velaelina.cards.C02HomeScoreTest.scoreChangesAndLocaleIsolation",
+    "com.velaelina.cards.C02HomeScoreTest.homeAndResultActionsFitAllLocales",
+    "com.velaelina.cards.C02CatalogueTest.sevenApprovedIconsAndOnlyButtonsNavigate",
+    "com.velaelina.cards.C02CatalogueTest.allRoutesAndLockedPrerequisitesAcrossLocales",
+    "com.velaelina.cards.C02CatalogueTest.activeWonLostMasteredAndLegacyStates",
+    "com.velaelina.cards.C02CatalogueTest.restartCancelAndRecoveryPreserveHistory",
+    "com.velaelina.cards.C02CatalogueTest.approvedIconBytesAndActionBounds"
+  ]
+}

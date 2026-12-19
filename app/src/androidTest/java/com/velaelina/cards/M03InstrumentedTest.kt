@@ -3,6 +3,7 @@ package com.velaelina.cards
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -124,7 +125,7 @@ class M03InstrumentedTest {
         voice.assertIsDisplayed().assertIsNotEnabled()
         assertEquals(voiceBounds, voice.getUnclippedBoundsInRoot())
         rule.onNodeWithText("← Inicio").performClick()
-        rule.onNodeWithText("Estrellas actuales: 20").assertExists()
+        rule.onNodeWithTag("home_global_score").performScrollTo().assertTextEquals("★ 20/172").assertIsDisplayed()
     }
 
     @Test

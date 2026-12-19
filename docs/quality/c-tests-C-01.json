@@ -1,0 +1,14 @@
+{
+  "unit_tests": [
+    "com.velaelina.cards.C01ChromeOracleTest.missionIdentityAndTaskCounts",
+    "com.velaelina.cards.C01ChromeOracleTest.fieldAspectsAndContainedRect"
+  ],
+  "android_tests": [
+    "com.velaelina.cards.MissionChromeUiTest.activeMissionTitleAndRealAccessibleScoreInAllLocales",
+    "com.velaelina.cards.MissionChromeUiTest.actualOuterInnerFramesAndCorners",
+    "com.velaelina.cards.MissionChromeUiTest.fullTitleBoundsAcrossProfilesAndFontScales",
+    "com.velaelina.cards.MissionChromeUiTest.realTouchTargetsAndNavigationRemainUnchanged",
+    "com.velaelina.cards.MissionChromeUiTest.scoreFeedbackResultAndRecoveryStates",
+    "com.velaelina.cards.MissionChromeUiTest.m01OriginalOutsideMaskAndAssetGeometry"
+  ]
+}

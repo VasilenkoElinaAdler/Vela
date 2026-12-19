@@ -151,7 +151,7 @@ internal fun TackChangeScreen(
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
         verticalArrangement=Arrangement.spacedBy(7.dp)) {
-        MissionHeader(onHome,onMissions,progress,taskCount=4)
+        MissionHeader(onHome,onMissions,progress,taskCount=4,mission=MissionRegistry.find("m06"))
         TackChangeField(exercise,null,feedback,progress.exhausted||progress.stars>0,
             onAnswer={correct,x,y->
                 val next=GameRules.answer(progress,task,correct,required,awardOnCompletion=false)
@@ -159,7 +159,7 @@ internal fun TackChangeScreen(
                     progress=next;feedback=TrainingFeedback(correct,x,y)
                     audio.playEffect(AudioEvents.feedback(correct,null))
                 }
-            },modifier=Modifier.weight(1f).padding(8.dp))
+            },modifier=Modifier.weight(1f).missionOuterFrame().padding(8.dp))
         if(progress.exhausted)VelaFitText(stringResource(R.string.parts_no_lives),color=VelaPalette.Gold)
     }
 }

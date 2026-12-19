@@ -38,10 +38,11 @@ internal fun MissionHeader(
     taskCount: Int = 0,
     onListen: (() -> Unit)? = null,
     pulseListen: Boolean = false,
+    mission: TrainingMission<*>? = null,
 ) {
     Column(Modifier.fillMaxWidth().testTag("mission_header"), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         MissionNavigation(onHome, onMissions, showVoice = true, onListen = onListen, pulseListen = pulseListen)
-        if (progress != null) ProgressHeader(progress, taskCount)
+        if (progress != null) ProgressHeader(progress, taskCount, mission)
     }
 }
 

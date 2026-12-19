@@ -98,26 +98,29 @@ def dictionary(root, r):
         r.add("DICT_READ","QC-05/QC-08",p,"approved canonical dictionary",str(e),"Supply approved inventory, not fixtures.","BLOCKED")
         return None
 
-# Decision 040 explicitly classifies these seven entries as reference-only.
-# Do not accept arbitrary rows or layouts as exceptions to exact wording.
-REFERENCE_ONLY = frozenset(("label_current_stars","label_mission_stars","label_active_time",
-    "label_prerequisite_example","label_lives","label_attempt_stars","label_boat"))
-ALIASES = {"title":"app_name","regata_locked":"regata","mission_failed":"parts_no_lives",
-    "finish":"mission_view_result","retry":"parts_practice",
-    "progress_attempt_stars":"progress_tasks","parts_title":"mission_top_title"}
-LAYOUTS = frozenset(("mission_restart_confirm","save_error","parts_asset_error",
-    "mission_prerequisite","m05_title","m06_title","m06_question"))
-
 def decoded_resource(text):
     return (text or "").replace(r"\n","\n").replace(r"\'","'").replace(r'\"','"')
 
-def resources(root, rows, r):
+def resources(root, rows, r, *, localization=None):
     if rows is None: return
+    fixture_localization=localization is not None
+    if localization is None:
+        try:
+            import audio_inventory as ai
+            data,pb,_,_,_=ai.registered_inputs(root)
+            approved, _=ai.parse_dictionary(data,ai.strict_json(pb)['dictionary_sha256'])
+            if rows!=approved: raise ValueError('Dictionary rows differ from registered input')
+            localization=ai.strict_json(pb)['localization']
+            ai.validate_xml(approved,ai.strict_json(pb),ai.actual_xml(root))
+        except (OSError,ValueError,TypeError,KeyError,AttributeError,ET.ParseError) as e:
+            r.add('RESOURCE_REGISTRATION','LG-T01/QC-08',root,'approved exact localization',str(e),'Register approved data and restore exact XML.')
+            return
+    reference_only=set(localization['reference_only']);aliases=localization['aliases'];layouts=localization['layouts']
     expected={}
     for k,v in rows.items():
-        if v["kind"]!="text": continue
+        if fixture_localization and v["kind"]!="text": continue
         reference=v.get("runtime_use","").startswith("reference_only")
-        if reference and k in REFERENCE_ONLY and v.get("visibility")=="reference":
+        if reference and k in reference_only and v.get("visibility")=="reference":
             continue
         if reference:
             r.add("RESOURCE_REFERENCE","LG-T01/QC-08",k,"approved reference-only ID and visibility",v.get("runtime_use"),"Reconcile dictionary classification.")
@@ -141,12 +144,10 @@ def resources(root, rows, r):
         values={k:row[lang] for k,row in expected.items()}
         # Aliases/layouts are allowed only for explicitly approved canonical keys.
         # The Decision 040 parity step independently requires the complete runtime set.
-        for alias,key in ALIASES.items():
-            if key in values and alias in actual:
-                values[alias]=values[key]
-        if "m04_steer_move" in values and "m04_steer_target" in values and "m04_steer_prompt" in actual:
-            values["m04_steer_prompt"]=values["m04_steer_move"]+"\n"+values["m04_steer_target"]
-        layout_keys={"layout_"+k:k for k in LAYOUTS if k in values and "layout_"+k in actual}
+        for alias,parts in aliases.items():
+            if parts and all(key in values for key in parts) and alias in actual:
+                values[alias]="\n".join(values[key] for key in parts)
+        layout_keys={alias:k for alias,k in layouts.items() if k in values and alias in actual}
         for alias,key in layout_keys.items(): values[alias]=values[key]
         for k,value in values.items():
             val=actual.get(k)
@@ -168,7 +169,8 @@ def resources(root, rows, r):
 def audio(root, rows, r):
     p=root/AUDIO/"audio_manifest.json"
     try:
-        m=load_json(p); active=m["active_languages"]; voices=m["voices"]; clips=m["clips"]; events=m["events"]
+        m=load_json(p)
+        active=m["active_languages"]; voices=m["voices"]; clips=m["clips"]; events=m["events"]
         if not isinstance(active,list) or sorted(active)!=sorted(LANGS):
             r.add("AUDIO_LOCALES","LG-07",p,list(LANGS),active,"Do not activate incomplete locales.","BLOCKED")
         wanted={x["voice_id"] for x in rows.values() if x["voice_id"]} if rows is not None else set()
@@ -196,12 +198,29 @@ def audio(root, rows, r):
                 r.add("AUDIO_RIGHTS","AUD07/QC-10",k,"verified rights",c.get("license",{}).get("status"),"Provide rights evidence; separately authorized QA exception requires trusted adapter.","BLOCKED")
             src=c.get("source",{})
             if "file" not in src:
-                r.add("AUDIO_SOURCE","QC-05",k,"file-based source",src,"Review legacy archive through existing validator.","BLOCKED"); continue
+                from prepare_audio_assets import read_clip
+                try: read_clip(c,k,root/AUDIO,root/'app/src/main/assets')
+                except (OSError,ValueError,KeyError) as e:
+                    r.add("AUDIO_HASH","AUD07/QC-14",k,src.get("sha256"),str(e),"Restore intended bytes.")
+                continue
             f=(root/AUDIO/src["file"]).resolve()
             if (root/AUDIO).resolve() not in f.parents or not f.is_file() or sha(f)!=src.get("sha256"):
                 r.add("AUDIO_HASH","AUD07/QC-14",k,src.get("sha256"),"missing, unsafe or changed","Restore intended bytes.")
     except (OSError,ValueError,TypeError,KeyError,AttributeError) as e:
         r.add("AUDIO_READ","QC-05",p,"valid manifest",str(e),"Repair manifest.","BLOCKED")
+
+def registered_audio(root,r):
+    p=root/AUDIO/"audio_manifest.json"
+    try:
+        import audio_inventory as ai
+        m=ai.strict_json(p.read_bytes())
+        preview=ai.registered_plan(root,m,'preview')
+        ai.build(preview,m,root/AUDIO,root/'app/src/main/assets')
+        release=ai.registered_plan(root,m,'release')
+        ai.build(release,m,root/AUDIO,root/'app/src/main/assets')
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,ET.ParseError) as e:
+        r.add('AUDIO_REGISTRATION','LG-T04/AUD07/QC-10',p,'registered release inventory and exact original bytes',str(e),'Restore approved inventory and provide rights evidence.','BLOCKED')
+
 
 def junit(directory, expected, r, label):
     seen=set()
@@ -309,7 +328,7 @@ def main(argv=None):
     a=p.parse_args(argv); root=a.root.resolve(); r=Report()
     audit(root,r)
     if a.mode!="audit":
-        rows=dictionary(root,r);resources(root,rows,r);audio(root,rows,r)
+        rows=dictionary(root,r);resources(root,rows,r);audio(root,rows,r);registered_audio(root,r)
     sections={"localization":r.status}
     evidence={}
     if a.mode=="ci":
