@@ -60,6 +60,25 @@ class ReleaseFixJourneyUiTest {
             assertTrue(mission.storageKey,result.won)
             assertEquals(mission.required.size,result.stars)
             assertEquals(mission.required.size,store.score(mission))
+            // Diagnostic branch only: preserve the 3500 ms CI92 checkpoint,
+            // then measure the bounded additional wait without changing the app.
+            if (mission.storageKey == "m06") {
+                fun terminalPresent() = rule.onAllNodesWithTag("terminal_missions").fetchSemanticsNodes().isNotEmpty()
+                val atCheckpoint = terminalPresent()
+                val started = rule.mainClock.currentTime
+                rule.mainClock.autoAdvance = false
+                try {
+                    while (!terminalPresent() && rule.mainClock.currentTime - started < 10000L) {
+                        rule.mainClock.advanceTimeBy(250L)
+                        rule.waitForIdle()
+                    }
+                    val appeared = terminalPresent()
+                    android.util.Log.i("VelaD049Terminal",
+                        "locale=${language.tag} won=${result.won} stars=${result.stars} checkpoint3500=$atCheckpoint extraVirtualMs=${rule.mainClock.currentTime-started} terminal=$appeared")
+                    assertTrue("M06 result saved but terminal absent after bounded wait (${language.tag})", appeared)
+                } finally { rule.mainClock.autoAdvance = true }
+                node("terminal_missions").performScrollTo().assertIsDisplayed()
+            }
             node("terminal_missions").assertExists()
             val bmp=requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
             try { C00PixelEvidence.record(rule.activity,"rf-${language.tag}-result-${mission.storageKey}",bmp,
