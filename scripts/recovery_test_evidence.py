@@ -124,6 +124,10 @@ def main():
             require(set(marker["unit_tests"])==set(expected["unit_tests"]) and set(marker["android_tests"])==set(expected["android_tests"]), "Incomplete mandatory test plan "+package)
             unit.update(marker["unit_tests"])
             android.update(marker["android_tests"])
+        unit.update({"com.velaelina.cards.PartsLessonTest.releaseFixRudderToleranceDoesNotStealVisibleStern",
+                     "com.velaelina.cards.M06AttemptStateTest.releaseFixCancelledViewingAndFreshTaskMarker"})
+        android.add("com.velaelina.cards.ReleaseFixLayoutUiTest.primaryMatrix")
+        android.update("com.velaelina.cards.ReleaseFixJourneyUiTest."+lang+"_all43" for lang in ("ES","EN","FR","RU"))
         for label in ("unit-online","unit-offline"):
             qc.junit(Path("qa-reports")/label,set(plan["unit"])|unit,report,label)
         for profile in ("default","compact"):
@@ -169,6 +173,8 @@ def main():
             require("Release blocked" in str(exc),"Unexpected release check failure")
         else:
             raise ValueError("QA overlay accepted by release gate")
+        from release_fix_matrix_gate import verify as verify_release_fix_matrix
+        verify_release_fix_matrix()
         audio_oracle_evidence(root)
         release_report(qc.load_json(root/"qa-reports/quality-gate.json"),head,run,attempt)
     except (OSError,ValueError,TypeError,KeyError,AttributeError,subprocess.CalledProcessError) as exc:

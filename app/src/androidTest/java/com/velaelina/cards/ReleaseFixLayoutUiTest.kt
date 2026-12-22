@@ -1,0 +1,142 @@
+package com.velaelina.cards
+
+import android.content.Context
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import kotlin.math.abs
+
+/** Decision 049: actual MainActivity screens; no alternate layout or engine. */
+class ReleaseFixLayoutUiTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    private val context get() = rule.activity.applicationContext
+    @After fun reset() {
+        rule.mainClock.autoAdvance = true
+        check(AppLanguage.select(context, AppLanguage.ES))
+    }
+    private fun seed(language: AppLanguage) {
+        rule.runOnIdle {
+            check(context.getSharedPreferences("vela_progress", Context.MODE_PRIVATE).edit().clear()
+                .putBoolean("training_migrated_v2",true)
+                .putStringSet("training_earned_tasks_v2", MissionRegistry.taskIds).commit())
+            check(AppLanguage.select(context,language))
+        }
+        rule.activityRule.scenario.recreate()
+    }
+    private fun node(tag:String) = rule.onNodeWithTag(tag)
+    private fun displayed(tag:String): SemanticsNode {
+        val n=node(tag).assertIsDisplayed().fetchSemanticsNode()
+        assertTrue("$tag clipped horizontally: "+n.boundsInRoot, abs(n.boundsInRoot.width-n.size.width)<=2)
+        assertTrue("$tag clipped vertically: "+n.boundsInRoot, abs(n.boundsInRoot.height-n.size.height)<=2)
+        return n
+    }
+    private fun textFits() {
+        val measured=rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaTextFits),useUnmergedTree=true).fetchSemanticsNodes()
+        assertTrue(measured.isNotEmpty())
+        measured.forEach { assertTrue("Text overflow or broken word: "+it.config,it.config[VelaTextFits]) }
+    }
+    private fun capture(lang:AppLanguage, state:String, nodes:Map<String,SemanticsNode> = emptyMap()) {
+        rule.waitForIdle()
+        val bmp=requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+        try { C00PixelEvidence.record(rule.activity,"rf-${lang.tag}-$state",bmp,nodes) } finally { bmp.recycle() }
+    }
+    private fun open(key:String) {
+        node("home_play").performScrollTo().performClick()
+        node("mission_$key").performScrollTo().assertIsEnabled().performClick()
+        node("mission_header").assertExists()
+    }
+    @Test fun primaryMatrix() {
+        val tags=mapOf("top" to "parts_field","side" to "parts_field","courses" to "m03_field",
+            "m04" to "m04_steering_field","m05" to "m05_choice_0","m06" to "m06_trajectory_field","m07" to "m07_field")
+        val labels=mapOf(AppLanguage.ES to listOf("Ver maniobra","Detener maniobra","Repetir maniobra"),
+            AppLanguage.EN to listOf("Watch manoeuvre","Stop manoeuvre","Replay manoeuvre"),
+            AppLanguage.FR to listOf("Voir la manœuvre","Arrêter la manœuvre","Revoir la manœuvre"),
+            AppLanguage.RU to listOf("Смотреть манёвр","Остановить манёвр","Повторить манёвр"))
+        for(lang in AppLanguage.entries) {
+            seed(lang)
+            node("home_play").performScrollTo()
+            textFits()
+            capture(lang,"home")
+            node("home_regata").performScrollTo().assertIsNotEnabled()
+            val block=node("home_regata_block").fetchSemanticsNode()
+            val play=node("home_play").fetchSemanticsNode()
+            val audio=node("audio_settings").fetchSemanticsNode()
+            assertEquals(play.size.width,block.size.width)
+            assertEquals(play.size.width,audio.size.width)
+            assertTrue(play.positionInRoot.y<audio.positionInRoot.y && audio.positionInRoot.y<block.positionInRoot.y)
+            capture(lang,"home-regata",mapOf("play" to play,"settings" to audio,"regata" to block))
+            node("audio_settings").performScrollTo().performClick()
+            node("audio_voice").assertIsDisplayed(); node("audio_effects").assertIsDisplayed()
+            capture(lang,"settings")
+            rule.onNodeWithText(lang.localizedContext(context).getString(R.string.audio_close)).performClick()
+            node("home_play").performScrollTo().performClick()
+            capture(lang,"catalogue")
+            node("mission_top").performScrollTo().performClick()
+            for((key,tag) in tags) {
+                if(key!="top") open(key)
+                node("mission_header").assertExists()
+                node(tag).assertExists()
+                textFits()
+                val nodes=linkedMapOf("header" to node("mission_header").fetchSemanticsNode(),"field" to node(tag).fetchSemanticsNode())
+                if (key=="m06") {
+                    val upper=displayed("m06_play")
+                    val choices=WindCrossing.entries.map{displayed("m06_choice_"+it.name.lowercase())}
+                    assertEquals(choices[0].size.width,choices[1].size.width)
+                    assertEquals(choices[0].size.height,choices[1].size.height)
+                    val left=choices.minBy{it.positionInRoot.x}; val right=choices.maxBy{it.positionInRoot.x}
+                    assertTrue(abs(upper.positionInRoot.x-left.positionInRoot.x)<=2)
+                    assertTrue(abs(upper.positionInRoot.x+upper.size.width-right.positionInRoot.x-right.size.width)<=2)
+                    displayed("m06_trajectory_field")
+                    nodes["play"]=upper; nodes["left"]=left; nodes["right"]=right
+                    val expected=labels.getValue(lang)
+                    val mission=MissionRegistry.find("m06") as M06Mission
+                    val store=GameProgressStore(context,lang)
+                    val before=store.resumeAttempt(mission)
+                    node("m06_play").assertTextEquals(expected[0])
+                    capture(lang,"m06",nodes)
+                    rule.mainClock.autoAdvance=false
+                    try {
+                        node("m06_play").performClick()
+                        rule.mainClock.advanceTimeBy(300)
+                        node("m06_play").assertTextEquals(expected[1])
+                        WindCrossing.entries.forEach{node("m06_choice_"+it.name.lowercase()).assertIsNotEnabled()}
+                        capture(lang,"m06-stop")
+                        node("m06_play").performClick()
+                        rule.mainClock.advanceTimeBy(300)
+                        node("m06_play").assertTextEquals(expected[2])
+                        val after=store.resumeAttempt(mission)
+                        assertEquals(before.attemptId,after.attemptId)
+                        assertEquals(before.revision,after.revision)
+                        assertEquals(before.index,after.index)
+                        assertEquals(before.lives,after.lives)
+                        assertEquals(before.progress.stars,after.progress.stars)
+                        assertFalse(after.m06!!.viewing)
+                        assertFalse(after.m06!!.observed)
+                        WindCrossing.entries.forEach{node("m06_choice_"+it.name.lowercase()).assertIsNotEnabled()}
+                        capture(lang,"m06-replay")
+                    } finally {rule.mainClock.autoAdvance=true}
+                } else {
+                    if(key=="m07") {
+                        val buttons=SailSetting.entries.mapNotNull{
+                            val choice="m07_choice_"+it.name.lowercase()
+                            if(rule.onAllNodesWithTag(choice).fetchSemanticsNodes().isNotEmpty()) displayed(choice) else null
+                        }
+                        assertEquals(2,buttons.size)
+                        assertEquals(buttons[0].size.width,buttons[1].size.width)
+                        assertEquals(buttons[0].size.height,buttons[1].size.height)
+                        displayed("m07_field")
+                        nodes["choice-0"]=buttons[0];nodes["choice-1"]=buttons[1]
+                    }
+                    val name=when(key){"top"->"m01";"side"->"m02";"courses"->"m03";else->key}
+                    capture(lang,name,nodes)
+                }
+                node("mission_home").performClick()
+            }
+        }
+    }
+}

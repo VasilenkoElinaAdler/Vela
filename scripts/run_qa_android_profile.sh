@@ -78,5 +78,5 @@ rm -rf app/build/reports/androidTests/connected app/build/outputs/androidTest-re
 profile_timeout=8m
 # Recovery adds the full C01-C05 suite and real-clock M04 traces to CI75.
 # Retain a bounded failure deadline; allow the larger mandatory suite to finish.
-if [[ "${GITHUB_REF:-}" == "refs/heads/recovery/version-c-from-b" ]]; then profile_timeout=12m; fi
+if [[ "${GITHUB_REF:-}" == "refs/heads/recovery/version-c-from-b" ]]; then profile_timeout=30m; fi
 timeout --signal=TERM --kill-after=20s "$profile_timeout" gradle --no-daemon :app:connectedDebugAndroidTest --rerun

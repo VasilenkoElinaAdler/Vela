@@ -70,7 +70,8 @@ def main():
     apk=Path("app/build/outputs/apk/debug/app-debug.apk")
     digest=sha(apk)
     require(Path("apk-sha256.txt").read_text().split()[0]==digest,"Tested APK bytes changed")
-    result={}
+    from release_fix_matrix_gate import verify as verify_release_fix_matrix
+    result={"d049":verify_release_fix_matrix()}
     for profile in ("default","compact"):
         directory=root/profile
         result[profile]=verify_baseline(directory/"baseline-visual",head)
@@ -87,7 +88,7 @@ def main():
     # preceding checkpoint. Production release remains separately blocked.
     data={"status":"PASS","candidate_sha":head,"run_id":os.environ["GITHUB_RUN_ID"],
           "run_attempt":os.environ["GITHUB_RUN_ATTEMPT"],"apk_sha256":digest,"profiles":result,
-          "authorization":"D048 QA only; not release, D2 or D3"}
+          "authorization":"D049 technical evidence only; QA delivery not authorized; not release, D2 or D3"}
     (root/"recovery-d1.json").write_text(json.dumps(data,indent=2)+"\n")
     print(json.dumps(data,indent=2))
 if __name__=="__main__":
