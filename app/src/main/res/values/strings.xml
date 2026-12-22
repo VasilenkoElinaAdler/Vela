@@ -37,6 +37,7 @@
     <string name="m06_question">¿Trasluchada o virada?</string>
     <string name="m06_play">Ver maniobra</string>
     <string name="m06_replay">Repetir maniobra</string>
+    <string name="m06_stop">Detener maniobra</string>
     <string name="m06_tack">VIRADA</string>
     <string name="m06_gybe">TRASLUCHADA</string>
     <string name="m07_question">¿Cómo está la vela?</string>

@@ -37,6 +37,7 @@
     <string name="m06_question">Empannage ou virement ?</string>
     <string name="m06_play">Voir la manœuvre</string>
     <string name="m06_replay">Revoir la manœuvre</string>
+    <string name="m06_stop">Arrêter la manœuvre</string>
     <string name="m06_tack">VIREMENT</string>
     <string name="m06_gybe">EMPANNAGE</string>
     <string name="m07_question">Comment est réglée la voile ?</string>

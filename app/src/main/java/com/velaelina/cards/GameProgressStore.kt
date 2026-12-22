@@ -366,7 +366,7 @@ internal class GameProgressStore(private val prefs: SharedPreferences, private v
             int(key("training_revision_v4",mission),-1)!=previous.revision ||
             outcome(key("training_outcome_v5",mission))!=null ||
             storedM06(mission)!=marker || !marker.matches(previous.attemptId,previous.revision,previous.current?.let(mission::taskId))) return@synchronized false
-        if(next!=marker.beginObservation() && next!=marker.finishObservation(marker.generation))return@synchronized false
+        if(next!=marker.beginObservation() && next!=marker.cancelObservation() && next!=marker.finishObservation(marker.generation))return@synchronized false
         persist(prefs.edit().putString(m06MarkerKey(mission),next.encode()))
     }
 

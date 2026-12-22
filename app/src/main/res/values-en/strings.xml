@@ -37,6 +37,7 @@
     <string name="m06_question">Gybe or tack?</string>
     <string name="m06_play">Watch manoeuvre</string>
     <string name="m06_replay">Replay manoeuvre</string>
+    <string name="m06_stop">Stop manoeuvre</string>
     <string name="m06_tack">TACK</string>
     <string name="m06_gybe">GYBE</string>
     <string name="m07_question">How is the sail set?</string>

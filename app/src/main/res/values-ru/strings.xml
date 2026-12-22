@@ -37,6 +37,7 @@
     <string name="m06_question">Поворот фордевинд или оверштаг?</string>
     <string name="m06_play">Смотреть манёвр</string>
     <string name="m06_replay">Повторить манёвр</string>
+    <string name="m06_stop">Остановить манёвр</string>
     <string name="m06_tack">ОВЕРШТАГ</string>
     <string name="m06_gybe">ФОРДЕВИНД</string>
     <string name="m07_question">Как поставлен парус?</string>

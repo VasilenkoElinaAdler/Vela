@@ -3,6 +3,20 @@ package com.velaelina.cards
 import android.os.Bundle
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -157,21 +171,78 @@ private fun GameScreenContent(original: Context, language: AppLanguage, onLangua
         return
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=14.dp,vertical=8.dp)
-        .verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        .verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Box(Modifier.fillMaxWidth().testTag("home_art")) {
             Artwork(art["regata.webp"],stringResource(R.string.regata_art),800f/516f)
         }
         val scores = trainingStore.homeScores()
         HomeLanguageGrid(original, language, onLanguage, scores)
-        Button(onClick=::catalogue,modifier=Modifier.fillMaxWidth(.86f).align(Alignment.CenterHorizontally).heightIn(min=68.dp).testTag("home_play"),shape=RoundedCornerShape(22.dp),colors=ButtonDefaults.buttonColors(containerColor=Mint,contentColor=Night)){VelaFitText(stringResource(R.string.home_play),fontSize=30.sp,fontWeight=FontWeight.ExtraBold)}
-        Button(onClick={if(regataReady)go(AppRoute.REGATA)},enabled=regataReady,modifier=Modifier.fillMaxWidth(.86f).align(Alignment.CenterHorizontally).heightIn(min=56.dp).testTag("home_regata")){VelaFitText(stringResource(if(regataReady) R.string.regata else R.string.regata_locked),fontSize=20.sp,fontWeight=FontWeight.Bold)}
-        val score = scores.global
-        VelaFitText(
-            if (score == null) stringResource(R.string.save_error) else "★ $score/${AppLanguage.entries.size * MissionRegistry.taskIds.size}",
-            modifier = Modifier.align(Alignment.CenterHorizontally).testTag("home_global_score"),
-            color = if (score == null) Gold else Color(0xFFFF9AEE), fontSize = 18.sp, fontWeight = FontWeight.Bold,
-            plannedLines = if (score == null) stringResource(R.string.layout_save_error) else null,
-        )
-        OutlinedButton(onClick={showAudioSettings=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("audio_settings")){VelaFitText(stringResource(R.string.audio_settings),fontSize=18.sp)}
+        Button(onClick=::catalogue,modifier=Modifier.fillMaxWidth().heightIn(min=64.dp).testTag("home_play"),
+            shape=RoundedCornerShape(18.dp),colors=ButtonDefaults.buttonColors(containerColor=Mint,contentColor=Night)) {
+            VelaFitText(stringResource(R.string.home_play),fontSize=24.sp,fontWeight=FontWeight.Bold)
+        }
+        val settingsLabel=stringResource(R.string.audio_settings)
+        OutlinedButton(onClick={showAudioSettings=true},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)
+            .testTag("audio_settings").semantics{contentDescription=settingsLabel},
+            shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,Lilac),
+            colors=ButtonDefaults.outlinedButtonColors(contentColor=Mint),contentPadding=PaddingValues(8.dp)) {
+            SoundSettingsGlyph()
+        }
+        HomeRegataBlock(scores.global,regataReady){if(regataReady)go(AppRoute.REGATA)}
+    }
+}
+
+/** Presentation of the existing guarded future seam; no new module or score. */
+@Composable
+private fun HomeRegataBlock(score:Int?,ready:Boolean,onOpen:()->Unit) {
+    val shape=RoundedCornerShape(18.dp)
+    val surface=if(ready)Gold else Night
+    val ink=if(ready)Night else Lilac
+    val block=Modifier.fillMaxWidth().heightIn(min=100.dp).clip(shape).background(surface)
+        .border(1.dp,if(ready)Gold else Pink,shape).testTag("home_regata_block")
+    Column(block.then(if(ready)Modifier.clickable(role=Role.Button,onClick=onOpen).testTag("home_regata") else Modifier)
+        .padding(horizontal=8.dp,vertical=8.dp), horizontalAlignment=Alignment.CenterHorizontally,
+        verticalArrangement=Arrangement.spacedBy(4.dp,Alignment.CenterVertically)) {
+        VelaFitText(if(score==null)stringResource(R.string.save_error) else "★ $score/${AppLanguage.entries.size * MissionRegistry.taskIds.size}",
+            modifier=Modifier.testTag("home_global_score"),color=if(ready)Night else if(score==null)Gold else Color(0xFFFF9AEE),
+            fontSize=18.sp,fontWeight=FontWeight.Bold,plannedLines=if(score==null)stringResource(R.string.layout_save_error) else null)
+        BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+            val label=stringResource(if(ready)R.string.regata else R.string.regata_locked)
+            val preferred=((maxWidth+16.dp)*.618f).coerceAtMost(maxWidth)
+            val innerWidth=if(labelsFit(listOf(label),preferred-48.dp,16.sp,FontWeight.Bold))preferred else maxWidth
+            if(ready) {
+                Box(Modifier.width(innerWidth).heightIn(min=48.dp),contentAlignment=Alignment.Center) {
+                    VelaFitText(label,color=ink,fontSize=16.sp,fontWeight=FontWeight.Bold)
+                }
+            } else OutlinedButton(onClick={},enabled=false,
+                modifier=Modifier.width(innerWidth).heightIn(min=48.dp).testTag("home_regata"),
+                shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,VelaPalette.Muted),
+                contentPadding=PaddingValues(horizontal=8.dp,vertical=5.dp),
+                colors=ButtonDefaults.outlinedButtonColors(disabledContainerColor=Night,disabledContentColor=Lilac)) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Canvas(Modifier.size(20.dp)) {
+                        val w=size.width; val h=size.height
+                        drawRoundRect(ink,Offset(w*.2f,h*.43f),Size(w*.6f,h*.48f),CornerRadius(w*.08f))
+                        drawArc(ink,180f,180f,false,Offset(w*.34f,h*.12f),Size(w*.32f,h*.62f),style=Stroke(w*.10f))
+                    }
+                    VelaFitText(label,color=ink,fontSize=16.sp,fontWeight=FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SoundSettingsGlyph() {
+    Canvas(Modifier.size(44.dp,28.dp)) {
+        val w=size.width;val h=size.height
+        val shape=Path().apply { moveTo(w*.03f,h*.36f);lineTo(w*.13f,h*.36f);lineTo(w*.28f,h*.12f);lineTo(w*.28f,h*.88f);lineTo(w*.13f,h*.64f);lineTo(w*.03f,h*.64f);close() }
+        drawPath(shape,Mint)
+        drawArc(Mint,-55f,110f,false,Offset(w*.22f,h*.18f),Size(w*.22f,h*.64f),style=Stroke(h*.08f,cap=StrokeCap.Round))
+        for((i,y) in listOf(.2f,.5f,.8f).withIndex()) {
+            drawLine(Mint,Offset(w*.53f,h*y),Offset(w*.97f,h*y),h*.055f,StrokeCap.Round)
+            val x=listOf(.66f,.84f,.72f)[i]
+            drawCircle(Mint,h*.105f,Offset(w*x,h*y))
+        }
     }
 }

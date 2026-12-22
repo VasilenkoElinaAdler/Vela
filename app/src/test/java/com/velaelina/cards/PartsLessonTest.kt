@@ -4,6 +4,15 @@ import org.junit.Test
 class PartsLessonTest {
     private val required = setOf("PROA","POPA","BABOR","ESTRIBOR","TIMÓN","FOQUE","VELA MAYOR")
     private fun hit(px:Float,py:Float)=boatHit((px-66f)/879f,(py-589f)/899f)
+    @Test fun releaseFixRudderToleranceDoesNotStealVisibleStern() {
+        for (x in listOf(480f,530f,531f)) {
+            assertEquals(BoatPart.TIMON,hit(x,1280f)?.part)
+            assertEquals(BoatPart.TIMON,hit(x,1360f)?.part)
+        }
+        for (x in listOf(435f,478f,532f,575f)) assertEquals(BoatPart.POPA,hit(x,1310f)?.part)
+        assertEquals(BoatPart.TIMON,hit(505f,1310f)?.part)
+        assertNull(hit(100f,1400f))
+    }
     @Test fun curriculumAndZonesMatchOwnerList() {
         assertEquals(required,PartsMission.TOP.parts.map{it.word}.toSet())
         assertEquals(BoatPart.PROA,hit(505f,700f)?.part)

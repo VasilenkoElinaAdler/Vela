@@ -21,6 +21,25 @@ class M06AttemptStateTest {
         return a.copy(m06=requireNotNull(step.finishObservation(step.generation)))
     }
     private fun answer(a:TrainingAttempt<String>,correct:Boolean)=a.answer(correct,.5f,.5f)
+    @Test fun releaseFixCancelledViewingAndFreshTaskMarker() {
+        val first=fresh().m06!!
+        assertFalse(first.hasStartedTask)
+        val running=first.beginObservation()
+        assertTrue(running.hasStartedTask)
+        val stopped=running.cancelObservation()!!
+        assertFalse(stopped.observed);assertTrue(stopped.hasStartedTask)
+        assertEquals(first.revision,stopped.revision);assertEquals(first.stage,stopped.stage)
+        assertNull(stopped.finishObservation(running.generation));assertNull(stopped.finishObservation(stopped.generation))
+        assertEquals(stopped,M06AttemptState.decode(stopped.encode()))
+        val replay=stopped.beginObservation()
+        val stage2=replay.finishObservation(replay.generation)!!.acceptFirst()
+        assertTrue(stage2.hasStartedTask);assertTrue(stage2.observed)
+        val next=stage2.finishTask("m06.02")
+        assertFalse(next.hasStartedTask);assertFalse(next.observed);assertTrue(next.generation>0)
+        assertFalse(M06AttemptState.decode("1|old|2|m06.02|0|1|0|8").hasStartedTask)
+        assertTrue(M06AttemptState.decode("1|old|2|m06.02|0|2|0|8").hasStartedTask)
+        assertTrue(M06AttemptState.decode("1|old|2|m06.02|0|1|1|8").hasStartedTask)
+    }
     @Test fun stageOneNeutralAndCleanFinalUsesSharedRule(){
         val start=fresh(2)
         assertEquals(start,answer(start,true))

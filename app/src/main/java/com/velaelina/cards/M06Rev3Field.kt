@@ -41,7 +41,6 @@ internal fun M06Rev3Field(question:TackChangeExercise,model:M06ModelRev3,control
     var playing by remember(task,marker.attemptId){mutableStateOf(false)}
     var firstDraw by remember(task,marker.attemptId){mutableLongStateOf(-1L)}
     var finalDraw by remember(task,marker.attemptId){mutableLongStateOf(-1L)}
-    var played by remember(task,marker.attemptId){mutableStateOf(marker.observed || marker.generation>0)}
     var seconds by remember(task,marker.attemptId){mutableDoubleStateOf(if(marker.observed)track.duration else 0.0)}
     var pendingTap by remember(task,marker.attemptId,marker.revision,marker.generation){mutableStateOf(false)}
     val lifecycle=LocalLifecycleOwner.current.lifecycle
@@ -59,7 +58,7 @@ internal fun M06Rev3Field(question:TackChangeExercise,model:M06ModelRev3,control
     val ready=current && marker.observed && foreground && !playing && feedback==null && !pendingTap
     SideEffect{availability(ready)}
     LaunchedEffect(playing,foreground,task,marker.attemptId,marker.generation) {
-        if(playing && foreground && current && !marker.observed) {
+        if(playing && foreground && current && marker.viewing && !marker.observed) {
             val expected=marker
             seconds=0.0
             fun visible()=foreground && playing && latest.state==expected &&
@@ -90,12 +89,18 @@ internal fun M06Rev3Field(question:TackChangeExercise,model:M06ModelRev3,control
         else listOf(R.string.m06_quality_gybe_controlled,R.string.m06_quality_gybe_abrupt)
     val tags=if(stage==1)listOf("m06_choice_popa","m06_choice_proa") else listOf("m06_quality_0","m06_quality_1")
     val correctIndex=if(stage==1){if(tack)1 else 0}else if(case=="tack_loss"||case=="loose")1 else 0
-    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+    // Primary controls are measured before the drawing. Keep a safe scroll ancestor
+    // for accessibility; at normal/large tested fonts the entire primary body fits.
+    val bodyHeight=if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.3f) maxOf(maxHeight,560.dp) else maxHeight
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).height(bodyHeight),horizontalAlignment=Alignment.CenterHorizontally,
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
         VelaFitText(stringResource(questionRes),color=VelaPalette.Gold,fontSize=24.sp,textAlign=TextAlign.Center,
             plannedLines=stringResource(questionLayout))
         val shape=RoundedCornerShape(18.dp)
-        Canvas(Modifier.widthIn(max=440.dp).fillMaxWidth().aspectRatio(360f/325f).clip(shape)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
+        val fieldWidth=minOf(maxWidth,440.dp,maxHeight*(360f/325f))
+        Canvas(Modifier.width(fieldWidth).aspectRatio(360f/325f).clip(shape)
             .background(VelaPalette.Purple).border(2.dp,VelaPalette.Lilac,shape).testTag("m06_trajectory_field")) {
             val scale=size.width/360f
             // Wind is independent of galley/boat transformations and always points down.
@@ -111,25 +116,38 @@ internal fun M06Rev3Field(question:TackChangeExercise,model:M06ModelRev3,control
             val pivot=Offset((180f+5.1f*f.x.toFloat())*scale,((if(tack)269f else 76f)-5.1f*f.y.toFloat())*scale)
             val ratio=.145f*scale
             drawSailingBoat(art,pose,pivot-Offset(513f*ratio,512.5f*ratio),ratio)
-            if(playing && foreground && current && !marker.observed &&
+            if(playing && foreground && current && marker.viewing && !marker.observed &&
                 size.width>0f && size.height>0f && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                 if(seconds==0.0 && firstDraw!=marker.generation)firstDraw=marker.generation
                 if(seconds>=track.duration && finalDraw!=marker.generation)finalDraw=marker.generation
             }
         }
-        Button(onClick={
-            if(!playing&&foreground&&current&&feedback==null&&lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                val start=marker.beginObservation()
-                if(control.observe(marker,start)){availability(false);played=true;seconds=0.0;playing=true}
+        }
+        val playbackLabels=listOf(stringResource(R.string.m06_play),stringResource(R.string.m06_stop),stringResource(R.string.m06_replay))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val font=equalLabelFont(playbackLabels,maxWidth-16.dp,20.sp)?:14.sp
+            Button(onClick={
+                if(foreground&&current&&feedback==null&&lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    if(playing) {
+                        playing=false;seconds=0.0;availability(false)
+                        val active=latest.state
+                        active.cancelObservation()?.let{latest.observe(active,it)}
+                    } else {
+                        val active=latest.state
+                        val start=active.beginObservation()
+                        if(latest.observe(active,start)){availability(false);seconds=0.0;playing=true}
+                    }
+                }
+            },enabled=foreground&&current&&feedback==null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("m06_play"),
+              contentPadding=PaddingValues(horizontal=8.dp,vertical=8.dp)) {
+                VelaMeasuredText(playbackLabels[if(playing)1 else if(marker.hasStartedTask)2 else 0],fontSize=font,textAlign=TextAlign.Center)
             }
-        },enabled=foreground&&current&&!playing&&feedback==null,modifier=Modifier.heightIn(min=48.dp).testTag("m06_play")) {
-            VelaFitText(stringResource(if(played)R.string.m06_replay else R.string.m06_play))
         }
         val labels=choices.map{stringResource(it)}
         val lines=if(stage==1)labels else labels.map{it.replaceFirst(' ','\n')}
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val font=equalLabelFont(lines,(maxWidth-8.dp)/2-8.dp,20.sp)?:14.sp
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 for(i in choices.indices){
                     val selected=feedback!=null&&kotlin.math.abs(feedback.x-(i+.5f)/2f)<.01f
                     val ink=if(!selected)VelaPalette.Lilac else if(feedback?.correct==true)VelaPalette.Correct else VelaPalette.Incorrect
@@ -148,7 +166,10 @@ internal fun M06Rev3Field(question:TackChangeExercise,model:M06ModelRev3,control
                 "controlled"->R.string.m06_explain_gybe to R.string.layout_m06_explain_gybe
                 else->R.string.m06_explain_gybe_abrupt to R.string.layout_m06_explain_gybe_abrupt
             }
-            VelaFitText(stringResource(res),color=VelaPalette.Gold,textAlign=TextAlign.Center,plannedLines=stringResource(layout))
+            Box(Modifier.fillMaxWidth().heightIn(max=100.dp).verticalScroll(rememberScrollState())) {
+                VelaFitText(stringResource(res),color=VelaPalette.Gold,textAlign=TextAlign.Center,plannedLines=stringResource(layout))
+            }
         }
     }
+}
 }

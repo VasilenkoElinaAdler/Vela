@@ -188,7 +188,7 @@ internal fun <Q : Any> TrainingLesson(
     }
     fun observeM06(expected:M06AttemptState,next:M06AttemptState):Boolean {
         if(state.m06!=expected || saveFailed || !foreground || state.feedback!=null || state.done) return false
-        if(!next.observed) { fieldAvailable=false; pauseTiming(); audio.stop() }
+        if(!next.observed) { fieldAvailable=false; pauseTiming(); if(next==expected.beginObservation())audio.stop() }
         if(saveFailed)return false
         if(!runCatching { store.commitM06Observation(state,next,mission) }.getOrDefault(false)) {
             saveFailed=true;audio.stop();return false
