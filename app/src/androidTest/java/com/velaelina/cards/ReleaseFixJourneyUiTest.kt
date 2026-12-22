@@ -114,12 +114,51 @@ class ReleaseFixJourneyUiTest {
         })
         complete(M05Mission,{q -> accept(M05Mission){tap("m05_choice_"+if(q.correctOnLeft)0 else 1)} })
         val watches=listOf("Ver maniobra","Watch manoeuvre","Voir la manœuvre","Смотреть манёвр")
+        fun awaitEnabled(tag:String) {
+            rule.waitUntil(10_000) {
+                rule.onAllNodes(hasTestTag(tag) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
+            node(tag).assertIsEnabled().assertIsDisplayed()
+        }
         complete(m06,{q ->
-            node("m06_play").assertTextEquals(watches[language.ordinal]).performClick()
-            rule.mainClock.advanceTimeBy(if(q.number==2)21000L else 11000L)
-            rule.waitForIdle()
-            accept(m06){tap("m06_choice_"+if(q.number<=2)"proa" else "popa")}
-            accept(m06){tap("m06_quality_"+if(q.number==2||q.number==4)"1" else "0")}
+            // CI91: advancing the virtual clock once did not guarantee that the
+            // Android draw of the initial pose happened before the elapsed time.
+            // One real UI click; wait for its durable start and synchronize each
+            // clock segment with native rendering. Never inject an observation.
+            val startMarker=requireNotNull(store.resumeAttempt(m06).m06)
+            assertFalse("fresh task must not be observed",startMarker.observed)
+            assertFalse("fresh task must not have started",startMarker.hasStartedTask)
+            awaitEnabled("m06_play")
+            node("m06_play").assertTextEquals(watches[language.ordinal])
+            WindCrossing.entries.forEach{node("m06_choice_"+it.name.lowercase()).assertIsNotEnabled()}
+            rule.mainClock.autoAdvance=false
+            try {
+                node("m06_play").performClick()
+                rule.mainClock.advanceTimeBy(100L)
+                rule.waitForIdle()
+                val started=requireNotNull(store.resumeAttempt(m06).m06)
+                assertEquals(startMarker.generation+1,started.generation)
+                assertTrue("native watch did not start $started",started.viewing)
+                assertFalse(started.observed)
+                val limit=if(q.number==2)21000L else 11000L
+                var elapsed=0L
+                while(elapsed<limit && store.resumeAttempt(m06).m06?.observed!=true) {
+                    rule.mainClock.advanceTimeBy(250L)
+                    rule.waitForIdle()
+                    elapsed+=250L
+                }
+                val finished=requireNotNull(store.resumeAttempt(m06).m06)
+                assertTrue("native observation did not finish in $limit ms: $finished",finished.observed)
+                assertFalse(finished.viewing)
+                assertEquals(started.generation,finished.generation)
+                assertEquals(startMarker.revision,finished.revision)
+            } finally {rule.mainClock.autoAdvance=true}
+            val crossing="m06_choice_"+if(q.number<=2)"proa" else "popa"
+            awaitEnabled(crossing)
+            accept(m06){tap(crossing)}
+            val quality="m06_quality_"+if(q.number==2||q.number==4)"1" else "0"
+            awaitEnabled(quality)
+            accept(m06){tap(quality)}
         })
         complete(m07,{q -> accept(m07){tap("m07_choice_"+q.pose.setting.name.lowercase())}},false)
         assertEquals(MissionRegistry.taskIds,seen)

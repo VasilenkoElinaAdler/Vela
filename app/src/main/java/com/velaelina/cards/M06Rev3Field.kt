@@ -146,13 +146,16 @@ internal fun M06Rev3Field(question:TackChangeExercise,model:M06ModelRev3,control
         val labels=choices.map{stringResource(it)}
         val lines=if(stage==1)labels else labels.map{it.replaceFirst(' ','\n')}
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val font=equalLabelFont(lines,(maxWidth-8.dp)/2-8.dp,20.sp)?:14.sp
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            val buttonWidth=with(androidx.compose.ui.platform.LocalDensity.current) {
+                ((maxWidth.roundToPx()-8.dp.roundToPx())/2).coerceAtLeast(0).toDp()
+            }
+            val font=equalLabelFont(lines,buttonWidth-8.dp,20.sp)?:14.sp
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                 for(i in choices.indices){
                     val selected=feedback!=null&&kotlin.math.abs(feedback.x-(i+.5f)/2f)<.01f
                     val ink=if(!selected)VelaPalette.Lilac else if(feedback?.correct==true)VelaPalette.Correct else VelaPalette.Incorrect
                     OutlinedButton(onClick={if(ready&&lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){pendingTap=true;onAnswer(i==correctIndex,(i+.5f)/2f,.5f)}},enabled=ready,
-                        modifier=Modifier.weight(1f).heightIn(min=64.dp).testTag(tags[i]).semantics{contentDescription=labels[i]},
+                        modifier=Modifier.width(buttonWidth).heightIn(min=64.dp).testTag(tags[i]).semantics{contentDescription=labels[i]},
                         border=BorderStroke(1.5.dp,ink),shape=RoundedCornerShape(14.dp),contentPadding=PaddingValues(4.dp)) {
                         VelaMeasuredText(lines[i],color=VelaPalette.Gold,fontSize=font,textAlign=TextAlign.Center)
                     }

@@ -212,3 +212,6 @@ D048 checkpoint 4: CI #79 50082112234 confirmed audio producer, independent inve
 
 ### 22.12.2026 — VE-RELEASE-FIX-01 rev.2 / Decision 049
 Owner authorized nonaudio development only, base CI90 d44200b77e2920c2a84f93a27481be7f75a4d1ae. Candidate not accepted; all CI, native matrix and review evidence pending. APK delivery expressly not authorized. Preserve exact CI90 audio and all existing release gates.
+
+
+D049 red checkpoint CI91 / candidate 84068d1b15a119dad200203f8bb01b1d3e038a63: CI build/unit/lint/online-offline/audio freeze/signature checks and frozen B preflight both PASS. Default 109/114, Compact 110/114, no ignored tests; eight D049 full-journey repetitions failed at first M06 crossing answer (disabled after watch), Default visual matrix rejected M07 145px vs 144px peers (Compact matrix passed). Artifacts: android-test-reports 17597648371, job 158053620988 / run 51173718598. D049 matrix not reached; D1 blocked. Correct physical button width via integer division, leave residual pixel in gap; strengthen full-journey watch start/final-frame/native marker synchronization, no skips, no injected observation. Actual green result still pending; audio bytes, runtime routing and QA delivery prohibition unchanged.

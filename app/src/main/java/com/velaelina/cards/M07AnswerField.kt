@@ -42,8 +42,11 @@ internal fun M07AnswerField(
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val labels = question.choices.map { stringResource(it.labelRes) }
-            val font = equalLabelFont(labels, (maxWidth - 7.dp) / 2 - 8.dp, 22.sp, FontWeight.Bold) ?: 14.sp
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            // Equal physical widths even when the remaining pixel count is odd.
+            // Keep both outer edges; the single residual pixel belongs to the gap.
+            val buttonWidth = with(LocalDensity.current) { ((maxWidth.roundToPx() - 7.dp.roundToPx()) / 2).coerceAtLeast(0).toDp() }
+            val font = equalLabelFont(labels, buttonWidth - 8.dp, 22.sp, FontWeight.Bold) ?: 14.sp
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 for ((index, choice) in question.choices.withIndex()) {
                     val selected = feedback != null &&
                         kotlin.math.abs(feedback.x - ((index + .5f) / question.choices.size)) < .01f
@@ -66,7 +69,7 @@ internal fun M07AnswerField(
                                 (index + .5f) / question.choices.size, .5f)
                         },
                         enabled = feedback == null,
-                        modifier = Modifier.weight(1f).heightIn(min = 58.dp)
+                        modifier = Modifier.width(buttonWidth).heightIn(min = 58.dp)
                             .testTag("m07_choice_${choice.name.lowercase()}"),
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(2.dp, borderColor),
