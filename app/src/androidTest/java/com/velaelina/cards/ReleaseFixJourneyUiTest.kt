@@ -62,7 +62,7 @@ class ReleaseFixJourneyUiTest {
             assertEquals(mission.required.size,store.score(mission))
             // Diagnostic branch only: preserve the 3500 ms CI92 checkpoint,
             // then measure the bounded additional wait without changing the app.
-            if (mission.storageKey == "m06") {
+            if (mission.storageKey == "m06" || mission.storageKey == "m07") {
                 fun terminalPresent() = rule.onAllNodesWithTag("terminal_missions").fetchSemanticsNodes().isNotEmpty()
                 val atCheckpoint = terminalPresent()
                 val started = rule.mainClock.currentTime
@@ -73,9 +73,9 @@ class ReleaseFixJourneyUiTest {
                         rule.waitForIdle()
                     }
                     val appeared = terminalPresent()
-                    android.util.Log.i("VelaD049Terminal",
+                    android.util.Log.i(if (mission.storageKey == "m06") "VelaD049Terminal" else "VelaD049M07",
                         "locale=${language.tag} won=${result.won} stars=${result.stars} checkpoint3500=$atCheckpoint extraVirtualMs=${rule.mainClock.currentTime-started} terminal=$appeared")
-                    assertTrue("M06 result saved but terminal absent after bounded wait (${language.tag})", appeared)
+                    assertTrue("${mission.storageKey} result saved but terminal absent after bounded wait (${language.tag})", appeared)
                 } finally { rule.mainClock.autoAdvance = true }
                 node("terminal_missions").performScrollTo().assertIsDisplayed()
             }
@@ -179,10 +179,38 @@ class ReleaseFixJourneyUiTest {
             awaitEnabled(quality)
             accept(m06){tap(quality)}
         })
-        complete(m07,{q -> accept(m07){tap("m07_choice_"+q.pose.setting.name.lowercase())}},false)
+        complete(m07,{q ->
+            // The product can still display the previous positive reaction after
+            // the persisted cursor moves. Wait for the correct native control
+            // to become enabled, without modifying feedback/audio or clicking twice.
+            val id=m07.taskId(q)
+            val tag="m07_choice_"+q.pose.setting.name.lowercase()
+            fun ready()=rule.onAllNodes(hasTestTag(tag) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            val atCheckpoint=ready()
+            val started=rule.mainClock.currentTime
+            rule.mainClock.autoAdvance=false
+            try {
+                while(!ready() && rule.mainClock.currentTime-started<10000L) {
+                    rule.mainClock.advanceTimeBy(250L)
+                    rule.waitForIdle()
+                }
+                val available=ready()
+                android.util.Log.i("VelaD049M07","locale=${language.tag} task=$id readyInitially=$atCheckpoint extraVirtualMs=${rule.mainClock.currentTime-started} ready=$available")
+                if(!available) {
+                    android.util.Log.e("VelaD049M07", "locale=${language.tag} task=$id hierarchy=" + rule.onRoot().printToString())
+                    val bmp=requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+                    try { C00PixelEvidence.record(rule.activity,"rf-${language.tag}-m07-blocked-$id",bmp,emptyMap()) } finally { bmp.recycle() }
+                }
+                assertTrue("M07 actual answer control absent or disabled for $id",available)
+            } finally {rule.mainClock.autoAdvance=true}
+            node("m07_field").assertIsDisplayed()
+            // Original physical answer action and durable revision checks retained.
+            accept(m07){tap(tag)}
+        },false)
         assertEquals(MissionRegistry.taskIds,seen)
         assertEquals(43,store.totalScore())
         assertEquals(43,store.earnedTaskIds().size)
+        android.util.Log.i("VelaD049M07","locale=${language.tag} verifiedUnique=${seen.size} total=${store.totalScore()}")
         for(other in AppLanguage.entries.filter{it!=language}) assertEquals(0,GameProgressStore(context,other).totalScore())
     }
 }

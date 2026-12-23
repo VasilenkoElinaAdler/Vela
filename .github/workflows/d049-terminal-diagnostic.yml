@@ -54,7 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           base=3fd36bfe81b7100b444f0a6d72a42371421488c3
-          test "$(git rev-parse HEAD^)" = "$base"
+          git merge-base --is-ancestor "$base" HEAD
           diff -u <(printf '%s\n' '.github/workflows/d049-terminal-diagnostic.yml' 'app/src/androidTest/java/com/velaelina/cards/ReleaseFixJourneyUiTest.kt' 'scripts/d049_terminal_diagnostic.sh') <(git diff --name-only "$base" HEAD)
           mkdir -p qa-reports/diagnostic
           printf 'Product SHA: %s\nDiagnostic SHA: %s\n' "$base" "$(git rev-parse HEAD)" | tee qa-reports/diagnostic/identity.txt
@@ -111,10 +111,16 @@ jobs:
               lines=[line for line in log.splitlines() if 'VelaD049Terminal' in line and f'locale={lang} ' in line and 'won=true stars=4' in line and 'terminal=true' in line]
               assert len(lines)==1, (lang,lines)
               print(lines[0])
-              png=p/'native'/f'rf-{lang}-result-m06.png'
-              meta=json.loads(png.with_suffix('.json').read_text())
-              assert hashlib.sha256(png.read_bytes()).hexdigest()==meta['sha256']
-          print('Four M06 terminal results and four native captures verified. Diagnostic only; not D1 acceptance.')
+              m07=[line for line in log.splitlines() if 'VelaD049M07' in line and f'locale={lang} task=' in line and ' ready=true' in line]
+              assert len(m07)==6 and len({l.split(' task=')[1].split()[0] for l in m07})==6, (lang,m07)
+              assert any('VelaD049M07' in l and f'locale={lang} won=true stars=6' in l and 'terminal=true' in l for l in log.splitlines()), lang
+              assert any('VelaD049M07' in l and f'locale={lang} verifiedUnique=43 total=43' in l for l in log.splitlines()), lang
+              for line in m07: print(line)
+              for mission in ('m06','m07'):
+                  png=p/'native'/f'rf-{lang}-result-{mission}.png'
+                  meta=json.loads(png.with_suffix('.json').read_text())
+                  assert hashlib.sha256(png.read_bytes()).hexdigest()==meta['sha256']
+          print('All four languages verified at 43 unique tasks including M06 and M07 terminal native captures. Diagnostic only; not D1 acceptance.')
           PY
       - name: Upload diagnostic results only (no APK)
         if: always()

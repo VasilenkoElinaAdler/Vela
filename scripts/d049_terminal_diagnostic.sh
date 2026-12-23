@@ -19,7 +19,7 @@ fi
 { adb shell wm size; adb shell wm density; adb shell settings get system font_scale; } | tee "$out/profile.txt"
 adb shell mkdir -p /data/local/tmp/vela-c00-diag
 adb logcat -c
-adb logcat -v threadtime VelaD049Terminal:I VelaAudio:V TestRunner:I AndroidRuntime:E "*:S" > "$out/test-logcat.txt" 2>&1 &
+adb logcat -v threadtime VelaD049Terminal:I VelaD049M07:V VelaAudio:V TestRunner:I AndroidRuntime:E "*:S" > "$out/test-logcat.txt" 2>&1 &
 log_pid=$!
 trap "kill $log_pid 2>/dev/null || true" EXIT
 rc=0
@@ -32,6 +32,6 @@ mkdir -p "$out/native"
 pull=0
 timeout 30s adb pull /data/local/tmp/vela-c00-diag/. "$out/native/" > "$out/pull.txt" 2>&1 || pull=$?
 printf "%s\n" "$pull" > "$out/pull-exit.txt"
-grep VelaD049Terminal "$out/test-logcat.txt" || true
+grep -E "VelaD049Terminal|VelaD049M07" "$out/test-logcat.txt" || true
 if [[ "$rc" != 0 ]]; then exit "$rc"; fi
 test "$pull" = 0
