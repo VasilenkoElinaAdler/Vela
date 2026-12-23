@@ -8,6 +8,8 @@ import tarfile
 import tempfile
 from pathlib import Path
 
+from native_adb_session import load_session, run_remote
+
 REMOTE = "/data/local/tmp/vela-c00-diag"
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*\.(?:png|json)\Z")
 LINE = re.compile(r"([0-9a-f]{64})[ \t]+\*?([A-Za-z0-9][A-Za-z0-9_.-]*\.(?:png|json))\Z")
@@ -16,8 +18,7 @@ ERRORS = (subprocess.SubprocessError, OSError, tarfile.TarError, ValueError)
 
 def remote(command, **kwargs):
     # Shell v2 without a PTY preserves binary stdout and the remote exit status.
-    return subprocess.run(["adb", "shell", "-T", f"cd {REMOTE} && {command}"],
-                          check=True, **kwargs)
+    return run_remote(load_session(), f"cd {REMOTE} && {command}", **kwargs)
 
 
 def manifest():

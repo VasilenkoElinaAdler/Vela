@@ -26,6 +26,8 @@ for size in 320x640 360x640 393x852 412x915 430x932; do
     cp apk-sha256.txt "$path/apk-sha256.txt"
     adb shell mkdir -p /data/local/tmp/vela-c00-diag
     adb shell 'rm -f /data/local/tmp/vela-c00-diag/*.png /data/local/tmp/vela-c00-diag/*.json'
+    export VELA_NATIVE_SESSION="$path/frame-session.json"
+    python3 scripts/native_adb_session.py prepare "$VELA_NATIVE_SESSION"
     rc=0
     timeout --signal=TERM --kill-after=20s 8m adb shell am instrument -w -r \
       -e class com.velaelina.cards.ReleaseFixLayoutUiTest#primaryMatrix \
