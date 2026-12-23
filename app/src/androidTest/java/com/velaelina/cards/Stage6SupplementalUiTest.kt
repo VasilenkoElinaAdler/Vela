@@ -26,7 +26,24 @@ class Stage6SupplementalUiTest {
     private fun node(tag:String)=rule.onNodeWithTag(tag)
     @After fun reset() { rule.mainClock.autoAdvance=true; check(AppLanguage.select(context, AppLanguage.ES)) }
 
+    // Compose deliberately restores its route across Activity recreation.
+    // Return through the existing BackHandler before reseeding preferences.
+    private fun ensureHome() {
+        rule.mainClock.autoAdvance=true
+        repeat(4) {
+            rule.waitForIdle()
+            if(rule.onAllNodesWithTag("home_play").fetchSemanticsNodes().isNotEmpty() &&
+                rule.onAllNodesWithTag("audio_voice").fetchSemanticsNodes().isEmpty()) return
+            check(InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(
+                android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+            rule.waitForIdle()
+        }
+        node("home_play").assertExists()
+        node("audio_voice").assertDoesNotExist()
+    }
+
     private fun seed(lang:AppLanguage, complete:Boolean=true, omitEarned:Boolean=false) {
+        ensureHome()
         rule.runOnIdle {
             val earned=if(omitEarned) MissionRegistry.taskIds - MissionRegistry.taskIds.last() else MissionRegistry.taskIds
             val edit=prefs.edit().clear().putBoolean("training_migrated_v2",true)
@@ -64,7 +81,7 @@ class Stage6SupplementalUiTest {
         try {
             C00PixelEvidence.record(activity,name,bmp,nodes)
             if(gold) {
-                val n=nodes.getValue("home_regata")
+                val n=nodes.getValue("home_regata_block")
                 val x=(n.positionInWindow.x+n.size.width*.08f).toInt()
                 val y=(n.positionInWindow.y+n.size.height*.50f).toInt()
                 assertEquals("Native Gold fill",android.graphics.Color.YELLOW,bmp.getPixel(x,y))
@@ -129,12 +146,12 @@ class Stage6SupplementalUiTest {
             assertEquals(snapshot,rule.runOnIdle{prefs.all.toMap()})
             capture("s6-${lang.tag}-max-locked",listOf("home_regata_block","home_regata","home_global_score"))
             attachStub()
-            node("home_regata").performScrollTo().assertIsEnabled()
-            full("home_regata")
-            capture("s6-${lang.tag}-max-gold",listOf("home_regata","home_global_score"),gold=true)
-            node("home_regata").performClick()
+            node("home_regata_block").performScrollTo().assertIsEnabled().assertHasClickAction()
+            full("home_regata_block")
+            capture("s6-${lang.tag}-max-gold",listOf("home_regata_block"),gold=true)
+            node("home_regata_block").performClick()
             node("stage6_stub_return").assertIsDisplayed().performClick()
-            node("home_regata").performScrollTo().assertIsEnabled()
+            node("home_regata_block").performScrollTo().assertIsEnabled().assertHasClickAction()
             seed(lang,omitEarned=true)
             attachStub()
             node("home_global_score").performScrollTo().assertTextEquals("★ 172/172")
