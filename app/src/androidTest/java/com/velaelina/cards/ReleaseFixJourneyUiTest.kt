@@ -77,7 +77,7 @@ class ReleaseFixJourneyUiTest {
                         "locale=${language.tag} won=${result.won} stars=${result.stars} checkpoint3500=$atCheckpoint extraVirtualMs=${rule.mainClock.currentTime-started} terminal=$appeared")
                     assertTrue("${mission.storageKey} result saved but terminal absent after bounded wait (${language.tag})", appeared)
                 } finally { rule.mainClock.autoAdvance = true }
-                node("terminal_missions").performScrollTo().assertIsDisplayed()
+                node("terminal_missions").revealOnScreen() // Only scroll when native bounds are clipped.
             }
             node("terminal_missions").assertExists()
             val bmp=requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
