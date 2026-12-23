@@ -16,6 +16,8 @@ jobs:
         profile: [default, compact]
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - name: Transport and session regression tests
         run: |
           python3 -m unittest discover -s scripts -p 'test_collect_native_frames.py' -v
@@ -44,14 +46,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          if ! command -v espeak || ! command -v ffmpeg; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends espeak ffmpeg
+          fi
           mkdir -p qa-reports
           archive="$RUNNER_TEMP/ci90-frozen-reports.zip"
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17309408832/zip" > "$archive"
           python3 scripts/release_fix_audio_freeze.py restore "$archive" | tee qa-reports/qa-voice-producer.log
           VELA_QA_PROVENANCE_SHA256=$(sed -n 's/^PROVENANCE_SHA256=//p' qa-reports/qa-voice-producer.log)
           [[ "$VELA_QA_PROVENANCE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          export VELA_QA_PROVENANCE_SHA256
           echo "VELA_QA_PROVENANCE_SHA256=$VELA_QA_PROVENANCE_SHA256" >> "$GITHUB_ENV"
           python3 scripts/qa_voice_041.py verify --output qa-reports/voice-library
+          python3 scripts/prepare_audio_assets.py
           python3 scripts/prepare_audio_assets.py --qa-library qa-reports/voice-library
           echo "ORG_GRADLE_PROJECT_velaQaVoiceLibrary=$GITHUB_WORKSPACE/qa-reports/voice-library" >> "$GITHUB_ENV"
       - name: Build exact diagnostic instrumentation
