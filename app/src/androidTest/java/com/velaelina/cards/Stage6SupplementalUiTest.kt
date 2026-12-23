@@ -26,16 +26,18 @@ class Stage6SupplementalUiTest {
     private fun node(tag:String)=rule.onNodeWithTag(tag)
     @After fun reset() { rule.mainClock.autoAdvance=true; check(AppLanguage.select(context, AppLanguage.ES)) }
 
-    // Compose deliberately restores its route across Activity recreation.
-    // Return through the existing BackHandler before reseeding preferences.
+    // Existing production UI tags, as used in ReleaseFixLayoutUiTest.
+    // Avoid system Back (which can close the Activity if asynchronously dispatched).
     private fun ensureHome() {
         rule.mainClock.autoAdvance=true
-        repeat(4) {
+        rule.waitForIdle()
+        if(rule.onAllNodesWithTag("audio_voice").fetchSemanticsNodes().isNotEmpty()) {
+            val current=AppLanguage.restore(context)
+            rule.onNodeWithText(current.localizedContext(context).getString(R.string.audio_close)).performClick()
             rule.waitForIdle()
-            if(rule.onAllNodesWithTag("home_play").fetchSemanticsNodes().isNotEmpty() &&
-                rule.onAllNodesWithTag("audio_voice").fetchSemanticsNodes().isEmpty()) return
-            check(InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(
-                android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+        }
+        if(rule.onAllNodesWithTag("mission_home").fetchSemanticsNodes().isNotEmpty()) {
+            node("mission_home").performClick()
             rule.waitForIdle()
         }
         node("home_play").assertExists()

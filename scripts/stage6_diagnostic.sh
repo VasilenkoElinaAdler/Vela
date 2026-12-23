@@ -77,6 +77,7 @@ case "$mode" in
       run_case 430x932 "$mode" maximumHomeAndFutureGuard
     fi
     ;;
+  terminal-320-1.0) run_case 320x640 1.0 terminalStates ;;
   320x640|430x932) run_case "$mode" 2.0 extremeFont ;;
   *) exit 2 ;;
 esac
