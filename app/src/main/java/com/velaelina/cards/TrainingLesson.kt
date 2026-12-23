@@ -299,9 +299,23 @@ internal fun <Q : Any> TrainingLesson(
                             null -> instruction
                         }
                         val fieldModifier = if (instruction != null && prompt != null) {
-                            VelaFitText(stringResource(prompt),
+                            val promptText = stringResource(prompt)
+                            // D040: predefined whole-word lines for the approved M01/M02
+                            // instruction; not automatic wrapping or a new translation.
+                            val plannedPrompt = if (prompt == R.string.parts_instruction) {
+                                val firstLineWords = when (store.language) {
+                                    AppLanguage.ES -> 3 // Toca la parte / correcta del barco.
+                                    AppLanguage.EN -> 4 // Tap the correct part / of the boat.
+                                    AppLanguage.FR -> 4 // Touche la bonne partie / du bateau.
+                                    AppLanguage.RU -> 3 // Нажми на нужную / часть яхты.
+                                }
+                                val words = promptText.split(' ')
+                                words.take(firstLineWords).joinToString(" ") + "\n" +
+                                    words.drop(firstLineWords).joinToString(" ")
+                            } else null
+                            VelaFitText(promptText,
                                 color = if (feedback?.correct == true) VelaPalette.Gold else Color.White, fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+                                fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, plannedLines = plannedPrompt)
                             body
                         } else {
                             val answer = prompt?.let { stringResource(it) }

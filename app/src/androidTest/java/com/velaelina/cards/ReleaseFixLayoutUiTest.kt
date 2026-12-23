@@ -2,6 +2,7 @@ package com.velaelina.cards
 
 import android.content.Context
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,10 +36,26 @@ class ReleaseFixLayoutUiTest {
         assertTrue("$tag clipped vertically: "+n.boundsInRoot, abs(n.boundsInRoot.height-n.size.height)<=2)
         return n
     }
-    private fun textFits() {
+    private val layoutFailures = mutableListOf<String>()
+    private fun textFits(lang: AppLanguage, screen: String, expectParts: Boolean = false) {
         val measured=rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaTextFits),useUnmergedTree=true).fetchSemanticsNodes()
-        assertTrue(measured.isNotEmpty())
-        measured.forEach { assertTrue("Text overflow or broken word: "+it.config,it.config[VelaTextFits]) }
+        if (measured.isEmpty()) layoutFailures.add("${lang.tag}/$screen: no measured text")
+        measured.filter { !it.config[VelaTextFits] }.forEach {
+            val message="${lang.tag}/$screen: Text overflow or broken word: "+it.config
+            layoutFailures.add(message)
+            android.util.Log.e("VelaD049Layout",message)
+        }
+        if(expectParts) {
+            val approved=lang.localizedContext(context).getString(R.string.parts_instruction)
+            val actual=measured.filter { it.config.contains(SemanticsProperties.Text) }
+                .flatMap { it.config[SemanticsProperties.Text] }.map { it.text }
+            if(actual.none { it.replace('\n',' ')==approved }) {
+                val message="${lang.tag}/$screen: complete approved instruction absent; actual=$actual"
+                layoutFailures.add(message)
+                android.util.Log.e("VelaD049Layout",message)
+            }
+        }
+        android.util.Log.i("VelaD049Layout","checked locale=${lang.tag} screen=$screen nodes=${measured.size} errorsSoFar=${layoutFailures.size}")
     }
     private fun capture(lang:AppLanguage, state:String, nodes:Map<String,SemanticsNode> = emptyMap()) {
         rule.waitForIdle()
@@ -60,7 +77,7 @@ class ReleaseFixLayoutUiTest {
         for(lang in AppLanguage.entries) {
             seed(lang)
             node("home_play").performScrollTo()
-            textFits()
+            textFits(lang,"home")
             capture(lang,"home")
             node("home_regata").performScrollTo().assertIsNotEnabled()
             val block=node("home_regata_block").fetchSemanticsNode()
@@ -81,7 +98,7 @@ class ReleaseFixLayoutUiTest {
                 if(key!="top") open(key)
                 node("mission_header").assertExists()
                 node(tag).assertExists()
-                textFits()
+                textFits(lang,key,expectParts=key=="top"||key=="side")
                 val nodes=linkedMapOf("header" to node("mission_header").fetchSemanticsNode(),"field" to node(tag).fetchSemanticsNode())
                 if (key=="m06") {
                     val upper=displayed("m06_play")
@@ -105,6 +122,7 @@ class ReleaseFixLayoutUiTest {
                         rule.mainClock.advanceTimeBy(300)
                         node("m06_play").assertTextEquals(expected[1])
                         WindCrossing.entries.forEach{node("m06_choice_"+it.name.lowercase()).assertIsNotEnabled()}
+                        textFits(lang,"m06-stop")
                         capture(lang,"m06-stop")
                         node("m06_play").performClick()
                         rule.mainClock.advanceTimeBy(300)
@@ -118,6 +136,7 @@ class ReleaseFixLayoutUiTest {
                         assertFalse(after.m06!!.viewing)
                         assertFalse(after.m06!!.observed)
                         WindCrossing.entries.forEach{node("m06_choice_"+it.name.lowercase()).assertIsNotEnabled()}
+                        textFits(lang,"m06-replay")
                         capture(lang,"m06-replay")
                     } finally {rule.mainClock.autoAdvance=true}
                 } else {
@@ -138,5 +157,6 @@ class ReleaseFixLayoutUiTest {
                 node("mission_home").performClick()
             }
         }
+        assertTrue("D049 layout failures:\n"+layoutFailures.joinToString("\n"),layoutFailures.isEmpty())
     }
 }

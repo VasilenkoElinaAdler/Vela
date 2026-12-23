@@ -1,0 +1,105 @@
+name: D049 isolated responsive matrix diagnosis
+on:
+  push:
+    branches: [qa/d049-layout-598e7ae]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostic:
+    name: D049 matrix font ${{ matrix.profile }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ['1.0', '1.3']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+          cache-read-only: true
+      - name: Install Android SDK
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          if [[ -f "$SDK/platforms/android-36/android.jar" && -x "$SDK/build-tools/35.0.0/aapt2" ]]; then
+            echo 'Required Android SDK packages already installed.'
+          else
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            if [[ ! -x "$MANAGER" ]]; then
+              MANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+            fi
+            if [[ -z "$MANAGER" || ! -x "$MANAGER" ]]; then
+              echo '::error::Android SDK command-line tools not found'
+              exit 1
+            fi
+            "$MANAGER" --sdk_root="$SDK" 'platforms;android-36' 'build-tools;35.0.0'
+          fi
+          test -f "$SDK/platforms/android-36/android.jar"
+          test -x "$SDK/build-tools/35.0.0/aapt2"
+      - name: Verify scoped layout candidate and restore exact CI90 QA speech
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=598e7ae59c22019832108d8a077a0ac53abfe0d4
+          git merge-base --is-ancestor "$base" HEAD
+          diff -u <(printf '%s\n' '.github/workflows/d049-layout-diagnostic.yml' 'app/src/androidTest/java/com/velaelina/cards/ReleaseFixLayoutUiTest.kt' 'app/src/main/java/com/velaelina/cards/TrainingLesson.kt' 'scripts/d049_layout_diagnostic.sh') <(git diff --name-only "$base" HEAD)
+          mkdir -p qa-reports/diagnostic
+          printf 'Product SHA: %s\nDiagnostic SHA: %s\n' "$base" "$(git rev-parse HEAD)" | tee qa-reports/diagnostic/identity.txt
+          if ! command -v espeak || ! command -v ffmpeg; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends espeak ffmpeg
+          fi
+          archive="$RUNNER_TEMP/ci90-frozen-reports.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17309408832/zip" > "$archive"
+          python3 scripts/release_fix_audio_freeze.py restore "$archive" | tee qa-reports/diagnostic/qa-voice-producer.log
+          VELA_QA_PROVENANCE_SHA256=$(sed -n 's/^PROVENANCE_SHA256=//p' qa-reports/diagnostic/qa-voice-producer.log)
+          [[ "$VELA_QA_PROVENANCE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          export VELA_QA_PROVENANCE_SHA256
+          echo "VELA_QA_PROVENANCE_SHA256=$VELA_QA_PROVENANCE_SHA256" >> "$GITHUB_ENV"
+          python3 scripts/qa_voice_041.py verify --output qa-reports/voice-library
+          echo "ORG_GRADLE_PROJECT_velaQaVoiceLibrary=$GITHUB_WORKSPACE/qa-reports/voice-library" >> "$GITHUB_ENV"
+      - name: Build diagnostic instrumentation and verify frozen runtime audio
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+          python3 scripts/release_fix_audio_freeze.py apk app/build/outputs/apk/debug/app-debug.apk | tee qa-reports/diagnostic/audio-freeze-check.txt
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Audit five screen sizes across all four locales
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          DIAGNOSTIC_PROFILE: ${{ matrix.profile }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          avd-name: vela-layout-${{ matrix.profile }}
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/d049_layout_diagnostic.sh
+      - name: Upload diagnostic results only (no APK)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: d049-layout-font-${{ matrix.profile }}
+          path: qa-reports/diagnostic/
+          if-no-files-found: error
+          retention-days: 14
