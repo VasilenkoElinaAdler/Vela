@@ -102,7 +102,12 @@ class ReleaseFixLayoutUiTest {
                 val nodes=linkedMapOf("header" to node("mission_header").fetchSemanticsNode(),"field" to node(tag).fetchSemanticsNode())
                 if (key=="m06") {
                     val upper=displayed("m06_play")
-                    val choices=WindCrossing.entries.map{displayed("m06_choice_"+it.name.lowercase())}
+                    val choices=WindCrossing.entries.map { crossing ->
+                        val tagChoice="m06_choice_"+crossing.name.lowercase()
+                        // D040: preserve the entire approved single-word answer at every font.
+                        node(tagChoice).assertTextEquals(lang.localizedContext(context).getString(crossing.labelRes))
+                        displayed(tagChoice)
+                    }
                     assertEquals(choices[0].size.width,choices[1].size.width)
                     assertEquals(choices[0].size.height,choices[1].size.height)
                     val left=choices.minBy{it.positionInRoot.x}; val right=choices.maxBy{it.positionInRoot.x}
