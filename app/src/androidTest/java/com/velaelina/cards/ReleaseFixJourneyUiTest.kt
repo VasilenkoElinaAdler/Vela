@@ -73,8 +73,13 @@ class ReleaseFixJourneyUiTest {
         val reachability=InstrumentationRegistry.getArguments().getString("velaD049Reachability")=="true"
         val recorded=mutableSetOf<String>()
         fun userSwipeIfBelow(tag:String) {
+            // SemanticsNode geometry is live, not a snapshot. Read the actual
+            // pre-gesture coordinates now, before the next layout pass.
             val before=node(tag).fetchSemanticsNode()
-            if(before.positionInRoot.y+before.size.height <= before.boundsInRoot.bottom+2f) return
+            val beforePosition=before.positionInRoot
+            val beforeBounds=before.boundsInRoot
+            val beforeSize=before.size
+            if(beforePosition.y+beforeSize.height <= beforeBounds.bottom+2f) return
             val viewport=rule.onRoot().fetchSemanticsNode().size
             rule.onRoot().performTouchInput {
                 swipe(Offset(viewport.width*.5f,viewport.height*.88f),
@@ -82,16 +87,18 @@ class ReleaseFixJourneyUiTest {
             }
             rule.waitForIdle()
             val after=node(tag).fetchSemanticsNode()
-            assertTrue("Physical swipe could not reveal $tag: ${before.positionInRoot} -> ${after.positionInRoot}",
-                after.positionInRoot.y < before.positionInRoot.y-1f)
-            android.util.Log.i("VelaD049Reachability","locale=${language.tag} physicalSwipe=$tag from=${before.positionInRoot.y} to=${after.positionInRoot.y}")
+            val afterPosition=after.positionInRoot
+            val afterBounds=after.boundsInRoot
+            android.util.Log.i("VelaD049Reachability","locale=${language.tag} physicalSwipe=$tag from=$beforePosition to=$afterPosition before=$beforeBounds after=$afterBounds")
+            assertTrue("Physical swipe could not reveal $tag: $beforePosition -> $afterPosition",
+                afterPosition.y < beforePosition.y-1f)
         }
-        fun reachEvidence(key:String, tag:String, before:androidx.compose.ui.semantics.SemanticsNode,
+        fun reachEvidence(key:String, tag:String, before:androidx.compose.ui.geometry.Rect,
             after:androidx.compose.ui.semantics.SemanticsNode) {
             if(!reachability || !recorded.add(key)) return
             val heading=rule.onAllNodesWithTag("parts_word").fetchSemanticsNodes().firstOrNull()
             val headingFull=heading?.let{it.boundsInRoot.height+2f>=it.size.height && it.boundsInRoot.width+2f>=it.size.width}
-            android.util.Log.i("VelaD049Reachability","locale=${language.tag} mission=$key tag=$tag before=${before.boundsInRoot} after=${after.boundsInRoot} size=${after.size} headingFullyVisible=$headingFull")
+            android.util.Log.i("VelaD049Reachability","locale=${language.tag} mission=$key tag=$tag before=$before after=${after.boundsInRoot} size=${after.size} headingFullyVisible=$headingFull")
             evidence("reach-$key",mapOf("field" to after))
         }
         fun <Q:Any> complete(mission:TrainingMission<Q>, play:(Q)->Unit, next:Boolean=true) {
@@ -139,7 +146,7 @@ class ReleaseFixJourneyUiTest {
                 fun point(part:BoatPart)=if(mission==PartsMission.TOP && part==BoatPart.TIMON) Offset((530f-66f)/879f,(1280f-589f)/899f)
                     else if(mission==PartsMission.TOP && part==BoatPart.POPA) Offset((532f-66f)/879f,(1310f-589f)/899f)
                     else partPoint(part.word,mission==PartsMission.SIDE)
-                val before=node("parts_field").fetchSemanticsNode()
+                val before=node("parts_field").fetchSemanticsNode().boundsInRoot
                 val saved=store.resumeAttempt(mission)
                 if(reachability && mission.storageKey !in recorded) userSwipeIfBelow("parts_field")
                 val field=fullVisible("parts_field")
@@ -163,7 +170,7 @@ class ReleaseFixJourneyUiTest {
             val field=node("m03_field")
             val size=field.fetchSemanticsNode().size
             val index=boats.indices.first{terms[abs((it*45-135+540)%360-180)]==q.voiceId}
-            val before=field.fetchSemanticsNode()
+            val before=field.fetchSemanticsNode().boundsInRoot
             if(reachability && "courses" !in recorded) {
                 val saved=store.resumeAttempt(M03Mission)
                 userSwipeIfBelow("m03_field")
@@ -191,7 +198,7 @@ class ReleaseFixJourneyUiTest {
         rule.waitUntil(10_000){store.introSeen(M04Mission,m04First.attemptId!!) && store.load(M04Mission).timingOpen}
         complete(M04Mission,{q ->
             val field=node("m04_steering_field")
-            val before=field.fetchSemanticsNode()
+            val before=field.fetchSemanticsNode().boundsInRoot
             // Steering requires the entire diagram, not a partially visible drag surface.
             val visible=fullVisible("m04_steering_field")
             reachEvidence("m04","m04_steering_field",before,visible)
@@ -211,7 +218,7 @@ class ReleaseFixJourneyUiTest {
             }
         })
         complete(M05Mission,{q ->
-            val before=node("m05_choice_0").fetchSemanticsNode()
+            val before=node("m05_choice_0").fetchSemanticsNode().boundsInRoot
             val left=fullVisible("m05_choice_0")
             val right=fullVisible("m05_choice_1")
             assertEquals(left.size.width,right.size.width)
