@@ -35,9 +35,8 @@ private var SemanticsPropertyReceiver.velaTextFits by VelaTextFits
  */
 @Composable
 internal fun labelsFit(labels: List<String>, width: Dp, size: TextUnit,
-    weight: FontWeight? = null): Boolean {
+    weight: FontWeight? = null, base: TextStyle = LocalTextStyle.current): Boolean {
     val measurer = rememberTextMeasurer()
-    val base = LocalTextStyle.current
     val pixels = with(LocalDensity.current) { width.toPx() }
     if (!pixels.isFinite()) return true
     if (pixels <= 0f) return false
@@ -49,13 +48,12 @@ internal fun labelsFit(labels: List<String>, width: Dp, size: TextUnit,
 
 @Composable
 internal fun equalLabelFont(labels: List<String>, width: Dp, preferred: TextUnit,
-    weight: FontWeight? = null): TextUnit? {
+    weight: FontWeight? = null, base: TextStyle = LocalTextStyle.current): TextUnit? {
     val measurer = rememberTextMeasurer()
-    val base = LocalTextStyle.current
     val pixels = with(LocalDensity.current) { width.toPx() }
     if (!pixels.isFinite()) return preferred
     if (pixels <= 0f) return null
-    val minimum = minOf(preferred.value, 14f)
+    val minimum = velaReadableFloor(preferred).value
     var size = preferred.value
     while (true) {
         val style = base.merge(TextStyle(fontSize = size.sp, fontWeight = weight))
@@ -100,7 +98,7 @@ internal fun VelaFitText(text: String, modifier: Modifier = Modifier,
         else if (inherited != TextUnit.Unspecified) inherited else 16.sp
     BoxWithConstraints(modifier.semantics(mergeDescendants = true) {},
         contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.CenterStart) {
-        val minimum = minOf(preferred.value, 14f).sp
+        val minimum = velaReadableFloor(preferred)
         val usePlan = plannedLines != null && !labelsFit(listOf(text), maxWidth, minimum, fontWeight)
         val displayed = if (usePlan) requireNotNull(plannedLines) else text
         val size = equalLabelFont(listOf(displayed), maxWidth, preferred, fontWeight) ?: minimum

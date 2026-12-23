@@ -43,8 +43,63 @@ class ReleaseFixJourneyUiTest {
             rule.mainClock.advanceTimeBy(3500L)
             rule.waitForIdle()
         }
+        fun fullVisible(tag:String): androidx.compose.ui.semantics.SemanticsNode {
+            val n=node(tag).revealOnScreen().fetchSemanticsNode()
+            assertTrue("$tag clipped horizontally: "+n.boundsInRoot, n.boundsInRoot.width+2f>=n.size.width)
+            assertTrue("$tag clipped vertically: "+n.boundsInRoot, n.boundsInRoot.height+2f>=n.size.height)
+            return n
+        }
         fun tap(tag:String) {
-            node(tag).assertIsEnabled().assertIsDisplayed().performTouchInput{click()}
+            fullVisible(tag)
+            node(tag).assertIsEnabled().performTouchInput{click()}
+        }
+        // Capture the real displayed frame, not the previous screen's SurfaceFlinger buffer.
+        fun evidence(name:String, nodes:Map<String,androidx.compose.ui.semantics.SemanticsNode>) {
+            rule.waitForIdle()
+            val instrument=InstrumentationRegistry.getInstrumentation()
+            val activity=rule.activity
+            val committed=java.util.concurrent.CountDownLatch(1)
+            instrument.runOnMainSync {
+                val decor=activity.window.decorView
+                check(decor.isHardwareAccelerated)
+                decor.viewTreeObserver.registerFrameCommitCallback { committed.countDown() }
+                decor.postInvalidateOnAnimation()
+            }
+            assertTrue("No native frame submitted for $name",committed.await(5,java.util.concurrent.TimeUnit.SECONDS))
+            instrument.uiAutomation.waitForIdle(300,5000)
+            val bmp=requireNotNull(instrument.uiAutomation.takeScreenshot())
+            try { C00PixelEvidence.record(activity,"rf-${language.tag}-$name",bmp,nodes) } finally {bmp.recycle()}
+        }
+        val reachability=InstrumentationRegistry.getArguments().getString("velaD049Reachability")=="true"
+        val recorded=mutableSetOf<String>()
+        fun userSwipeIfBelow(tag:String) {
+            // SemanticsNode geometry is live, not a snapshot. Read the actual
+            // pre-gesture coordinates now, before the next layout pass.
+            val before=node(tag).fetchSemanticsNode()
+            val beforePosition=before.positionInRoot
+            val beforeBounds=before.boundsInRoot
+            val beforeSize=before.size
+            if(beforePosition.y+beforeSize.height <= beforeBounds.bottom+2f) return
+            val viewport=rule.onRoot().fetchSemanticsNode().size
+            rule.onRoot().performTouchInput {
+                swipe(Offset(viewport.width*.5f,viewport.height*.88f),
+                    Offset(viewport.width*.5f,viewport.height*.45f),durationMillis=400L)
+            }
+            rule.waitForIdle()
+            val after=node(tag).fetchSemanticsNode()
+            val afterPosition=after.positionInRoot
+            val afterBounds=after.boundsInRoot
+            android.util.Log.i("VelaD049Reachability","locale=${language.tag} physicalSwipe=$tag from=$beforePosition to=$afterPosition before=$beforeBounds after=$afterBounds")
+            assertTrue("Physical swipe could not reveal $tag: $beforePosition -> $afterPosition",
+                afterPosition.y < beforePosition.y-1f)
+        }
+        fun reachEvidence(key:String, tag:String, before:androidx.compose.ui.geometry.Rect,
+            after:androidx.compose.ui.semantics.SemanticsNode) {
+            if(!reachability || !recorded.add(key)) return
+            val heading=rule.onAllNodesWithTag("parts_word").fetchSemanticsNodes().firstOrNull()
+            val headingFull=heading?.let{it.boundsInRoot.height+2f>=it.size.height && it.boundsInRoot.width+2f>=it.size.width}
+            android.util.Log.i("VelaD049Reachability","locale=${language.tag} mission=$key tag=$tag before=$before after=${after.boundsInRoot} size=${after.size} headingFullyVisible=$headingFull")
+            evidence("reach-$key",mapOf("field" to after))
         }
         fun <Q:Any> complete(mission:TrainingMission<Q>, play:(Q)->Unit, next:Boolean=true) {
             val initial=store.resumeAttempt(mission)
@@ -57,6 +112,7 @@ class ReleaseFixJourneyUiTest {
                 assertTrue("not earned $id",id in store.load(mission).completed)
             }
             val result=store.resumeAttempt(mission)
+            assertEquals("clean journey lost a heart in ${mission.storageKey}",initial.lives,result.lives)
             assertTrue(mission.storageKey,result.won)
             assertEquals(mission.required.size,result.stars)
             assertEquals(mission.required.size,store.score(mission))
@@ -80,19 +136,31 @@ class ReleaseFixJourneyUiTest {
                 node("terminal_missions").revealOnScreen() // Only scroll when native bounds are clipped.
             }
             node("terminal_missions").assertExists()
-            val bmp=requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
-            try { C00PixelEvidence.record(rule.activity,"rf-${language.tag}-result-${mission.storageKey}",bmp,
-                mapOf("terminal" to node("terminal_missions").fetchSemanticsNode())) } finally {bmp.recycle()}
+            evidence("result-${mission.storageKey}",mapOf("terminal" to node("terminal_missions").fetchSemanticsNode()))
             if(next) node("next_mission").performScrollTo().performClick()
         }
         node("home_play").performScrollTo().performClick()
         node("mission_top").performScrollTo().performClick()
         for(mission in listOf(PartsMission.TOP,PartsMission.SIDE)) {
             complete(mission,{q ->
-                val point=if(mission==PartsMission.TOP && q==BoatPart.TIMON) Offset((530f-66f)/879f,(1280f-589f)/899f)
-                    else if(mission==PartsMission.TOP && q==BoatPart.POPA) Offset((532f-66f)/879f,(1310f-589f)/899f)
-                    else partPoint(q.word,mission==PartsMission.SIDE)
-                accept(mission){node("parts_field").tapDiagramPoint(point)}
+                fun point(part:BoatPart)=if(mission==PartsMission.TOP && part==BoatPart.TIMON) Offset((530f-66f)/879f,(1280f-589f)/899f)
+                    else if(mission==PartsMission.TOP && part==BoatPart.POPA) Offset((532f-66f)/879f,(1310f-589f)/899f)
+                    else partPoint(part.word,mission==PartsMission.SIDE)
+                val before=node("parts_field").fetchSemanticsNode().boundsInRoot
+                val saved=store.resumeAttempt(mission)
+                if(reachability && mission.storageKey !in recorded) userSwipeIfBelow("parts_field")
+                val field=fullVisible("parts_field")
+                for(part in mission.parts) {
+                    val p=point(part)
+                    val target=field.positionInRoot+Offset(p.x*field.size.width,p.y*field.size.height)
+                    assertTrue("unreachable ${mission.storageKey}/$part at $target",field.boundsInRoot.contains(target))
+                }
+                val after=store.resumeAttempt(mission)
+                assertEquals(saved.revision,after.revision)
+                assertEquals(saved.lives,after.lives)
+                assertEquals(saved.stars,after.stars)
+                reachEvidence(mission.storageKey,"parts_field",before,field)
+                accept(mission){node("parts_field").tapDiagramPoint(point(q))}
             })
         }
         val boats=listOf(Offset(630f,210f),Offset(900f,330f),Offset(1050f,610f),Offset(900f,885f),
@@ -102,6 +170,20 @@ class ReleaseFixJourneyUiTest {
             val field=node("m03_field")
             val size=field.fetchSemanticsNode().size
             val index=boats.indices.first{terms[abs((it*45-135+540)%360-180)]==q.voiceId}
+            val before=field.fetchSemanticsNode().boundsInRoot
+            if(reachability && "courses" !in recorded) {
+                val saved=store.resumeAttempt(M03Mission)
+                userSwipeIfBelow("m03_field")
+                // Each of the eight independent accessible zones must be completely reachable.
+                for(i in 1..8) fullVisible("m03_boat_0$i")
+                val after=store.resumeAttempt(M03Mission)
+                assertEquals(saved.revision,after.revision)
+                assertEquals(saved.lives,after.lives)
+                assertEquals(saved.stars,after.stars)
+            }
+            val targetTag="m03_boat_0${index+1}"
+            val targetNode=fullVisible(targetTag)
+            reachEvidence("courses",targetTag,before,targetNode)
             val reference=boats[index]
             val pivot=Offset(629.5f,610.5f)
             val delta=reference-pivot
@@ -115,8 +197,12 @@ class ReleaseFixJourneyUiTest {
         val m04First=store.resumeAttempt(M04Mission)
         rule.waitUntil(10_000){store.introSeen(M04Mission,m04First.attemptId!!) && store.load(M04Mission).timingOpen}
         complete(M04Mission,{q ->
-            val field=node("m04_steering_field").assertIsDisplayed()
-            val ratio=field.fetchSemanticsNode().size.width/767f
+            val field=node("m04_steering_field")
+            val before=field.fetchSemanticsNode().boundsInRoot
+            // Steering requires the entire diagram, not a partially visible drag surface.
+            val visible=fullVisible("m04_steering_field")
+            reachEvidence("m04","m04_steering_field",before,visible)
+            val ratio=visible.size.width/767f
             val a=Math.toRadians(q.start.toDouble())
             fun point(x:Float,y:Float)=Offset(382f+x*cos(a).toFloat()-y*sin(a).toFloat(),608f+x*sin(a).toFloat()+y*cos(a).toFloat())*ratio
             val side=if(q.goal>q.start)-1f else 1f
@@ -131,7 +217,15 @@ class ReleaseFixJourneyUiTest {
                 } finally {rule.mainClock.autoAdvance=true}
             }
         })
-        complete(M05Mission,{q -> accept(M05Mission){tap("m05_choice_"+if(q.correctOnLeft)0 else 1)} })
+        complete(M05Mission,{q ->
+            val before=node("m05_choice_0").fetchSemanticsNode().boundsInRoot
+            val left=fullVisible("m05_choice_0")
+            val right=fullVisible("m05_choice_1")
+            assertEquals(left.size.width,right.size.width)
+            assertEquals(left.size.height,right.size.height)
+            reachEvidence("m05","m05_choice_0",before,left)
+            accept(M05Mission){tap("m05_choice_"+if(q.correctOnLeft)0 else 1)}
+        })
         val watches=listOf("Ver maniobra","Watch manoeuvre","Voir la manœuvre","Смотреть манёвр")
         fun awaitEnabled(tag:String) {
             rule.waitUntil(10_000) {
@@ -204,9 +298,20 @@ class ReleaseFixJourneyUiTest {
                 assertTrue("M07 actual answer control absent or disabled for $id",available)
             } finally {rule.mainClock.autoAdvance=true}
             node("m07_field").assertIsDisplayed()
+            for(choice in q.choices) {
+                val choiceTag="m07_choice_"+choice.name.lowercase()
+                fullVisible(choiceTag)
+                node(choiceTag).assertTextEquals(language.localizedContext(context).getString(choice.labelRes))
+            }
+            val groups=rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaGroupFits),useUnmergedTree=true).fetchSemanticsNodes()
+            assertTrue("M07 missing group contract",groups.isNotEmpty())
+            assertTrue("M07 adaptive group failed for $id",groups.all{it.config[VelaGroupFits]})
+            val measured=rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaTextFits),useUnmergedTree=true).fetchSemanticsNodes()
+            assertTrue("M07 text overflow for $id",measured.isNotEmpty() && measured.all{it.config[VelaTextFits]})
             // Original physical answer action and durable revision checks retained.
             accept(m07){tap(tag)}
         },false)
+        if(reachability) assertEquals(setOf("top","side","courses","m04","m05"),recorded)
         assertEquals(MissionRegistry.taskIds,seen)
         assertEquals(43,store.totalScore())
         assertEquals(43,store.earnedTaskIds().size)

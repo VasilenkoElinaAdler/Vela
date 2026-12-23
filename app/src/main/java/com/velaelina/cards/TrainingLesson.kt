@@ -55,6 +55,7 @@ internal fun <Q : Any> TrainingLesson(
     voiceSequence: ((Q) -> List<String>)? = null,
     onSpeaking: (String?) -> Unit = {},
     compactChoiceLayout: Boolean = false,
+    adaptiveTextGroups: List<VelaTextGroupRequirement> = emptyList(),
     repeatCorrectVoice: Boolean = false,
     acceptedVoiceId: ((Q) -> String)? = null,
     firstVoiceHint: Boolean = false,
@@ -270,9 +271,13 @@ internal fun <Q : Any> TrainingLesson(
             val innerScroll = fieldOwnsScroll && !saveFailed && !state.done && !(showReaction && reaction != null)
             val minBody = if (innerScroll) maxHeight else ((if (compactChoiceLayout) 260f else 500f) * maxOf(1f, fontScale)).dp
             val scroll = if (!innerScroll && maxHeight < minBody) Modifier.verticalScroll(rememberScrollState()) else Modifier
+            val framePlan=planVelaFrame(maxWidth,
+                if(!saveFailed && !state.done && !(showReaction && reaction != null)) adaptiveTextGroups else emptyList(),
+                regularInset=if(compactChoiceLayout)4.dp else 12.dp)
             Column(Modifier.fillMaxWidth().then(scroll).height(maxOf(maxHeight, minBody))
                 .missionOuterFrame()
-                .padding(horizontal = if (compactChoiceLayout) 4.dp else 12.dp, vertical = 10.dp),
+                .padding(horizontal = framePlan.inset, vertical = 10.dp)
+                .velaGroupFits(framePlan.fits),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 val body = Modifier.weight(1f).fillMaxWidth()
                 val question = state.current
@@ -299,9 +304,23 @@ internal fun <Q : Any> TrainingLesson(
                             null -> instruction
                         }
                         val fieldModifier = if (instruction != null && prompt != null) {
-                            VelaFitText(stringResource(prompt),
+                            val promptText = stringResource(prompt)
+                            // D040: predefined whole-word lines for the approved M01/M02
+                            // instruction; not automatic wrapping or a new translation.
+                            val plannedPrompt = if (prompt == R.string.parts_instruction) {
+                                val firstLineWords = when (store.language) {
+                                    AppLanguage.ES -> 3 // Toca la parte / correcta del barco.
+                                    AppLanguage.EN -> 4 // Tap the correct part / of the boat.
+                                    AppLanguage.FR -> 4 // Touche la bonne partie / du bateau.
+                                    AppLanguage.RU -> 3 // Нажми на нужную / часть яхты.
+                                }
+                                val words = promptText.split(' ')
+                                words.take(firstLineWords).joinToString(" ") + "\n" +
+                                    words.drop(firstLineWords).joinToString(" ")
+                            } else null
+                            VelaFitText(promptText,
                                 color = if (feedback?.correct == true) VelaPalette.Gold else Color.White, fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+                                fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, plannedLines = plannedPrompt)
                             body
                         } else {
                             val answer = prompt?.let { stringResource(it) }

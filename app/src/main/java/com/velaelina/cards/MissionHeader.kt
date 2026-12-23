@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,15 +58,15 @@ internal fun MissionNavigation(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val labels = listOf("← " + stringResource(R.string.home)) +
             if (onMissions != null) listOf(stringResource(R.string.missions)) else emptyList()
-        val gaps = (labels.size + (if (showVoice) 1 else 0) - 1) * 8
-        val available = (maxWidth - gaps.dp - (if (showVoice) 52.dp else 0.dp)) / labels.size - 12.dp
-        val font = equalLabelFont(labels, available, 19.sp, FontWeight.Bold) ?: 14.sp
+        val plan=planVelaEqualText(labels,maxWidth,VelaTextGroups.navigation(labels.size,showVoice),
+            MaterialTheme.typography.labelLarge)
+        val font=plan.font
         Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().velaGroupFits(plan.fits),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-        NavigationButton(R.string.home, onHome, Modifier.weight(1f).testTag("mission_home"), font)
+        NavigationButton(R.string.home, onHome, Modifier.width(plan.slotWidth).testTag("mission_home"), font,plan.contentInset)
         if (showVoice) {
             val label = stringResource(R.string.parts_listen)
             val pulse=remember { Animatable(1f) }
@@ -113,20 +114,20 @@ internal fun MissionNavigation(
             }
         }
         if (onMissions != null) {
-            NavigationButton(R.string.missions, onMissions, Modifier.weight(1f).testTag("missions_back"), font)
+            NavigationButton(R.string.missions, onMissions, Modifier.width(plan.slotWidth).testTag("missions_back"), font,plan.contentInset)
         }
         }
     }
 }
 
 @Composable
-private fun NavigationButton(label: Int, onClick: () -> Unit, modifier: Modifier, font: TextUnit) {
+private fun NavigationButton(label: Int, onClick: () -> Unit, modifier: Modifier, font: TextUnit, contentInset: androidx.compose.ui.unit.Dp) {
     OutlinedButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp),
         border = BorderStroke(3.dp, VelaPalette.Pink),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = VelaPalette.Purple, contentColor = Color.White),
-        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = contentInset, vertical = 8.dp),
     ) {
         VelaMeasuredText((if (label == R.string.home) "← " else "") + stringResource(label), fontSize = font, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     }

@@ -2,6 +2,7 @@ package com.velaelina.cards
 
 import android.content.Context
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,15 +36,55 @@ class ReleaseFixLayoutUiTest {
         assertTrue("$tag clipped vertically: "+n.boundsInRoot, abs(n.boundsInRoot.height-n.size.height)<=2)
         return n
     }
-    private fun textFits() {
+    private val layoutFailures = mutableListOf<String>()
+    private fun textFits(lang: AppLanguage, screen: String, expectParts: Boolean = false, expectGroup: Boolean = true) {
         val measured=rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaTextFits),useUnmergedTree=true).fetchSemanticsNodes()
-        assertTrue(measured.isNotEmpty())
-        measured.forEach { assertTrue("Text overflow or broken word: "+it.config,it.config[VelaTextFits]) }
+        if (measured.isEmpty()) layoutFailures.add("${lang.tag}/$screen: no measured text")
+        val groups=rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaGroupFits),useUnmergedTree=true).fetchSemanticsNodes()
+        if(expectGroup && groups.isEmpty()) layoutFailures.add("${lang.tag}/$screen: missing adaptive layout contract")
+        groups.filter { !it.config[VelaGroupFits] }.forEach {
+            val message="${lang.tag}/$screen: adaptive group cannot fit all approved labels: "+it.config
+            layoutFailures.add(message)
+            android.util.Log.e("VelaD049Layout",message)
+        }
+        measured.filter { !it.config[VelaTextFits] }.forEach {
+            val message="${lang.tag}/$screen: Text overflow or broken word: "+it.config
+            layoutFailures.add(message)
+            android.util.Log.e("VelaD049Layout",message)
+        }
+        if(expectParts) {
+            val approved=lang.localizedContext(context).getString(R.string.parts_instruction)
+            val actual=measured.filter { it.config.contains(SemanticsProperties.Text) }
+                .flatMap { it.config[SemanticsProperties.Text] }.map { it.text }
+            if(actual.none { it.replace('\n',' ')==approved }) {
+                val message="${lang.tag}/$screen: complete approved instruction absent; actual=$actual"
+                layoutFailures.add(message)
+                android.util.Log.e("VelaD049Layout",message)
+            }
+        }
+        android.util.Log.i("VelaD049Layout","checked locale=${lang.tag} screen=$screen nodes=${measured.size} errorsSoFar=${layoutFailures.size}")
     }
     private fun capture(lang:AppLanguage, state:String, nodes:Map<String,SemanticsNode> = emptyMap()) {
         rule.waitForIdle()
-        val bmp=requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
-        try { C00PixelEvidence.record(rule.activity,"rf-${lang.tag}-$state",bmp,nodes) } finally { bmp.recycle() }
+        val instrument=InstrumentationRegistry.getInstrumentation()
+        // Compose semantics may already describe the next screen while SurfaceFlinger
+        // still displays the old screen. Request a real frame after the assertions
+        // and wait for its submission, then for native accessibility-idle (C00).
+        // Both waits are bounded and failure is fatal; do not advance the game clock.
+        val committed=java.util.concurrent.CountDownLatch(1)
+        val activity=rule.activity
+        instrument.runOnMainSync {
+            val decor=activity.window.decorView
+            check(decor.isHardwareAccelerated) { "Native capture requires hardware rendering" }
+            decor.viewTreeObserver.registerFrameCommitCallback { committed.countDown() }
+            decor.postInvalidateOnAnimation()
+        }
+        assertTrue("No native frame submitted for $state",
+            committed.await(5,java.util.concurrent.TimeUnit.SECONDS))
+        val automation=instrument.uiAutomation
+        automation.waitForIdle(300,5000)
+        val bmp=requireNotNull(automation.takeScreenshot())
+        try { C00PixelEvidence.record(activity,"rf-${lang.tag}-$state",bmp,nodes) } finally { bmp.recycle() }
     }
     private fun open(key:String) {
         node("home_play").performScrollTo().performClick()
@@ -51,6 +92,9 @@ class ReleaseFixLayoutUiTest {
         node("mission_header").assertExists()
     }
     @Test fun primaryMatrix() {
+        assertEquals(7,MissionRegistry.missions.size)
+        assertEquals(43,MissionRegistry.taskIds.size)
+        assertEquals(listOf(7,6,8,4,8,4,6),MissionRegistry.missions.map { it.required.size })
         val tags=mapOf("top" to "parts_field","side" to "parts_field","courses" to "m03_field",
             "m04" to "m04_steering_field","m05" to "m05_choice_0","m06" to "m06_trajectory_field","m07" to "m07_field")
         val labels=mapOf(AppLanguage.ES to listOf("Ver maniobra","Detener maniobra","Repetir maniobra"),
@@ -60,7 +104,7 @@ class ReleaseFixLayoutUiTest {
         for(lang in AppLanguage.entries) {
             seed(lang)
             node("home_play").performScrollTo()
-            textFits()
+            textFits(lang,"home")
             capture(lang,"home")
             node("home_regata").performScrollTo().assertIsNotEnabled()
             val block=node("home_regata_block").fetchSemanticsNode()
@@ -69,23 +113,32 @@ class ReleaseFixLayoutUiTest {
             assertEquals(play.size.width,block.size.width)
             assertEquals(play.size.width,audio.size.width)
             assertTrue(play.positionInRoot.y<audio.positionInRoot.y && audio.positionInRoot.y<block.positionInRoot.y)
+            textFits(lang,"home-regata")
             capture(lang,"home-regata",mapOf("play" to play,"settings" to audio,"regata" to block))
             node("audio_settings").performScrollTo().performClick()
             node("audio_voice").assertIsDisplayed(); node("audio_effects").assertIsDisplayed()
+            textFits(lang,"settings",expectGroup=false)
             capture(lang,"settings")
             rule.onNodeWithText(lang.localizedContext(context).getString(R.string.audio_close)).performClick()
             node("home_play").performScrollTo().performClick()
+            node("mission_top").assertExists()
+            textFits(lang,"catalogue")
             capture(lang,"catalogue")
             node("mission_top").performScrollTo().performClick()
             for((key,tag) in tags) {
                 if(key!="top") open(key)
                 node("mission_header").assertExists()
                 node(tag).assertExists()
-                textFits()
+                textFits(lang,key,expectParts=key=="top"||key=="side")
                 val nodes=linkedMapOf("header" to node("mission_header").fetchSemanticsNode(),"field" to node(tag).fetchSemanticsNode())
                 if (key=="m06") {
                     val upper=displayed("m06_play")
-                    val choices=WindCrossing.entries.map{displayed("m06_choice_"+it.name.lowercase())}
+                    val choices=WindCrossing.entries.map { crossing ->
+                        val tagChoice="m06_choice_"+crossing.name.lowercase()
+                        // D040: preserve the entire approved single-word answer at every font.
+                        node(tagChoice).assertTextEquals(lang.localizedContext(context).getString(crossing.labelRes))
+                        displayed(tagChoice)
+                    }
                     assertEquals(choices[0].size.width,choices[1].size.width)
                     assertEquals(choices[0].size.height,choices[1].size.height)
                     val left=choices.minBy{it.positionInRoot.x}; val right=choices.maxBy{it.positionInRoot.x}
@@ -105,6 +158,7 @@ class ReleaseFixLayoutUiTest {
                         rule.mainClock.advanceTimeBy(300)
                         node("m06_play").assertTextEquals(expected[1])
                         WindCrossing.entries.forEach{node("m06_choice_"+it.name.lowercase()).assertIsNotEnabled()}
+                        textFits(lang,"m06-stop")
                         capture(lang,"m06-stop")
                         node("m06_play").performClick()
                         rule.mainClock.advanceTimeBy(300)
@@ -118,6 +172,7 @@ class ReleaseFixLayoutUiTest {
                         assertFalse(after.m06!!.viewing)
                         assertFalse(after.m06!!.observed)
                         WindCrossing.entries.forEach{node("m06_choice_"+it.name.lowercase()).assertIsNotEnabled()}
+                        textFits(lang,"m06-replay")
                         capture(lang,"m06-replay")
                     } finally {rule.mainClock.autoAdvance=true}
                 } else {
@@ -138,5 +193,6 @@ class ReleaseFixLayoutUiTest {
                 node("mission_home").performClick()
             }
         }
+        assertTrue("D049 layout failures:\n"+layoutFailures.joinToString("\n"),layoutFailures.isEmpty())
     }
 }

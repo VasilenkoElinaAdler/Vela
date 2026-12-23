@@ -19,7 +19,7 @@ internal fun M06Lesson(
             fresh=fresh,onFreshStarted=onFreshStarted,assetsReady=reactions!=null && model!=null,
             reactionArt=reactions.orEmpty(),word={""},voiceId={"m06.question"},
             acceptedVoiceId={if(it.crossing==WindCrossing.PROA) "m06.virada" else "m06.trasluchada"},
-            showOutlineBeforeReaction=true,fieldOwnsScroll=true) { question,feedback,attemptId,onAnswer,modifier ->
+            showOutlineBeforeReaction=true,fieldOwnsScroll=true,adaptiveTextGroups=m06TextRequirements()) { question,feedback,attemptId,onAnswer,modifier ->
             val control=LocalM06FieldControl.current
             if(control==null) TackChangeField(question,attemptId,feedback,false,onAnswer,modifier)
             else M06Rev3Field(question,requireNotNull(model),control,feedback,onAnswer,modifier)
