@@ -79,7 +79,7 @@ internal fun M07AnswerField(
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = surface, contentColor = Color.White,
                             disabledContainerColor = surface, disabledContentColor = Color.White),
-                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = plan.contentInset, vertical = 6.dp),
                     ) {
                         VelaMeasuredText(stringResource(choice.labelRes), fontSize = font,
                             fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)

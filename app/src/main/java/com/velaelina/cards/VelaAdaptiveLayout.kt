@@ -46,8 +46,9 @@ internal fun Modifier.velaGroupFits(fits: Boolean) = semantics { this[VelaGroupF
 internal object VelaTextGroups {
     val maneuverAnswers = VelaEqualTextSpec(20.sp,8.dp,4.dp)
     val maneuverPlayback = VelaEqualTextSpec(20.sp,0.dp,8.dp,slots=1,minimumInset=4.dp)
-    // M07 retains its extra 2 dp per side text safety allowance.
-    val sailAnswers = VelaEqualTextSpec(22.sp,7.dp,4.dp,FontWeight.Bold)
+    // The allocator must use the exact padding drawn by the button, not a
+    // second fictitious safety inset. Real glyph/bounds checks remain mandatory.
+    val sailAnswers = VelaEqualTextSpec(22.sp,7.dp,2.dp,FontWeight.Bold)
     val courseCaptions = VelaEqualTextSpec(16.sp,0.dp,0.dp)
     val homeLanguages = VelaEqualTextSpec(20.sp,12.dp,8.dp,FontWeight.Medium,minimumInset=4.dp)
     val homeScores = VelaEqualTextSpec(18.sp,12.dp,8.dp,minimumInset=4.dp)

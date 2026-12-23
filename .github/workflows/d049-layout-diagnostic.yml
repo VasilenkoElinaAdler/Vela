@@ -7,13 +7,17 @@ permissions:
   actions: read
 jobs:
   diagnostic:
-    name: D049 matrix font ${{ matrix.profile }}
+    name: D049 ${{ matrix.label }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        profile: ['1.0', '1.3']
+        include:
+          - {profile: '1.0', mode: layout, size: all, label: 'matrix font 1.0', artifact: 'layout-font-1.0'}
+          - {profile: '1.3', mode: layout, size: all, label: 'matrix font 1.3', artifact: 'layout-font-1.3'}
+          - {profile: '1.3', mode: reachability, size: '320x640', label: 'reachability 320x640 font 1.3', artifact: 'reach-320x640-1.3'}
+          - {profile: '1.3', mode: reachability, size: '360x640', label: 'reachability 360x640 font 1.3', artifact: 'reach-360x640-1.3'}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -55,7 +59,7 @@ jobs:
           set -euo pipefail
           base=598e7ae59c22019832108d8a077a0ac53abfe0d4
           git merge-base --is-ancestor "$base" HEAD
-          diff -u <(printf '%s\n' '.github/workflows/d049-layout-diagnostic.yml' 'app/src/androidTest/java/com/velaelina/cards/ReleaseFixLayoutUiTest.kt' 'app/src/main/java/com/velaelina/cards/HomeLanguageGrid.kt' 'app/src/main/java/com/velaelina/cards/M05CourseChange.kt' 'app/src/main/java/com/velaelina/cards/M06Lesson.kt' 'app/src/main/java/com/velaelina/cards/M06Maneuvers.kt' 'app/src/main/java/com/velaelina/cards/M06Rev3Field.kt' 'app/src/main/java/com/velaelina/cards/M07AnswerField.kt' 'app/src/main/java/com/velaelina/cards/M07Lesson.kt' 'app/src/main/java/com/velaelina/cards/MissionCatalogue.kt' 'app/src/main/java/com/velaelina/cards/MissionHeader.kt' 'app/src/main/java/com/velaelina/cards/PartsLesson.kt' 'app/src/main/java/com/velaelina/cards/TrainingLesson.kt' 'app/src/main/java/com/velaelina/cards/VelaAdaptiveLayout.kt' 'app/src/main/java/com/velaelina/cards/VelaFitText.kt' 'app/src/test/java/com/velaelina/cards/VelaAdaptiveLayoutTest.kt' 'docs/quality/D049_ADAPTIVE_LAYOUT.md' 'scripts/d049_layout_diagnostic.sh') <(git diff --name-only "$base" HEAD)
+          diff -u <(printf '%s\n' '.github/workflows/d049-layout-diagnostic.yml' 'app/src/androidTest/java/com/velaelina/cards/ReleaseFixJourneyUiTest.kt' 'app/src/androidTest/java/com/velaelina/cards/ReleaseFixLayoutUiTest.kt' 'app/src/main/java/com/velaelina/cards/HomeLanguageGrid.kt' 'app/src/main/java/com/velaelina/cards/M05CourseChange.kt' 'app/src/main/java/com/velaelina/cards/M06Lesson.kt' 'app/src/main/java/com/velaelina/cards/M06Maneuvers.kt' 'app/src/main/java/com/velaelina/cards/M06Rev3Field.kt' 'app/src/main/java/com/velaelina/cards/M07AnswerField.kt' 'app/src/main/java/com/velaelina/cards/M07Lesson.kt' 'app/src/main/java/com/velaelina/cards/MissionCatalogue.kt' 'app/src/main/java/com/velaelina/cards/MissionHeader.kt' 'app/src/main/java/com/velaelina/cards/PartsLesson.kt' 'app/src/main/java/com/velaelina/cards/TrainingLesson.kt' 'app/src/main/java/com/velaelina/cards/VelaAdaptiveLayout.kt' 'app/src/main/java/com/velaelina/cards/VelaFitText.kt' 'app/src/test/java/com/velaelina/cards/VelaAdaptiveLayoutTest.kt' 'docs/quality/D049_ADAPTIVE_LAYOUT.md' 'scripts/d049_layout_diagnostic.sh' 'scripts/d049_reachability_diagnostic.sh') <(git diff --name-only "$base" HEAD)
           mkdir -p qa-reports/diagnostic
           printf 'Product SHA: %s\nDiagnostic SHA: %s\n' "$base" "$(git rev-parse HEAD)" | tee qa-reports/diagnostic/identity.txt
           if ! command -v espeak || ! command -v ffmpeg; then
@@ -82,24 +86,25 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Audit five screen sizes across all four locales
+      - name: Audit native layout or full playable reachability across all four locales
         uses: reactivecircus/android-emulator-runner@v2
         env:
           DIAGNOSTIC_PROFILE: ${{ matrix.profile }}
+          DIAGNOSTIC_SIZE: ${{ matrix.size }}
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
-          avd-name: vela-layout-${{ matrix.profile }}
+          avd-name: vela-${{ matrix.artifact }}
           force-avd-creation: true
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/d049_layout_diagnostic.sh
+          script: bash scripts/d049_${{ matrix.mode }}_diagnostic.sh
       - name: Upload diagnostic results only (no APK)
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: d049-layout-font-${{ matrix.profile }}
+          name: d049-${{ matrix.artifact }}
           path: qa-reports/diagnostic/
           if-no-files-found: error
           retention-days: 14
