@@ -1,0 +1,44 @@
+name: CI94 isolated native evidence transport
+on:
+  push:
+    branches: [qa/ci94-transport-695bb57]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  transfer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - name: Transport regression tests
+        run: python3 -m unittest discover -s scripts -p 'test_collect_native_frames.py' -v
+      - name: Obtain exact prior Default native transfer fixtures (not new gameplay evidence)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17678444855/zip" > fixture-report.zip
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Real ADB transfer and injected interrupted transfer
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          avd-name: vela-ci94-transport
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/qa_ci94_transport_smoke.sh
+      - name: Upload diagnostic receipt only (no APK)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ci94-transport-smoke
+          path: |
+            transport-smoke/*.log
+            transport-smoke/result.txt
+          if-no-files-found: warn
