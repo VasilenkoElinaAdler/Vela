@@ -136,7 +136,9 @@ jobs:
       - name: Quality control self-tests
         id: qc_selftest
         if: (github.ref == 'refs/heads/development/version-b' || github.ref == 'refs/heads/qa/quality-control-039' || (github.ref == 'refs/heads/qa/vela-b-041' || github.ref == 'refs/heads/recovery/version-c-from-b'))
-        run: python3 -m unittest discover -s scripts -p 'test_quality_gate.py' -v
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_quality_gate.py' -v
+          python3 -m unittest discover -s scripts -p 'test_collect_native_frames.py' -v
       - name: Validate training isolation from retired cards
         id: qc_isolation
         run: python3 scripts/validate_training_isolation.py

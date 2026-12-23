@@ -25,9 +25,11 @@ chmod 700 "$shim/gradle"
 rc=0
 PATH="$shim:$PATH" bash scripts/run_qa_android_profile.sh "$profile" "$signing_status" || rc=$?
 printf '%s\n' "$rc" > "$out/frame-original-exit.txt"
-# Pull before the emulator is shut down, even for an original failing run.
+# Collect before emulator shutdown, even for an original failing run.
+# CI94-TRANSPORT: verify the source snapshot and all bytes; retry only transport.
 pull=0
-timeout 30s adb pull /data/local/tmp/vela-c00-diag/. "$out/frame-evidence/" > "$out/frame-pull.txt" 2>&1 || pull=$?
+python3 scripts/collect_native_frames.py "$out/frame-evidence" > "$out/frame-pull.txt" 2>&1 || pull=$?
+cat "$out/frame-pull.txt"
 echo "$pull" > "$out/frame-pull-exit.txt"
 timeout 20s adb logcat -d -v threadtime VelaC00Frame:I VelaC00Diag:V '*:S' > "$out/frame-logcat.txt" 2>&1 || true
 evidence=0

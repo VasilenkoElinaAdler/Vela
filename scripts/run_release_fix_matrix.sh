@@ -31,9 +31,14 @@ for size in 320x640 360x640 393x852 412x915 430x932; do
       -e class com.velaelina.cards.ReleaseFixLayoutUiTest#primaryMatrix \
       -e velaC00PixelDiagnostics true -e velaQaVoicePack true \
       com.velaelina.cards.debug.test/androidx.test.runner.AndroidJUnitRunner > "$path/instrumentation.txt" 2>&1 || rc=$?
-    adb pull /data/local/tmp/vela-c00-diag/. "$path/frames/"
+    # Retain exact instrumentation result; only evidence transfer may retry.
+    pull=0
+    python3 scripts/collect_native_frames.py "$path/frames" > "$path/frame-pull.txt" 2>&1 || pull=$?
+    cat "$path/frame-pull.txt"
+    printf '%s\n' "$pull" > "$path/frame-pull-exit.txt"
     cat "$path/instrumentation.txt"
     test "$rc" = 0
+    test "$pull" = 0
     grep -F 'OK (1 test)' "$path/instrumentation.txt"
     ! grep -E 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED' "$path/instrumentation.txt"
   done
