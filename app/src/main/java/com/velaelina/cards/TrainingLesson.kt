@@ -55,6 +55,7 @@ internal fun <Q : Any> TrainingLesson(
     voiceSequence: ((Q) -> List<String>)? = null,
     onSpeaking: (String?) -> Unit = {},
     compactChoiceLayout: Boolean = false,
+    adaptiveTextGroups: List<VelaTextGroupRequirement> = emptyList(),
     repeatCorrectVoice: Boolean = false,
     acceptedVoiceId: ((Q) -> String)? = null,
     firstVoiceHint: Boolean = false,
@@ -270,18 +271,13 @@ internal fun <Q : Any> TrainingLesson(
             val innerScroll = fieldOwnsScroll && !saveFailed && !state.done && !(showReaction && reaction != null)
             val minBody = if (innerScroll) maxHeight else ((if (compactChoiceLayout) 260f else 500f) * maxOf(1f, fontScale)).dp
             val scroll = if (!innerScroll && maxHeight < minBody) Modifier.verticalScroll(rememberScrollState()) else Modifier
-            // D040/D049: at the narrow enlarged-font M06 viewport recover 16 dp
-            // from the decorative inset (8 dp per equal answer). The 3 dp frame,
-            // 8 dp outer margin, answer gap, readable font floor and equal edges
-            // of the play/answer group remain unchanged. Other profiles are unchanged.
-            val horizontalInset = when {
-                compactChoiceLayout -> 4.dp
-                mission is M06Mission && innerScroll && maxWidth < 320.dp && fontScale > 1f -> 4.dp
-                else -> 12.dp
-            }
+            val framePlan=planVelaFrame(maxWidth,
+                if(!saveFailed && !state.done && !(showReaction && reaction != null)) adaptiveTextGroups else emptyList(),
+                regularInset=if(compactChoiceLayout)4.dp else 12.dp)
             Column(Modifier.fillMaxWidth().then(scroll).height(maxOf(maxHeight, minBody))
                 .missionOuterFrame()
-                .padding(horizontal = horizontalInset, vertical = 10.dp),
+                .padding(horizontal = framePlan.inset, vertical = 10.dp)
+                .velaGroupFits(framePlan.fits),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 val body = Modifier.weight(1f).fillMaxWidth()
                 val question = state.current

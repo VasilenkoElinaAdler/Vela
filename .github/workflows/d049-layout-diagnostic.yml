@@ -55,7 +55,7 @@ jobs:
           set -euo pipefail
           base=598e7ae59c22019832108d8a077a0ac53abfe0d4
           git merge-base --is-ancestor "$base" HEAD
-          diff -u <(printf '%s\n' '.github/workflows/d049-layout-diagnostic.yml' 'app/src/androidTest/java/com/velaelina/cards/ReleaseFixLayoutUiTest.kt' 'app/src/main/java/com/velaelina/cards/TrainingLesson.kt' 'scripts/d049_layout_diagnostic.sh') <(git diff --name-only "$base" HEAD)
+          diff -u <(printf '%s\n' '.github/workflows/d049-layout-diagnostic.yml' 'app/src/androidTest/java/com/velaelina/cards/ReleaseFixLayoutUiTest.kt' 'app/src/main/java/com/velaelina/cards/HomeLanguageGrid.kt' 'app/src/main/java/com/velaelina/cards/M05CourseChange.kt' 'app/src/main/java/com/velaelina/cards/M06Lesson.kt' 'app/src/main/java/com/velaelina/cards/M06Maneuvers.kt' 'app/src/main/java/com/velaelina/cards/M06Rev3Field.kt' 'app/src/main/java/com/velaelina/cards/M07AnswerField.kt' 'app/src/main/java/com/velaelina/cards/M07Lesson.kt' 'app/src/main/java/com/velaelina/cards/MissionCatalogue.kt' 'app/src/main/java/com/velaelina/cards/MissionHeader.kt' 'app/src/main/java/com/velaelina/cards/PartsLesson.kt' 'app/src/main/java/com/velaelina/cards/TrainingLesson.kt' 'app/src/main/java/com/velaelina/cards/VelaAdaptiveLayout.kt' 'app/src/main/java/com/velaelina/cards/VelaFitText.kt' 'app/src/test/java/com/velaelina/cards/VelaAdaptiveLayoutTest.kt' 'docs/quality/D049_ADAPTIVE_LAYOUT.md' 'scripts/d049_layout_diagnostic.sh') <(git diff --name-only "$base" HEAD)
           mkdir -p qa-reports/diagnostic
           printf 'Product SHA: %s\nDiagnostic SHA: %s\n' "$base" "$(git rev-parse HEAD)" | tee qa-reports/diagnostic/identity.txt
           if ! command -v espeak || ! command -v ffmpeg; then
@@ -75,7 +75,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --tests com.velaelina.cards.VelaAdaptiveLayoutTest
           python3 scripts/release_fix_audio_freeze.py apk app/build/outputs/apk/debug/app-debug.apk | tee qa-reports/diagnostic/audio-freeze-check.txt
       - name: Enable KVM
         run: |

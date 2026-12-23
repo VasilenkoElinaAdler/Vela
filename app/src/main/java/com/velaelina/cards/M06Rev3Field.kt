@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +28,26 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.flow.first
+
+private val crossingChoices=listOf(R.string.m06_gybe,R.string.m06_tack)
+private val tackQualityChoices=listOf(R.string.m06_quality_tack_moderate,R.string.m06_quality_tack_accentuated)
+private val gybeQualityChoices=listOf(R.string.m06_quality_gybe_controlled,R.string.m06_quality_gybe_abrupt)
+
+@Composable
+internal fun m06PlaybackLabels()=listOf(stringResource(R.string.m06_play),stringResource(R.string.m06_stop),stringResource(R.string.m06_replay))
+
+@Composable
+private fun m06DisplayLabels(choices: List<Int>) =
+    choices.map { stringResource(it) }.let { labels ->
+        if(choices==crossingChoices) labels else labels.map { it.replaceFirst(' ','\n') }
+    }
+
+@Composable
+internal fun m06TextRequirements()=listOf(
+    VelaTextGroupRequirement(m06DisplayLabels(crossingChoices)+m06DisplayLabels(tackQualityChoices)+
+        m06DisplayLabels(gybeQualityChoices),VelaTextGroups.maneuverAnswers),
+    VelaTextGroupRequirement(m06PlaybackLabels(),VelaTextGroups.maneuverPlayback),
+)
 
 /** Rev.3 immutable playback: one yacht, two independent sail angles, two text choices.
  * Old persisted attempts use TackChangeField instead, with their original one-stage rule. */
@@ -84,9 +105,7 @@ internal fun M06Rev3Field(question:TackChangeExercise,model:M06ModelRev3,control
     val tack=case.startsWith("tack")
     val questionRes=if(stage==1)R.string.m06_question else if(tack)R.string.m06_quality_tack_question else R.string.m06_quality_gybe_question
     val questionLayout=if(stage==1)R.string.layout_m06_question else if(tack)R.string.layout_m06_quality_tack_question else R.string.layout_m06_quality_gybe_question
-    val choices=if(stage==1)listOf(R.string.m06_gybe,R.string.m06_tack) else if(tack)
-        listOf(R.string.m06_quality_tack_moderate,R.string.m06_quality_tack_accentuated)
-        else listOf(R.string.m06_quality_gybe_controlled,R.string.m06_quality_gybe_abrupt)
+    val choices=if(stage==1)crossingChoices else if(tack)tackQualityChoices else gybeQualityChoices
     val tags=if(stage==1)listOf("m06_choice_popa","m06_choice_proa") else listOf("m06_quality_0","m06_quality_1")
     val correctIndex=if(stage==1){if(tack)1 else 0}else if(case=="tack_loss"||case=="loose")1 else 0
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -123,9 +142,10 @@ internal fun M06Rev3Field(question:TackChangeExercise,model:M06ModelRev3,control
             }
         }
         }
-        val playbackLabels=listOf(stringResource(R.string.m06_play),stringResource(R.string.m06_stop),stringResource(R.string.m06_replay))
+        val playbackLabels=m06PlaybackLabels()
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val font=equalLabelFont(playbackLabels,maxWidth-16.dp,20.sp)?:14.sp
+            val plan=planVelaEqualText(playbackLabels,maxWidth,VelaTextGroups.maneuverPlayback,MaterialTheme.typography.labelLarge)
+            val font=plan.font
             Button(onClick={
                 if(foreground&&current&&feedback==null&&lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                     if(playing) {
@@ -138,19 +158,18 @@ internal fun M06Rev3Field(question:TackChangeExercise,model:M06ModelRev3,control
                         if(latest.observe(active,start)){availability(false);seconds=0.0;playing=true}
                     }
                 }
-            },enabled=foreground&&current&&feedback==null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("m06_play"),
-              contentPadding=PaddingValues(horizontal=8.dp,vertical=8.dp)) {
+            },enabled=foreground&&current&&feedback==null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("m06_play").velaGroupFits(plan.fits),
+              contentPadding=PaddingValues(horizontal=plan.contentInset,vertical=8.dp)) {
                 VelaMeasuredText(playbackLabels[if(playing)1 else if(marker.hasStartedTask)2 else 0],fontSize=font,textAlign=TextAlign.Center)
             }
         }
         val labels=choices.map{stringResource(it)}
-        val lines=if(stage==1)labels else labels.map{it.replaceFirst(' ','\n')}
+        val lines=m06DisplayLabels(choices)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val buttonWidth=with(androidx.compose.ui.platform.LocalDensity.current) {
-                ((maxWidth.roundToPx()-8.dp.roundToPx())/2).coerceAtLeast(0).toDp()
-            }
-            val font=equalLabelFont(lines,buttonWidth-8.dp,20.sp)?:14.sp
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+            val plan=planVelaEqualText(lines,maxWidth,VelaTextGroups.maneuverAnswers,MaterialTheme.typography.labelLarge)
+            val buttonWidth=plan.slotWidth
+            val font=plan.font
+            Row(Modifier.fillMaxWidth().velaGroupFits(plan.fits),horizontalArrangement=Arrangement.SpaceBetween) {
                 for(i in choices.indices){
                     val selected=feedback!=null&&kotlin.math.abs(feedback.x-(i+.5f)/2f)<.01f
                     val ink=if(!selected)VelaPalette.Lilac else if(feedback?.correct==true)VelaPalette.Correct else VelaPalette.Incorrect

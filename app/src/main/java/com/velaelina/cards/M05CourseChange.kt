@@ -198,11 +198,13 @@ private fun CourseLabels(from: M03Course, to: M03Course, observeM05Upper: Boolea
         else listOf(stringResource(from.labelRes), stringResource(to.labelRes))
     val roles = if (rightToLeft) listOf("target_label", "start_label") else listOf("start_label", "target_label")
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val font = equalLabelFont(labels, maxWidth / 2, 16.sp)
-        if (font != null) {
-            Row(Modifier.fillMaxWidth()) {
+        val plan=planVelaEqualText(M03Course.entries.map { stringResource(it.labelRes) },
+            maxWidth,VelaTextGroups.courseCaptions)
+        if (plan.fits) {
+            val font=plan.font
+            Row(Modifier.fillMaxWidth().velaGroupFits(true),horizontalArrangement=Arrangement.SpaceBetween) {
                 for ((index, label) in labels.withIndex()) {
-                    VelaMeasuredText(label, Modifier.weight(1f).m05UpperTag(observeM05Upper, roles[index]), color = VelaPalette.Lilac,
+                    VelaMeasuredText(label, Modifier.width(plan.slotWidth).m05UpperTag(observeM05Upper, roles[index]), color = VelaPalette.Lilac,
                         fontSize = font, textAlign = TextAlign.Center)
                 }
             }

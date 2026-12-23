@@ -6,19 +6,23 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+@Composable
+internal fun m07TextRequirements()=listOf(VelaTextGroupRequirement(
+    SailSetting.entries.map { stringResource(it.labelRes) },VelaTextGroups.sailAnswers))
 
 /** Native layout matching preview/Vela_M07_Screen_v0.1.2.png:
  * one large framed image and one horizontal row of two equal choices (Decision 034).
@@ -41,12 +45,11 @@ internal fun M07AnswerField(
             M07Field(question.pose, Modifier.width(width).missionInnerFrame())
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val labels = question.choices.map { stringResource(it.labelRes) }
-            // Equal physical widths even when the remaining pixel count is odd.
-            // Keep both outer edges; the single residual pixel belongs to the gap.
-            val buttonWidth = with(LocalDensity.current) { ((maxWidth.roundToPx() - 7.dp.roundToPx()) / 2).coerceAtLeast(0).toDp() }
-            val font = equalLabelFont(labels, buttonWidth - 8.dp, 22.sp, FontWeight.Bold) ?: 14.sp
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            val plan=planVelaEqualText(m07TextRequirements().single().labels,maxWidth,
+                VelaTextGroups.sailAnswers,MaterialTheme.typography.labelLarge)
+            val buttonWidth=plan.slotWidth
+            val font=plan.font
+            Row(Modifier.fillMaxWidth().velaGroupFits(plan.fits), horizontalArrangement = Arrangement.SpaceBetween) {
                 for ((index, choice) in question.choices.withIndex()) {
                     val selected = feedback != null &&
                         kotlin.math.abs(feedback.x - ((index + .5f) / question.choices.size)) < .01f

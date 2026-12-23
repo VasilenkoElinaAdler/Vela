@@ -79,6 +79,8 @@ internal fun PartsLesson(
             fresh = fresh, onFreshStarted = onFreshStarted, assetsReady = bitmap != null,
             reactionArt = artwork.orEmpty(), word = { localizedContext.getString(it.labelRes) }, voiceId = BoatPart::voiceId,
             instruction = R.string.parts_instruction,
+            adaptiveTextGroups=listOf(VelaTextGroupRequirement(
+                mission.parts.map { localizedContext.getString(it.labelRes) },VelaTextGroups.lessonHeading,buttonStyle=false)),
         ) { question, feedback, _, onAnswer, modifier ->
             PartsField(mission, requireNotNull(bitmap), question, feedback, onAnswer, modifier)
         }
@@ -107,6 +109,8 @@ internal fun CoursesLesson(
             fresh = fresh, onFreshStarted = onFreshStarted, assetsReady = artwork != null && reactions != null,
             reactionArt = reactions.orEmpty(), word = { localizedContext.getString(it.course.labelRes) }, voiceId = M03Question::voiceId,
             showOutlineBeforeReaction = true,
+            adaptiveTextGroups=listOf(VelaTextGroupRequirement(
+                M03Course.entries.map { localizedContext.getString(it.labelRes) },VelaTextGroups.lessonHeading,buttonStyle=false)),
         ) { question, feedback, attemptId, onAnswer, modifier ->
             val initialStep = lastOrientation.step.takeIf { lastOrientation.attemptId == attemptId }
                 ?: question.rotationStep

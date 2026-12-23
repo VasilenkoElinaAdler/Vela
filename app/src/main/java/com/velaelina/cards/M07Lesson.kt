@@ -24,7 +24,7 @@ internal fun M07Lesson(
             fresh=fresh,onFreshStarted=onFreshStarted,assetsReady=reactions!=null,
             reactionArt=reactions.orEmpty(),word={ questionText },voiceId={ it.pose.setting.voiceId },
             voiceSequence={ it.voiceTerms },onSpeaking={ spoken=it },
-            compactChoiceLayout=true,showOutlineBeforeReaction=true,
+            compactChoiceLayout=true,showOutlineBeforeReaction=true,adaptiveTextGroups=m07TextRequirements(),
             repeatCorrectVoice=true,firstVoiceHint=true,
         ) { question,feedback,_,onAnswer,modifier ->
             M07AnswerField(question,feedback,

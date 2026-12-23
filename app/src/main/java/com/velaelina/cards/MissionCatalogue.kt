@@ -140,7 +140,14 @@ private fun C02CardText(text: String, modifier: Modifier=Modifier, color:Color=C
     var fits by remember(text) { mutableStateOf(false) }
     Text(text,modifier=modifier.semantics { this[VelaTextFits]=fits },color=color,
         fontSize=fontSize,fontWeight=weight,textAlign=align,softWrap=true,
-        onTextLayout={ result->fits=!result.hasVisualOverflow })
+        onTextLayout={ result->
+            // C02 catalogue may use whole lines. A split inside an approved word
+            // is never a successful layout, even if Compose reports no overflow.
+            fits=!result.hasVisualOverflow && (0 until result.lineCount-1).all { line ->
+                val end=result.getLineEnd(line,visibleEnd=false)
+                end<=0 || end>=text.length || text[end-1].isWhitespace() || text[end].isWhitespace()
+            }
+        })
 }
 
 @Composable

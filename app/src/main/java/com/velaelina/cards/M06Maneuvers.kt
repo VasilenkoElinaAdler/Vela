@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -112,16 +113,17 @@ internal fun TackChangeField(
         VelaFitText(stringResource(if (observed && !playing) R.string.m06_question else R.string.m06_observe),
             color=VelaPalette.Gold,fontSize=24.sp,textAlign=TextAlign.Center,
             plannedLines=if(observed && !playing) stringResource(R.string.layout_m06_question) else null)
-        val playbackLabels=listOf(stringResource(R.string.m06_play),stringResource(R.string.m06_stop),stringResource(R.string.m06_replay))
+        val playbackLabels=m06PlaybackLabels()
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val font=equalLabelFont(playbackLabels,maxWidth-16.dp,20.sp)?:14.sp
+            val plan=planVelaEqualText(playbackLabels,maxWidth,VelaTextGroups.maneuverPlayback,MaterialTheme.typography.labelLarge)
+            val font=plan.font
             Button(onClick={
                 if(foreground&&!blocked&&feedback==null) {
                     availability(false);observed=false;playbackGeneration++;playing=!playing;started=true
                 }
             },enabled=foreground&&!blocked&&feedback==null,
-                modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("m06_play"),
-                contentPadding=PaddingValues(horizontal=8.dp,vertical=8.dp)) {
+                modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("m06_play").velaGroupFits(plan.fits),
+                contentPadding=PaddingValues(horizontal=plan.contentInset,vertical=8.dp)) {
                 VelaMeasuredText(playbackLabels[if(playing)1 else if(started)2 else 0],fontSize=font,textAlign=TextAlign.Center)
             }
         }
@@ -130,8 +132,9 @@ internal fun TackChangeField(
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val choices = listOf(WindCrossing.POPA, WindCrossing.PROA)
                 val labels = choices.map { stringResource(it.labelRes) }
-                val font = equalLabelFont(labels, (maxWidth - 8.dp) / 2 - 8.dp, 20.sp) ?: 14.sp
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                val plan=planVelaEqualText(labels,maxWidth,VelaTextGroups.maneuverAnswers,MaterialTheme.typography.labelLarge)
+                val font=plan.font
+                Row(Modifier.fillMaxWidth().velaGroupFits(plan.fits),horizontalArrangement=Arrangement.SpaceBetween) {
                 for ((i,choice) in choices.withIndex()) {
                     val selected=feedback!=null && kotlin.math.abs(feedback.x-(i+.5f)/2f)<.01f
                     val ink=if(!selected) VelaPalette.Lilac else if(feedback?.correct==true) VelaPalette.Correct else VelaPalette.Incorrect
@@ -141,7 +144,7 @@ internal fun TackChangeField(
                             submit(choice==exercise.crossing,(i+.5f)/2f,.5f)
                         }
                     },enabled=observed&&!playing&&!blocked&&foreground&&feedback==null,
-                        modifier=Modifier.weight(1f).heightIn(min=48.dp).testTag("m06_choice_"+choice.name.lowercase()),
+                        modifier=Modifier.width(plan.slotWidth).heightIn(min=48.dp).testTag("m06_choice_"+choice.name.lowercase()),
                         border=BorderStroke(1.5.dp,ink),shape=RoundedCornerShape(14.dp),
                         contentPadding=PaddingValues(4.dp)) {
                         Column(horizontalAlignment=Alignment.CenterHorizontally) {

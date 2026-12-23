@@ -37,9 +37,16 @@ class ReleaseFixLayoutUiTest {
         return n
     }
     private val layoutFailures = mutableListOf<String>()
-    private fun textFits(lang: AppLanguage, screen: String, expectParts: Boolean = false) {
+    private fun textFits(lang: AppLanguage, screen: String, expectParts: Boolean = false, expectGroup: Boolean = true) {
         val measured=rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaTextFits),useUnmergedTree=true).fetchSemanticsNodes()
         if (measured.isEmpty()) layoutFailures.add("${lang.tag}/$screen: no measured text")
+        val groups=rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaGroupFits),useUnmergedTree=true).fetchSemanticsNodes()
+        if(expectGroup && groups.isEmpty()) layoutFailures.add("${lang.tag}/$screen: missing adaptive layout contract")
+        groups.filter { !it.config[VelaGroupFits] }.forEach {
+            val message="${lang.tag}/$screen: adaptive group cannot fit all approved labels: "+it.config
+            layoutFailures.add(message)
+            android.util.Log.e("VelaD049Layout",message)
+        }
         measured.filter { !it.config[VelaTextFits] }.forEach {
             val message="${lang.tag}/$screen: Text overflow or broken word: "+it.config
             layoutFailures.add(message)
@@ -85,6 +92,9 @@ class ReleaseFixLayoutUiTest {
         node("mission_header").assertExists()
     }
     @Test fun primaryMatrix() {
+        assertEquals(7,MissionRegistry.missions.size)
+        assertEquals(43,MissionRegistry.taskIds.size)
+        assertEquals(listOf(7,6,8,4,8,4,6),MissionRegistry.missions.map { it.required.size })
         val tags=mapOf("top" to "parts_field","side" to "parts_field","courses" to "m03_field",
             "m04" to "m04_steering_field","m05" to "m05_choice_0","m06" to "m06_trajectory_field","m07" to "m07_field")
         val labels=mapOf(AppLanguage.ES to listOf("Ver maniobra","Detener maniobra","Repetir maniobra"),
@@ -103,13 +113,16 @@ class ReleaseFixLayoutUiTest {
             assertEquals(play.size.width,block.size.width)
             assertEquals(play.size.width,audio.size.width)
             assertTrue(play.positionInRoot.y<audio.positionInRoot.y && audio.positionInRoot.y<block.positionInRoot.y)
+            textFits(lang,"home-regata")
             capture(lang,"home-regata",mapOf("play" to play,"settings" to audio,"regata" to block))
             node("audio_settings").performScrollTo().performClick()
             node("audio_voice").assertIsDisplayed(); node("audio_effects").assertIsDisplayed()
+            textFits(lang,"settings",expectGroup=false)
             capture(lang,"settings")
             rule.onNodeWithText(lang.localizedContext(context).getString(R.string.audio_close)).performClick()
             node("home_play").performScrollTo().performClick()
             node("mission_top").assertExists()
+            textFits(lang,"catalogue")
             capture(lang,"catalogue")
             node("mission_top").performScrollTo().performClick()
             for((key,tag) in tags) {
