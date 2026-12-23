@@ -59,8 +59,25 @@ class ReleaseFixLayoutUiTest {
     }
     private fun capture(lang:AppLanguage, state:String, nodes:Map<String,SemanticsNode> = emptyMap()) {
         rule.waitForIdle()
-        val bmp=requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
-        try { C00PixelEvidence.record(rule.activity,"rf-${lang.tag}-$state",bmp,nodes) } finally { bmp.recycle() }
+        val instrument=InstrumentationRegistry.getInstrumentation()
+        // Compose semantics may already describe the next screen while SurfaceFlinger
+        // still displays the old screen. Request a real frame after the assertions
+        // and wait for its submission, then for native accessibility-idle (C00).
+        // Both waits are bounded and failure is fatal; do not advance the game clock.
+        val committed=java.util.concurrent.CountDownLatch(1)
+        val activity=rule.activity
+        instrument.runOnMainSync {
+            val decor=activity.window.decorView
+            check(decor.isHardwareAccelerated) { "Native capture requires hardware rendering" }
+            decor.viewTreeObserver.registerFrameCommitCallback { committed.countDown() }
+            decor.postInvalidateOnAnimation()
+        }
+        assertTrue("No native frame submitted for $state",
+            committed.await(5,java.util.concurrent.TimeUnit.SECONDS))
+        val automation=instrument.uiAutomation
+        automation.waitForIdle(300,5000)
+        val bmp=requireNotNull(automation.takeScreenshot())
+        try { C00PixelEvidence.record(activity,"rf-${lang.tag}-$state",bmp,nodes) } finally { bmp.recycle() }
     }
     private fun open(key:String) {
         node("home_play").performScrollTo().performClick()
@@ -92,6 +109,7 @@ class ReleaseFixLayoutUiTest {
             capture(lang,"settings")
             rule.onNodeWithText(lang.localizedContext(context).getString(R.string.audio_close)).performClick()
             node("home_play").performScrollTo().performClick()
+            node("mission_top").assertExists()
             capture(lang,"catalogue")
             node("mission_top").performScrollTo().performClick()
             for((key,tag) in tags) {
