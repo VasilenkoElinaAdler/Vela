@@ -139,6 +139,7 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts -p 'test_quality_gate.py' -v
           python3 -m unittest discover -s scripts -p 'test_collect_native_frames.py' -v
+          python3 -m unittest discover -s scripts -p 'test_native_adb_session.py' -v
       - name: Validate training isolation from retired cards
         id: qc_isolation
         run: python3 scripts/validate_training_isolation.py

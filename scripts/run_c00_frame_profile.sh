@@ -7,6 +7,7 @@ signing_status="$2"
 case "$profile" in default|compact) ;; *) exit 2;; esac
 out="qa-reports/$profile"
 mkdir -p "$out/frame-evidence"
+export VELA_NATIVE_SESSION="$out/frame-session.json"
 shim=$(mktemp -d)
 trap 'rm -rf "$shim"' EXIT
 export C00_REAL_GRADLE
@@ -19,6 +20,7 @@ cat > "$shim/gradle" <<'SHIM'
 set -euo pipefail
 timeout 15s adb shell mkdir -p /data/local/tmp/vela-c00-diag
 timeout 15s adb shell 'rm -f /data/local/tmp/vela-c00-diag/*.png /data/local/tmp/vela-c00-diag/*.json'
+python3 scripts/native_adb_session.py prepare "$VELA_NATIVE_SESSION"
 exec "$C00_REAL_GRADLE" "$@" -Pandroid.testInstrumentationRunnerArguments.velaC00PixelDiagnostics=true
 SHIM
 chmod 700 "$shim/gradle"
