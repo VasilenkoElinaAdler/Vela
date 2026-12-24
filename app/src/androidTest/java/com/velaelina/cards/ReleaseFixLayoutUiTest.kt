@@ -40,6 +40,15 @@ class ReleaseFixLayoutUiTest {
     private fun textFits(lang: AppLanguage, screen: String, expectParts: Boolean = false, expectGroup: Boolean = true) {
         val measured=rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaTextFits),useUnmergedTree=true).fetchSemanticsNodes()
         if (measured.isEmpty()) layoutFailures.add("${lang.tag}/$screen: no measured text")
+        val scales=rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaTextScale),useUnmergedTree=true).fetchSemanticsNodes()
+        val requested=rule.activity.resources.configuration.fontScale
+        // Independent expected value: physical Android config remains unchanged;
+        // the approved geometry envelope may use at most 1.3.
+        val expectedScale=minOf(requested,1.3f)
+        if(scales.isEmpty()) layoutFailures.add("${lang.tag}/$screen: no D050 font evidence")
+        scales.filter { abs(it.config[VelaTextScale]-expectedScale)>.01f }.forEach {
+            layoutFailures.add("${lang.tag}/$screen: incorrect effective scale "+it.config[VelaTextScale]+" for "+requested)
+        }
         val groups=rule.onAllNodes(SemanticsMatcher.keyIsDefined(VelaGroupFits),useUnmergedTree=true).fetchSemanticsNodes()
         if(expectGroup && groups.isEmpty()) layoutFailures.add("${lang.tag}/$screen: missing adaptive layout contract")
         groups.filter { !it.config[VelaGroupFits] }.forEach {
@@ -116,9 +125,12 @@ class ReleaseFixLayoutUiTest {
             textFits(lang,"home-regata")
             capture(lang,"home-regata",mapOf("play" to play,"settings" to audio,"regata" to block))
             node("audio_settings").performScrollTo().performClick()
-            node("audio_voice").assertIsDisplayed(); node("audio_effects").assertIsDisplayed()
+            val voice=displayed("audio_voice"); val effects=displayed("audio_effects")
+            val local=lang.localizedContext(context)
+            rule.onNodeWithText(local.getString(R.string.audio_voice)).assertIsDisplayed()
+            rule.onNodeWithText(local.getString(R.string.audio_effects)).assertIsDisplayed()
             textFits(lang,"settings",expectGroup=false)
-            capture(lang,"settings")
+            capture(lang,"settings",mapOf("voice" to voice,"effects" to effects))
             rule.onNodeWithText(lang.localizedContext(context).getString(R.string.audio_close)).performClick()
             node("home_play").performScrollTo().performClick()
             node("mission_top").assertExists()

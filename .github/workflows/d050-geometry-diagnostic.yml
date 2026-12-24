@@ -1,0 +1,91 @@
+name: D050 geometry native stress
+on:
+  pull_request:
+    branches: [recovery/version-c-from-b]
+    paths:
+      - '.github/workflows/d050-geometry-diagnostic.yml'
+      - 'app/src/androidTest/java/com/velaelina/cards/ReleaseFixLayoutUiTest.kt'
+      - 'scripts/d050_geometry_diagnostic.sh'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  supplemental:
+    if: github.head_ref == 'qa/d050-geometry-a809e66'
+    name: D050 geometry ${{ matrix.mode }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ['320x640', '430x932']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - name: Assert exact D050 diagnostic allowlist
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=a809e66e50265060e85607218a3daee95addaf4c
+          git merge-base --is-ancestor "$base" HEAD
+          changed="$(git diff --name-only "$base" HEAD | sort)"
+          expected="$(printf '%s\n' '.github/workflows/d050-geometry-diagnostic.yml' 'app/src/androidTest/java/com/velaelina/cards/ReleaseFixLayoutUiTest.kt' 'app/src/main/java/com/velaelina/cards/MainActivity.kt' 'app/src/main/java/com/velaelina/cards/VelaAdaptiveLayout.kt' 'app/src/main/java/com/velaelina/cards/VelaFitText.kt' 'app/src/test/java/com/velaelina/cards/VelaAdaptiveLayoutTest.kt' 'scripts/d050_geometry_diagnostic.sh' | sort)"
+          test "$changed" = "$expected"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+          cache-read-only: true
+      - name: Install existing SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          if ! [[ -f "$SDK/platforms/android-36/android.jar" && -x "$SDK/build-tools/35.0.0/aapt2" ]]; then
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" 'platforms;android-36' 'build-tools;35.0.0'
+          fi
+      - name: Restore pinned CI90 audio, build internal test inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p qa-reports d050-results
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17309408832/zip" > "$RUNNER_TEMP/ci90-frozen-reports.zip"
+          python3 scripts/release_fix_audio_freeze.py restore "$RUNNER_TEMP/ci90-frozen-reports.zip" | tee d050-results/freeze.log
+          export VELA_QA_PROVENANCE_SHA256="$(sed -n 's/^PROVENANCE_SHA256=//p' d050-results/freeze.log)"
+          [[ "$VELA_QA_PROVENANCE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          python3 scripts/qa_voice_041.py verify --output qa-reports/voice-library
+          export ORG_GRADLE_PROJECT_velaQaVoiceLibrary="$GITHUB_WORKSPACE/qa-reports/voice-library"
+          gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+          python3 scripts/release_fix_audio_freeze.py apk app/build/outputs/apk/debug/app-debug.apk | tee d050-results/audio-inventory.log
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run only missing native cases
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          avd-name: vela-stage6
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/d050_geometry_diagnostic.sh '${{ matrix.mode }}'
+      - name: Upload diagnostics only, never APK
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: d050-geometry-${{ matrix.mode }}
+          path: d050-results/
+          if-no-files-found: error
+          retention-days: 90

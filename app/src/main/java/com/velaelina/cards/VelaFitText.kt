@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
 internal val VelaTextFits = SemanticsPropertyKey<Boolean>("VelaTextFits")
+internal val VelaTextScale = SemanticsPropertyKey<Float>("VelaTextScale")
 private var SemanticsPropertyReceiver.velaTextFits by VelaTextFits
 
 /** Actual glyph measurement, including font scale. Equal choices share the longest-label font.
@@ -66,14 +67,18 @@ internal fun equalLabelFont(labels: List<String>, width: Dp, preferred: TextUnit
 @Composable
 internal fun VelaMeasuredText(text: String, modifier: Modifier = Modifier,
     color: Color = Color.Unspecified, fontSize: TextUnit = TextUnit.Unspecified,
-    fontWeight: FontWeight? = null, textAlign: TextAlign? = null) {
+    fontWeight: FontWeight? = null, textAlign: TextAlign? = null) = VelaGeometryScope {
     val inherited = LocalTextStyle.current.fontSize
     val actual = if (fontSize != TextUnit.Unspecified) fontSize
         else if (inherited != TextUnit.Unspecified) inherited else 16.sp
     BoxWithConstraints(modifier, contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.CenterStart) {
         val widthFits = labelsFit(listOf(text), maxWidth, actual, fontWeight)
         var fits by remember(text, actual, maxWidth, widthFits) { mutableStateOf(false) }
-        val textModifier = Modifier.semantics { velaTextFits = widthFits && fits }
+        val scale = LocalDensity.current.fontScale
+        val textModifier = Modifier.semantics {
+            velaTextFits = widthFits && fits
+            this[VelaTextScale] = scale
+        }
         if (widthFits) {
             Text(text, modifier = textModifier, color = color, fontSize = actual,
                 fontWeight = fontWeight, textAlign = textAlign, softWrap = false,
@@ -92,7 +97,7 @@ internal fun VelaMeasuredText(text: String, modifier: Modifier = Modifier,
 internal fun VelaFitText(text: String, modifier: Modifier = Modifier,
     color: Color = Color.Unspecified, fontSize: TextUnit = TextUnit.Unspecified,
     fontWeight: FontWeight? = null, textAlign: TextAlign? = null,
-    plannedLines: String? = null) {
+    plannedLines: String? = null) = VelaGeometryScope {
     val inherited = LocalTextStyle.current.fontSize
     val preferred = if (fontSize != TextUnit.Unspecified) fontSize
         else if (inherited != TextUnit.Unspecified) inherited else 16.sp
