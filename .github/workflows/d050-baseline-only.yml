@@ -1,0 +1,87 @@
+name: D050 CI97 baseline-only native diagnostic
+on:
+  push:
+    branches: [diagnostic/d050-ci97-baseline-warmup]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovery_baseline:
+    name: D048 frozen B preflight (${{ matrix.profile }})
+    if: github.ref == 'refs/heads/diagnostic/d050-ci97-baseline-warmup'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [default, compact]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+          cache-read-only: true
+      - name: Install Android SDK
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          if [[ -f "$SDK/platforms/android-36/android.jar" && -x "$SDK/build-tools/35.0.0/aapt2" ]]; then
+            echo 'Required Android SDK packages already installed.'
+          else
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            if [[ ! -x "$MANAGER" ]]; then
+              MANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+            fi
+            if [[ -z "$MANAGER" || ! -x "$MANAGER" ]]; then
+              echo '::error::Android SDK command-line tools not found'
+              exit 1
+            fi
+            "$MANAGER" --sdk_root="$SDK" 'platforms;android-36' 'build-tools;35.0.0'
+          fi
+          test -f "$SDK/platforms/android-36/android.jar"
+          test -x "$SDK/build-tools/35.0.0/aapt2"
+      - name: Build original CI75 with test-only capture
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=9147d0a662ac00e6d6b94d7843d54d625fbcd66d
+          git diff --exit-code 8e1f1007720ff14cf897ddd44ef307cfed47e441 -- app/src/main app/build.gradle.kts
+          git worktree add --detach .baseline-native-worktree "$base"
+          cp scripts/C03BaselineNativeAudit.kt scripts/D048BaselineC04C05.kt .baseline-native-worktree/app/src/androidTest/java/com/velaelina/cards/
+          git -C .baseline-native-worktree diff --exit-code "$base" -- app/src/main app/build.gradle.kts
+          cd .baseline-native-worktree
+          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run baseline native checks
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          avd-name: vela-d048-baseline-${{ matrix.profile }}
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/c03_baseline_visual_d050.sh "${{ matrix.profile }}"
+      - name: Verify native evidence and exact run
+        run: PYTHONPATH=scripts python3 -c 'from pathlib import Path; import os; from recovery_d1_gate import verify_baseline; print(verify_baseline(Path("qa-reports/${{ matrix.profile }}/baseline-visual"),os.environ["GITHUB_SHA"]))'
+      - name: Upload native evidence only
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: d048-final-baseline-${{ matrix.profile }}-${{ github.run_attempt }}
+          path: qa-reports/${{ matrix.profile }}/baseline-visual/
+          if-no-files-found: warn
+
