@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Decision 049: exact debug APK, ten complete four-locale native visual profiles.
+# Decisions 049/050: ten retained profiles plus two actual 2.0 stress profiles.
 set -euo pipefail
 out=qa-reports/release-fix-matrix
 mkdir -p "$out"
@@ -10,7 +10,9 @@ adb shell svc data disable
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 for size in 320x640 360x640 393x852 412x915 430x932; do
-  for font in 1.0 1.3; do
+  fonts=(1.0 1.3)
+  if [[ "$size" == 320x640 || "$size" == 430x932 ]]; then fonts+=(2.0); fi
+  for font in "${fonts[@]}"; do
     w=${size%x*}; h=${size#*x}
     path="$out/$size-$font"
     mkdir -p "$path/frames"

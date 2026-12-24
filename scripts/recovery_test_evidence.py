@@ -125,7 +125,8 @@ def main():
             unit.update(marker["unit_tests"])
             android.update(marker["android_tests"])
         unit.update({"com.velaelina.cards.PartsLessonTest.releaseFixRudderToleranceDoesNotStealVisibleStern",
-                     "com.velaelina.cards.M06AttemptStateTest.releaseFixCancelledViewingAndFreshTaskMarker"})
+                     "com.velaelina.cards.M06AttemptStateTest.releaseFixCancelledViewingAndFreshTaskMarker",
+                     "com.velaelina.cards.VelaAdaptiveLayoutTest.geometryFontScalePreservesProvenEnvelope"})
         android.add("com.velaelina.cards.ReleaseFixLayoutUiTest.primaryMatrix")
         android.update("com.velaelina.cards.ReleaseFixJourneyUiTest."+lang+"_all43" for lang in ("ES","EN","FR","RU"))
         for label in ("unit-online","unit-offline"):

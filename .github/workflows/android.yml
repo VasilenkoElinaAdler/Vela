@@ -352,7 +352,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: if [ "$GITHUB_REF" = 'refs/heads/recovery/version-c-from-b' ]; then bash scripts/run_c00_frame_profile.sh compact "${{ steps.signing.outputs.status }}"; else bash scripts/run_qa_android_profile.sh compact "${{ steps.signing.outputs.status }}"; fi
-      - name: D049 expanded native visual matrix
+      - name: D049/D050 expanded native visual matrix
         id: release_fix_matrix
         if: ${{ success() && github.ref == 'refs/heads/recovery/version-c-from-b' }}
         uses: reactivecircus/android-emulator-runner@v2
@@ -488,7 +488,7 @@ jobs:
           if-no-files-found: error
 
       - name: Prepare verified QA-only APK package
-        if: ${{ success() && (github.ref == 'refs/heads/qa/vela-stability' || (github.ref == 'refs/heads/development/version-b' && steps.qc_gate.outcome == 'success') || (github.ref == 'refs/heads/qa/vela-b-041' && steps.qa041_gate.outcome == 'success')) }}
+        if: ${{ success() && (github.ref == 'refs/heads/qa/vela-stability' || (github.ref == 'refs/heads/development/version-b' && steps.qc_gate.outcome == 'success') || (github.ref == 'refs/heads/qa/vela-b-041' && steps.qa041_gate.outcome == 'success') || (github.ref == 'refs/heads/recovery/version-c-from-b' && steps.recovery_d1.outcome == 'success')) }}
         shell: bash
         run: |
           set -euo pipefail
@@ -536,7 +536,7 @@ jobs:
             echo "Pruebas internas: instalar solo en un dispositivo o perfil de pruebas limpio. No desinstalar versiones anteriores ni borrar datos. No publicar."
           } | tee qa-apk/QA-README.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Upload QA-only APK after successful checks
-        if: ${{ success() && (github.ref == 'refs/heads/qa/vela-stability' || (github.ref == 'refs/heads/development/version-b' && steps.qc_gate.outcome == 'success') || (github.ref == 'refs/heads/qa/vela-b-041' && steps.qa041_gate.outcome == 'success')) }}
+        if: ${{ success() && (github.ref == 'refs/heads/qa/vela-stability' || (github.ref == 'refs/heads/development/version-b' && steps.qc_gate.outcome == 'success') || (github.ref == 'refs/heads/qa/vela-b-041' && steps.qa041_gate.outcome == 'success') || (github.ref == 'refs/heads/recovery/version-c-from-b' && steps.recovery_d1.outcome == 'success')) }}
         uses: actions/upload-artifact@v6
         with:
           name: vela-elina-cards-QA-only-${{ github.sha }}

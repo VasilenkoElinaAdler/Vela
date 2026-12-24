@@ -88,7 +88,7 @@ def main():
     # preceding checkpoint. Production release remains separately blocked.
     data={"status":"PASS","candidate_sha":head,"run_id":os.environ["GITHUB_RUN_ID"],
           "run_attempt":os.environ["GITHUB_RUN_ATTEMPT"],"apk_sha256":digest,"profiles":result,
-          "authorization":"D049 technical evidence only; QA delivery not authorized; not release, D2 or D3"}
+          "authorization":"D049/D050 technical evidence; QA-only APK authorized after exact D1 and review; not release, D2 or D3"}
     (root/"recovery-d1.json").write_text(json.dumps(data,indent=2)+"\n")
     print(json.dumps(data,indent=2))
 if __name__=="__main__":
