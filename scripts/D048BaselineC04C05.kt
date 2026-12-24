@@ -46,17 +46,59 @@ class D048BaselineM04Clock {
     private fun save(context:Context,name:String,image:Bitmap) {
         java.io.File(context.filesDir,name).outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,it)) }
     }
-    @Test fun fiveOriginalNativeAttempts() {
-        val context=InstrumentationRegistry.getInstrumentation().targetContext
+    private fun resetOriginalAttempt(context:Context):Pair<GameProgressStore,String> {
         val prior=PartsMission.TOP.required+PartsMission.SIDE.required+M03Mission.required
         val prefs=context.getSharedPreferences("vela_progress",Context.MODE_PRIVATE)
+        check(prefs.edit().clear().putBoolean("training_migrated_v2",true)
+            .putStringSet("training_earned_tasks_v2",prior).commit())
+        check(AppLanguage.select(context,AppLanguage.ES))
+        val store=GameProgressStore(context,AppLanguage.ES)
+        val id=requireNotNull(store.newAttempt(M04Mission).attemptId)
+        assertFalse("New original attempt already completed",store.introSeen(M04Mission,id))
+        return store to id
+    }
+    private fun showOriginal(scenario:ActivityScenario<MainActivity>,store:GameProgressStore) {
+        scenario.onActivity { a->
+            val local=AppLanguage.ES.localizedContext(a)
+            val audio=AudioController(a)
+            a.setContent {
+                MaterialTheme(colorScheme=darkColorScheme(),typography=VelaTypography){
+                    CompositionLocalProvider(LocalContext provides local,LocalConfiguration provides local.resources.configuration){
+                        M04Lesson(store,audio,{}, {}, {}, false,{})
+                    }
+                }
+            }
+        }
+    }
+    private fun warmOriginalRenderer(context:Context) {
+        // This is a separate, unmeasured native attempt, not one of the five
+        // observations. CI97 default completed the durable demo before the
+        // capture loop ever sampled red; cold M04 composition/asset/GPU setup
+        // can consume B's short demo. Exercise the exact renderer first so
+        // one-time setup is not confused with the visible demo interval.
+        val (store,id)=resetOriginalAttempt(context)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            showOriginal(scenario,store)
+            val deadline=SystemClock.elapsedRealtime()+8000
+            var ready=false
+            while(SystemClock.elapsedRealtime()<deadline){
+                val marker=store.introSeen(M04Mission,id)
+                val timing=store.load(M04Mission).timingOpen
+                val frame=capture()
+                ready=marker && timing && !frame.red
+                frame.image.recycle()
+                if(ready) break
+                SystemClock.sleep(24)
+            }
+            assertTrue("Separate unmeasured M04 warm-up never reached native ready state",ready)
+        }
+    }
+    @Test fun fiveOriginalNativeAttempts() {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        warmOriginalRenderer(context)
         val rows=mutableListOf("attempt,launch_ns,first_visible_ns,last_visible_ns,first_interactive_ns,duration_ms,upper_bound_ms,marker,timing_open")
         for(i in 0 until 5){
-            check(prefs.edit().clear().putBoolean("training_migrated_v2",true)
-                .putStringSet("training_earned_tasks_v2",prior).commit())
-            check(AppLanguage.select(context,AppLanguage.ES))
-            val store=GameProgressStore(context,AppLanguage.ES)
-            val id=requireNotNull(store.newAttempt(M04Mission).attemptId)
+            val (store,id)=resetOriginalAttempt(context)
             val samples=mutableListOf("before_ns,after_ns,red,marker_before,timing_open_before")
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity { a->a.setContent { Box(Modifier.fillMaxSize()) } }
@@ -64,19 +106,10 @@ class D048BaselineM04Clock {
                 val blank=capture()
                 assertFalse(blank.red);blank.image.recycle()
                 assertFalse("New original attempt already completed",store.introSeen(M04Mission,id))
-                // Include all layout/start-up delay in the conservative upper bound.
+                // Include all layout/start-up delay in the conservative upper bound
+                // for each of the five independent measured attempts.
                 val launch=SystemClock.elapsedRealtimeNanos()
-                scenario.onActivity { a->
-                    val local=AppLanguage.ES.localizedContext(a)
-                    val audio=AudioController(a)
-                    a.setContent {
-                        MaterialTheme(colorScheme=darkColorScheme(),typography=VelaTypography){
-                            CompositionLocalProvider(LocalContext provides local,LocalConfiguration provides local.resources.configuration){
-                                M04Lesson(store,audio,{}, {}, {}, false,{})
-                            }
-                        }
-                    }
-                }
+                showOriginal(scenario,store)
                 val deadline=SystemClock.elapsedRealtime()+8000
                 var firstRed:Frame?=null
                 var lastRed:Frame?=null
@@ -114,7 +147,7 @@ class D048BaselineM04Clock {
                     if(last!=null) save(context,"baseline-m04-$i-last-visible.png",last.image)
                     if(ready!=null) save(context,"baseline-m04-$i-interactive.png",ready.image)
                     java.io.File(context.filesDir,"baseline-m04-$i-trace.csv").writeText(samples.joinToString("\n")+"\n")
-                    requireNotNull(first);requireNotNull(last);requireNotNull(ready)
+                    requireNotNull(first) { "Attempt $i: no native red-arrow frame in ${samples.size-1} samples" };requireNotNull(last) { "Attempt $i: no last red frame" };requireNotNull(ready) { "Attempt $i: no non-red frame after durable ready state" }
                     assertTrue("At least two independent visible samples required",redCount>=2 && last.time>first.time)
                     val duration=(ready.time-first.time)/1e6
                     val upper=(ready.after-launch)/1e6
