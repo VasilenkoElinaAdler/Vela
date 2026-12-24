@@ -33,8 +33,9 @@ class M04M05JourneyTest {
         rule.onNodeWithTag("mission_m05").performScrollTo().assertIsNotEnabled()
         rule.onNodeWithTag("mission_m04").performScrollTo().assertIsEnabled().performClick()
         val first=store.resumeAttempt(M04Mission)
-        rule.mainClock.advanceTimeBy(2500L)
-        rule.waitUntil(5000){store.introSeen(M04Mission,first.attemptId!!) && store.load(M04Mission).timingOpen}
+        // D046 / C04: do not hand off before the full visible introduction,
+        // durable marker and rendered interactive field. Bound the wait, not the phases.
+        rule.waitUntil(10_000){store.introSeen(M04Mission,first.attemptId!!) && store.load(M04Mission).timingOpen}
         assertEquals(0,store.load(M04Mission).stars)
         assertEquals(3,store.load(M04Mission).lives)
 

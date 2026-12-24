@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
@@ -87,14 +88,16 @@ internal fun M03Field(
 
     Box(
         modifier
-            .clip(RoundedCornerShape(18.dp))
             .testTag("m03_field")
             .onSizeChanged { fieldSize = it }
             .pointerInput(artwork) {
                 detectTapGestures { handleTap(it, size) }
             }
     ) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().missionArtworkFrame { viewport ->
+            val t=M03Transform(viewport)
+            Rect(t.origin,Size(m03Canvas.width*t.scale,m03Canvas.height*t.scale))
+        }) {
             val transform = M03Transform(size)
             translate(transform.origin.x, transform.origin.y) {
                 scale(transform.scale, Offset.Zero) {

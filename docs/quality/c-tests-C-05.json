@@ -1,0 +1,21 @@
+{
+  "unit_tests": [
+    "com.velaelina.cards.M06AttemptStateTest.stageOneNeutralAndCleanFinalUsesSharedRule",
+    "com.velaelina.cards.M06AttemptStateTest.eitherErrorCostsOneAndKeepsStage",
+    "com.velaelina.cards.M06AttemptStateTest.exactMarkerRoundTripAndStaleObservation",
+    "com.velaelina.cards.M06AttemptStateTest.canonicalCasesAndMirrorsAlternateAcrossAttempts",
+    "com.velaelina.cards.M06AttemptStateTest.allFourCleanGiveFourStarsAndLegacyStillSingleStage",
+    "com.velaelina.cards.M06TrajectoryModelTest.interpolationPreservesUnwrappedHeadingAndIndependentSails"
+  ],
+  "android_tests": [
+    "com.velaelina.cards.M06StageStorageTest.exactStageAndLocaleRestore",
+    "com.velaelina.cards.M06TrajectoryAssetTest.approvedExactEightTrajectoriesAndMirrorOracle",
+    "com.velaelina.cards.M06StageStorageTest.atomicFailureAndStaleCallbackNeverMutateProgress",
+    "com.velaelina.cards.M06StageStorageTest.legacyAndNewAttemptsRemainIsolated",
+    "com.velaelina.cards.M06LessonTest.twoStageObservationAndErrorGateAllCases",
+    "com.velaelina.cards.M06LessonTest.realPlaybackFramesAndBothTacks",
+    "com.velaelina.cards.M06LessonTest.lifecycleReplayAndActiveTime",
+    "com.velaelina.cards.M06LessonTest.fourLocalesQuestionsBoundsAndAudio",
+    "com.velaelina.cards.M06LessonTest.lossRestartAndLegacyResultsRemainReadable"
+  ]
+}

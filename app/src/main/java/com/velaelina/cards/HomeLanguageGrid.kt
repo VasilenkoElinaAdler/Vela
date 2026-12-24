@@ -20,21 +20,30 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Approved grid only. Preserve existing artwork/title/settings until their full layout is agreed. */
+/** Approved language grid, using the same read snapshot as the global HOME total. */
 @Composable
-internal fun HomeLanguageGrid(context: Context, active: AppLanguage, onSelect: (AppLanguage) -> Unit) {
+internal fun HomeLanguageGrid(context: Context, active: AppLanguage, onSelect: (AppLanguage) -> Unit,
+    scores: HomeScoreSnapshot = GameProgressStore(context, active).homeScores()) {
     val preview = AppLanguage.developmentPreview(context)
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val labels=AppLanguage.entries.map { stringResource(it.labelRes) }
+    val namesPlan=planVelaEqualText(labels,maxWidth,VelaTextGroups.homeLanguages)
+    val maximum=MissionRegistry.taskIds.size
+    val scoreLabels=scores.perLocale.values.filterNotNull().map { "★ $it/$maximum" }+
+        "★ $maximum/$maximum"
+    val scorePlan=planVelaEqualText(scoreLabels,maxWidth,VelaTextGroups.homeScores)
+    Column(Modifier.fillMaxWidth().velaGroupFits(namesPlan.fits&&scorePlan.fits),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AppLanguage.entries.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 pair.forEach { language ->
                     val selected = language == active
                     val enabled = preview || language == AppLanguage.ES
-                    val score = runCatching { GameProgressStore(context, language).totalScore() }.getOrNull()
+                    val score = scores.perLocale[language]
                     val label = stringResource(language.labelRes)
                     val progress = score?.let { stringResource(R.string.mission_permanent, it, MissionRegistry.taskIds.size) }
                     val ink = if (selected) VelaPalette.Night else Color.White
-                    Box(Modifier.weight(1f).heightIn(min = 86.dp).clip(RoundedCornerShape(18.dp))
+                    Box(Modifier.width(namesPlan.slotWidth).heightIn(min = 86.dp).clip(RoundedCornerShape(18.dp))
                         .background(if (selected) VelaPalette.Mint else VelaPalette.Purple)
                         .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(language) })
                         .testTag("home_language_" + language.tag)
@@ -42,16 +51,19 @@ internal fun HomeLanguageGrid(context: Context, active: AppLanguage, onSelect: (
                         contentAlignment = Alignment.Center) {
                         if (selected) Box(Modifier.align(Alignment.TopCenter).padding(top = 5.dp)
                             .width(48.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(VelaPalette.Pink))
-                        Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        Column(Modifier.padding(horizontal=minOf(namesPlan.contentInset,scorePlan.contentInset),vertical=8.dp), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            VelaFitText(label, color = ink, fontSize = 20.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
-                            VelaFitText(score?.let { "★ $it/${MissionRegistry.taskIds.size}" } ?: stringResource(R.string.save_error),
-                                color = if (selected) VelaPalette.Night else VelaPalette.Gold, fontSize = 18.sp,
-                                textAlign = TextAlign.Center, plannedLines = if (score == null) stringResource(R.string.layout_save_error) else null)
+                            VelaMeasuredText(label, color = ink, fontSize = namesPlan.font, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+                            if(score!=null) VelaMeasuredText("★ $score/$maximum",
+                                color = if(selected)VelaPalette.Night else VelaPalette.Gold,fontSize=scorePlan.font,textAlign=TextAlign.Center)
+                            else VelaFitText(stringResource(R.string.save_error),
+                                color = if(selected)VelaPalette.Night else VelaPalette.Gold,fontSize=18.sp,
+                                textAlign=TextAlign.Center,plannedLines=stringResource(R.string.layout_save_error))
                         }
                     }
                 }
             }
         }
     }
+}
 }

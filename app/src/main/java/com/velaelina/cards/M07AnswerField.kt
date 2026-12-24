@@ -6,19 +6,23 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+@Composable
+internal fun m07TextRequirements()=listOf(VelaTextGroupRequirement(
+    SailSetting.entries.map { stringResource(it.labelRes) },VelaTextGroups.sailAnswers))
 
 /** Native layout matching preview/Vela_M07_Screen_v0.1.2.png:
  * one large framed image and one horizontal row of two equal choices (Decision 034).
@@ -34,17 +38,18 @@ internal fun M07AnswerField(
     modifier: Modifier = Modifier,
 ) {
     val frame = Color(0xFFAA78D9)
-    val fieldShape = RoundedCornerShape(18.dp)
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val width = minOf(maxWidth, maxHeight * (M07Geometry.WIDTH / M07Geometry.HEIGHT))
-            M07Field(question.pose, Modifier.width(width).clip(fieldShape).border(2.dp, frame, fieldShape))
+            M07Field(question.pose, Modifier.width(width).missionInnerFrame())
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val labels = question.choices.map { stringResource(it.labelRes) }
-            val font = equalLabelFont(labels, (maxWidth - 7.dp) / 2 - 8.dp, 22.sp, FontWeight.Bold) ?: 14.sp
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            val plan=planVelaEqualText(m07TextRequirements().single().labels,maxWidth,
+                VelaTextGroups.sailAnswers,MaterialTheme.typography.labelLarge)
+            val buttonWidth=plan.slotWidth
+            val font=plan.font
+            Row(Modifier.fillMaxWidth().velaGroupFits(plan.fits), horizontalArrangement = Arrangement.SpaceBetween) {
                 for ((index, choice) in question.choices.withIndex()) {
                     val selected = feedback != null &&
                         kotlin.math.abs(feedback.x - ((index + .5f) / question.choices.size)) < .01f
@@ -67,14 +72,14 @@ internal fun M07AnswerField(
                                 (index + .5f) / question.choices.size, .5f)
                         },
                         enabled = feedback == null,
-                        modifier = Modifier.weight(1f).heightIn(min = 58.dp)
+                        modifier = Modifier.width(buttonWidth).heightIn(min = 58.dp)
                             .testTag("m07_choice_${choice.name.lowercase()}"),
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(2.dp, borderColor),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = surface, contentColor = Color.White,
                             disabledContainerColor = surface, disabledContentColor = Color.White),
-                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = plan.contentInset, vertical = 6.dp),
                     ) {
                         VelaMeasuredText(stringResource(choice.labelRes), fontSize = font,
                             fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)

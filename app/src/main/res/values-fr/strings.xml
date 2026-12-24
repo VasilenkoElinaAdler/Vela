@@ -37,6 +37,7 @@
     <string name="m06_question">Empannage ou virement ?</string>
     <string name="m06_play">Voir la manœuvre</string>
     <string name="m06_replay">Revoir la manœuvre</string>
+    <string name="m06_stop">Arrêter la manœuvre</string>
     <string name="m06_tack">VIREMENT</string>
     <string name="m06_gybe">EMPANNAGE</string>
     <string name="m07_question">Comment est réglée la voile ?</string>
@@ -104,4 +105,22 @@
     <string name="layout_m05_title">Lofer et abattre</string>
     <string name="layout_m06_title">Virement de bord\net empannage</string>
     <string name="layout_m06_question">Empannage ou virement ?</string>
+    <string name="m06_quality_tack_question">Comment évolue la vitesse ?</string>
+    <string name="m06_quality_tack_moderate">PERTE MODÉRÉE</string>
+    <string name="m06_quality_tack_accentuated">PERTE MARQUÉE</string>
+    <string name="m06_quality_gybe_question">Comment passe la bôme ?</string>
+    <string name="m06_quality_gybe_controlled">PASSAGE FLUIDE</string>
+    <string name="m06_quality_gybe_abrupt">PASSAGE BRUSQUE</string>
+    <string name="m06_stage2_prompt">Manœuvre identifiée. Observe maintenant son exécution.</string>
+    <string name="m06_review_again">Observe à nouveau la manœuvre.</string>
+    <string name="m06_explain_tack">Le bateau ralentit temporairement pendant le virement.</string>
+    <string name="m06_explain_tack_loss">Dans ce virement, le bateau ralentit fortement, puis reprend de la vitesse.</string>
+    <string name="m06_explain_gybe">Dans cet empannage, le passage de la bôme est contrôlé.</string>
+    <string name="m06_explain_gybe_abrupt">Ici, la bôme passe brusquement et sans contrôle. Elle peut heurter l’équipage.</string>
+    <string name="layout_m06_explain_gybe">Dans cet empannage,\nle passage de la bôme\nest contrôlé.</string>
+    <string name="layout_m06_explain_gybe_abrupt">Ici, la bôme passe\nbrusquement et sans contrôle.\nElle peut heurter l’équipage.</string>
+    <string name="layout_m06_explain_tack">Le bateau ralentit\ntemporairement\npendant le virement.</string>
+    <string name="layout_m06_explain_tack_loss">Dans ce virement,\nle bateau ralentit fortement,\npuis reprend de la vitesse.</string>
+    <string name="layout_m06_quality_gybe_question">Comment passe\nla bôme ?</string>
+    <string name="layout_m06_quality_tack_question">Comment évolue\nla vitesse ?</string>
 </resources>

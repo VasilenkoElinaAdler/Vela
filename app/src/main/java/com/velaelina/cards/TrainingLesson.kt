@@ -30,6 +30,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 // Only fields with a blocking demonstration supply their answer availability.
 internal val LocalAnswerAvailability = compositionLocalOf<(Boolean) -> Unit> { {} }
+internal data class M06FieldControl(val state:M06AttemptState,val observe:(M06AttemptState,M06AttemptState)->Boolean)
+internal val LocalM06FieldControl = compositionLocalOf<M06FieldControl?> { null }
 
 @Composable
 internal fun <Q : Any> TrainingLesson(
@@ -53,6 +55,7 @@ internal fun <Q : Any> TrainingLesson(
     voiceSequence: ((Q) -> List<String>)? = null,
     onSpeaking: (String?) -> Unit = {},
     compactChoiceLayout: Boolean = false,
+    adaptiveTextGroups: List<VelaTextGroupRequirement> = emptyList(),
     repeatCorrectVoice: Boolean = false,
     acceptedVoiceId: ((Q) -> String)? = null,
     firstVoiceHint: Boolean = false,
@@ -71,6 +74,7 @@ internal fun <Q : Any> TrainingLesson(
         Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             MissionHeader(onHome, onMissions)
+            Column(Modifier.fillMaxWidth().missionOuterFrame(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             VelaFitText(stringResource(mission.titleRes), color = VelaPalette.Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold, plannedLines = plannedMissionTitle(mission.titleRes))
             VelaFitText(stringResource(if (assetsReady) R.string.save_error else R.string.parts_asset_error),
                 plannedLines = stringResource(if (assetsReady) R.string.layout_save_error else R.string.layout_parts_asset_error))
@@ -82,6 +86,7 @@ internal fun <Q : Any> TrainingLesson(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("restart_unreadable_attempt")) {
                     VelaFitText(stringResource(R.string.parts_restart))
                 }
+            }
             }
         }
         if (confirmRestart) {
@@ -153,6 +158,7 @@ internal fun <Q : Any> TrainingLesson(
                 }
                 Lifecycle.Event.ON_PAUSE -> {
                     foreground = false
+                    if(state.m06!=null) audio.stop()
                     latestPause()
                 }
                 else -> Unit
@@ -181,9 +187,19 @@ internal fun <Q : Any> TrainingLesson(
             state = state.advance()
         }
     }
-    fun accept(attemptId: String?, revision: Int, correct: Boolean, x: Float, y: Float) {
+    fun observeM06(expected:M06AttemptState,next:M06AttemptState):Boolean {
+        if(state.m06!=expected || saveFailed || !foreground || state.feedback!=null || state.done) return false
+        if(!next.observed) { fieldAvailable=false; pauseTiming(); if(next==expected.beginObservation())audio.stop() }
+        if(saveFailed)return false
+        if(!runCatching { store.commitM06Observation(state,next,mission) }.getOrDefault(false)) {
+            saveFailed=true;audio.stop();return false
+        }
+        state=state.copy(m06=next)
+        return true
+    }
+    fun accept(attemptId: String?, revision: Int, marker:M06AttemptState?, correct: Boolean, x: Float, y: Float) {
         if (state.attemptId != attemptId || state.revision != revision ||
-            saveFailed || !foreground || state.feedback != null || state.done
+            saveFailed || !foreground || state.feedback != null || state.done || state.m06!=marker || (marker!=null&&!fieldAvailable)
         ) return
         // The field guards its own hit zones and animation. If an event arrives before
         // a clock interval is established, preserve the answer without claiming a time.
@@ -194,9 +210,19 @@ internal fun <Q : Any> TrainingLesson(
         val committed = runCatching { store.commitAnswer(state, next, mission) }.getOrNull()
         if (committed != null) {
             val correctTerm=state.current?.let(voiceId)
-            val acceptedTerm=if(correct) state.current?.let { acceptedVoiceId?.invoke(it) } else null
+            val acceptedTerm=if(correct) state.current?.let { q ->
+                if(marker!=null && marker.stage==2) when(marker.caseFor(mission.taskId(q))) {
+                    "tack" -> "m06.explain.tack"
+                    "tack_loss" -> "m06.explain.tack_loss"
+                    "controlled" -> "m06.explain.gybe"
+                    else -> "m06.explain.gybe_abrupt"
+                } else acceptedVoiceId?.invoke(q)
+            } else null
             state = committed
             voiceAttention=false
+            // Accepted first stage deliberately has no positive feedback/series event.
+            if(marker!=null && next.feedback==null) { audio.stop(); return }
+            if(marker!=null)fieldAvailable=false
             if (voiceSequence != null) audio.stop()
             val event=AudioEvents.feedback(correct, next.feedback?.reaction)
             val feedbackVoice=AudioEvents.feedbackVoice(correct,next.feedback?.reaction)
@@ -206,6 +232,9 @@ internal fun <Q : Any> TrainingLesson(
                 answerVoicePending=true
                 val voices=if(qaVoices) listOf(correctTerm,feedbackVoice) else listOf(correctTerm)
                 audio.playFeedbackThenVoices(event,voices,locale,onSpeaking) { answerVoicePending=false }
+            } else if (qaVoices && marker!=null && correct && acceptedTerm!=null) {
+                answerVoicePending=true
+                audio.playFeedbackThenVoices(event,listOf(acceptedTerm,feedbackVoice),locale) { answerVoicePending=false }
             } else if (qaVoices) {
                 audio.playFeedbackThenVoices(event,listOfNotNull(acceptedTerm,feedbackVoice),locale) {}
             } else if (store.language == AppLanguage.ES) audio.playEffect(event)
@@ -215,14 +244,19 @@ internal fun <Q : Any> TrainingLesson(
         }
     }
 
-    val terms = state.current?.let { q -> voiceSequence?.invoke(q) ?: listOf(voiceId(q)) }.orEmpty()
+    val terms = state.current?.let { q ->
+        val step=state.m06
+        if(step!=null && step.stage==2) listOf(if(step.caseFor(mission.taskId(q)).startsWith("tack"))
+            "m06.quality.tack.question" else "m06.quality.gybe.question")
+        else voiceSequence?.invoke(q) ?: listOf(voiceId(q))
+    }.orEmpty()
     val listen = terms.takeIf { it.isNotEmpty() && !saveFailed && feedback == null && !state.done && it.all { id -> audio.canPlayVoice(id,store.language.tag) } }
     LaunchedEffect(voiceAttention,listen!=null) {
         if (voiceAttention && listen!=null) store.markVoiceHintSeen(mission)
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        MissionHeader(onHome, onMissions, state.progress, mission.required.size,
+        MissionHeader(onHome, onMissions, state.progress, mission.required.size, mission = mission,
             pulseListen = voiceAttention && listen!=null,
             onListen = listen?.let { ids -> {
                 voiceAttention=false
@@ -237,9 +271,13 @@ internal fun <Q : Any> TrainingLesson(
             val innerScroll = fieldOwnsScroll && !saveFailed && !state.done && !(showReaction && reaction != null)
             val minBody = if (innerScroll) maxHeight else ((if (compactChoiceLayout) 260f else 500f) * maxOf(1f, fontScale)).dp
             val scroll = if (!innerScroll && maxHeight < minBody) Modifier.verticalScroll(rememberScrollState()) else Modifier
+            val framePlan=planVelaFrame(maxWidth,
+                if(!saveFailed && !state.done && !(showReaction && reaction != null)) adaptiveTextGroups else emptyList(),
+                regularInset=if(compactChoiceLayout)4.dp else 12.dp)
             Column(Modifier.fillMaxWidth().then(scroll).height(maxOf(maxHeight, minBody))
-                .then(if (compactChoiceLayout) Modifier else Modifier.border(3.dp, VelaPalette.Pink))
-                .padding(horizontal = if (compactChoiceLayout) 4.dp else 12.dp, vertical = 10.dp),
+                .missionOuterFrame()
+                .padding(horizontal = framePlan.inset, vertical = 10.dp)
+                .velaGroupFits(framePlan.fits),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 val body = Modifier.weight(1f).fillMaxWidth()
                 val question = state.current
@@ -266,9 +304,23 @@ internal fun <Q : Any> TrainingLesson(
                             null -> instruction
                         }
                         val fieldModifier = if (instruction != null && prompt != null) {
-                            VelaFitText(stringResource(prompt),
+                            val promptText = stringResource(prompt)
+                            // D040: predefined whole-word lines for the approved M01/M02
+                            // instruction; not automatic wrapping or a new translation.
+                            val plannedPrompt = if (prompt == R.string.parts_instruction) {
+                                val firstLineWords = when (store.language) {
+                                    AppLanguage.ES -> 3 // Toca la parte / correcta del barco.
+                                    AppLanguage.EN -> 4 // Tap the correct part / of the boat.
+                                    AppLanguage.FR -> 4 // Touche la bonne partie / du bateau.
+                                    AppLanguage.RU -> 3 // Нажми на нужную / часть яхты.
+                                }
+                                val words = promptText.split(' ')
+                                words.take(firstLineWords).joinToString(" ") + "\n" +
+                                    words.drop(firstLineWords).joinToString(" ")
+                            } else null
+                            VelaFitText(promptText,
                                 color = if (feedback?.correct == true) VelaPalette.Gold else Color.White, fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+                                fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, plannedLines = plannedPrompt)
                             body
                         } else {
                             val answer = prompt?.let { stringResource(it) }
@@ -276,12 +328,14 @@ internal fun <Q : Any> TrainingLesson(
                         }
                         val attemptId = state.attemptId
                         val revision = state.revision
-                        CompositionLocalProvider(LocalAnswerAvailability provides { available ->
+                        val marker=state.m06
+                        CompositionLocalProvider(LocalM06FieldControl provides marker?.let { M06FieldControl(it,::observeM06) },
+                            LocalAnswerAvailability provides { available ->
                             fieldAvailable = available
                             refreshTiming()
                         }) {
                             field(question, feedback, attemptId, { correct, x, y ->
-                                accept(attemptId, revision, correct, x, y)
+                                accept(attemptId, revision, marker, correct, x, y)
                             }, fieldModifier)
                         }
                     }

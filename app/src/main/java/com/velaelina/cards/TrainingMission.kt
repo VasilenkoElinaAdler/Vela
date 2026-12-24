@@ -31,6 +31,7 @@ internal data class TrainingAttempt<Q : Any>(
     val series: AnswerSeries = AnswerSeries(),
     val attemptId: String? = null,
     val revision: Int = 0,
+    val m06: M06AttemptState? = null,
 ) {
     val current get() = questions.getOrNull(index)
     val lives get() = progress.lives
@@ -41,12 +42,22 @@ internal data class TrainingAttempt<Q : Any>(
     fun answer(correct: Boolean, x: Float, y: Float): TrainingAttempt<Q> {
         val question = current ?: return this
         if (done || feedback != null) return this
-        val next = GameRules.answer(progress, mission.taskId(question), correct, mission.required)
+        val id = mission.taskId(question)
+        val step = m06
+        if (step != null) {
+            if (mission.storageKey != "m06" || !step.matches(attemptId, revision, id) || !step.observed) return this
+            if (correct && step.stage == 1) {
+                // The first correct choice is an accepted event, not completion of the task.
+                return copy(revision = revision + 1, m06 = step.acceptFirst())
+            }
+        }
+        val next = GameRules.answer(progress, id, correct, mission.required)
         if (next == progress) return this
         val completed = correct && index == questions.lastIndex && next.mastered(mission.required)
         val (nextSeries, reaction) = series.accept(correct, completed)
         return copy(progress = next, series = nextSeries, revision = revision + 1,
-            feedback = TrainingFeedback(correct, x, y, reaction))
+            feedback = TrainingFeedback(correct, x, y, reaction),
+            m06 = step?.let { if (correct) it.finishTask(questions.getOrNull(index + 1)?.let(mission::taskId)) else it.wrong() })
     }
 
     fun advance(): TrainingAttempt<Q> {

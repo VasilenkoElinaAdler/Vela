@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -72,18 +73,33 @@ internal fun TackChangeField(
     val phase = remember(exercise,attemptId) { Animatable(0f) }
     var playing by remember(exercise,attemptId) { mutableStateOf(false) }
     var observed by remember(exercise,attemptId) { mutableStateOf(false) }
+    var started by remember(exercise,attemptId) { mutableStateOf(false) }
+    var playbackGeneration by remember(exercise,attemptId) { mutableIntStateOf(0) }
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) }
     val submit by rememberUpdatedState(onAnswer)
     val availability = LocalAnswerAvailability.current
-    SideEffect { availability(observed && !playing && !blocked) }
-    LaunchedEffect(playing,exercise,attemptId) {
-        if (playing) {
+    DisposableEffect(lifecycle,exercise,attemptId) {
+        val observer=androidx.lifecycle.LifecycleEventObserver { _,event ->
+            if(event==androidx.lifecycle.Lifecycle.Event.ON_PAUSE) {
+                foreground=false; if(playing) { playing=false;playbackGeneration++ }; availability(false)
+            } else if(event==androidx.lifecycle.Lifecycle.Event.ON_RESUME) foreground=true
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    SideEffect { availability(observed && !playing && !blocked && foreground) }
+    LaunchedEffect(playing,playbackGeneration,exercise,attemptId,foreground) {
+        if (playing && foreground) {
+            val token=playbackGeneration
             phase.snapTo(0f)
             delay(400L)
             phase.animateTo(1f, tween(2800,easing=LinearEasing))
             delay(300L)
-            observed=true
-            playing=false
-        }
+            if(playing && foreground && token==playbackGeneration && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                observed=true;playing=false
+            }
+        } else if(!observed) phase.snapTo(0f)
     }
     LaunchedEffect(feedback) {
         if (feedback?.correct==false) {
@@ -97,28 +113,38 @@ internal fun TackChangeField(
         VelaFitText(stringResource(if (observed && !playing) R.string.m06_question else R.string.m06_observe),
             color=VelaPalette.Gold,fontSize=24.sp,textAlign=TextAlign.Center,
             plannedLines=if(observed && !playing) stringResource(R.string.layout_m06_question) else null)
-        Button(onClick={ availability(false);observed=false;playing=true },
-            enabled=!playing && !blocked && feedback==null,
-            modifier=Modifier.heightIn(min=48.dp).testTag("m06_play")) {
-            VelaFitText(stringResource(if (observed) R.string.m06_replay else R.string.m06_play))
+        val playbackLabels=m06PlaybackLabels()
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val plan=planVelaEqualText(playbackLabels,maxWidth,VelaTextGroups.maneuverPlayback,MaterialTheme.typography.labelLarge)
+            val font=plan.font
+            Button(onClick={
+                if(foreground&&!blocked&&feedback==null) {
+                    availability(false);observed=false;playbackGeneration++;playing=!playing;started=true
+                }
+            },enabled=foreground&&!blocked&&feedback==null,
+                modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("m06_play").velaGroupFits(plan.fits),
+                contentPadding=PaddingValues(horizontal=plan.contentInset,vertical=8.dp)) {
+                VelaMeasuredText(playbackLabels[if(playing)1 else if(started)2 else 0],fontSize=font,textAlign=TextAlign.Center)
+            }
         }
         SailingExerciseField(artwork,exercise.course,exercise.course,exercise.previewPose(phase.value),
             exercise.previewPose(1f),reverseArrow=exercise.mirrored) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val choices = listOf(WindCrossing.POPA, WindCrossing.PROA)
                 val labels = choices.map { stringResource(it.labelRes) }
-                val font = equalLabelFont(labels, (maxWidth - 8.dp) / 2 - 8.dp, 20.sp) ?: 14.sp
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                val plan=planVelaEqualText(labels,maxWidth,VelaTextGroups.maneuverAnswers,MaterialTheme.typography.labelLarge)
+                val font=plan.font
+                Row(Modifier.fillMaxWidth().velaGroupFits(plan.fits),horizontalArrangement=Arrangement.SpaceBetween) {
                 for ((i,choice) in choices.withIndex()) {
                     val selected=feedback!=null && kotlin.math.abs(feedback.x-(i+.5f)/2f)<.01f
                     val ink=if(!selected) VelaPalette.Lilac else if(feedback?.correct==true) VelaPalette.Correct else VelaPalette.Incorrect
                     OutlinedButton(onClick={
-                        if(observed&&!playing&&!blocked&&feedback==null) {
+                        if(observed&&!playing&&!blocked&&foreground&&feedback==null) {
                             observed=false // synchronous guard against two taps
                             submit(choice==exercise.crossing,(i+.5f)/2f,.5f)
                         }
-                    },enabled=observed&&!playing&&!blocked&&feedback==null,
-                        modifier=Modifier.weight(1f).heightIn(min=48.dp).testTag("m06_choice_"+choice.name.lowercase()),
+                    },enabled=observed&&!playing&&!blocked&&foreground&&feedback==null,
+                        modifier=Modifier.width(plan.slotWidth).heightIn(min=48.dp).testTag("m06_choice_"+choice.name.lowercase()),
                         border=BorderStroke(1.5.dp,ink),shape=RoundedCornerShape(14.dp),
                         contentPadding=PaddingValues(4.dp)) {
                         Column(horizontalAlignment=Alignment.CenterHorizontally) {
@@ -151,7 +177,7 @@ internal fun TackChangeScreen(
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().background(VelaPalette.Night).padding(8.dp),
         verticalArrangement=Arrangement.spacedBy(7.dp)) {
-        MissionHeader(onHome,onMissions,progress,taskCount=4)
+        MissionHeader(onHome,onMissions,progress,taskCount=4,mission=MissionRegistry.find("m06"))
         TackChangeField(exercise,null,feedback,progress.exhausted||progress.stars>0,
             onAnswer={correct,x,y->
                 val next=GameRules.answer(progress,task,correct,required,awardOnCompletion=false)
@@ -159,7 +185,7 @@ internal fun TackChangeScreen(
                     progress=next;feedback=TrainingFeedback(correct,x,y)
                     audio.playEffect(AudioEvents.feedback(correct,null))
                 }
-            },modifier=Modifier.weight(1f).padding(8.dp))
+            },modifier=Modifier.weight(1f).missionOuterFrame().padding(8.dp))
         if(progress.exhausted)VelaFitText(stringResource(R.string.parts_no_lives),color=VelaPalette.Gold)
     }
 }

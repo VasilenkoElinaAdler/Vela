@@ -42,6 +42,10 @@ internal fun boatHit(x: Float, y: Float): BoatHit? {
     // Owner-approved visual vocabulary: upper red FOQUE, lower red VELA MAYOR,
     // cyan stern control TIMON (not separately CAÑA). Use visible shapes first.
     if (nearSegment(px,py,505f,1204f,505f,1393f,19f)) return BoatHit(BoatPart.TIMON)
+    // CI90 native artwork: stern crossbar ~y1294..1326; do not steal its visible pixels.
+    // The small non-overlapping near-rudder tolerance is independent of the question.
+    if (nearSegment(px,py,381f,1310f,629f,1310f,16f)) return BoatHit(BoatPart.POPA)
+    if (nearSegment(px,py,505f,1204f,505f,1393f,27f)) return BoatHit(BoatPart.TIMON)
     if (nearSegment(px,py,506f,803f,590f,889f,19f)) return BoatHit(BoatPart.FOQUE)
     if (nearSegment(px,py,506f,962f,429f,1105f,19f)) return BoatHit(BoatPart.VELA_MAYOR)
     // Bow, stern and side rails.

@@ -132,7 +132,7 @@ class AdditionalNavigationTest {
             .putStringSet("discovered_v1", collected)
             .putString("session_v1", "invalid old prototype")
             .putInt("stars_v1", 43).putInt("wins_v1", 4) }
-        rule.onNodeWithText("Estrellas actuales: 7").revealOnScreen().assertIsDisplayed()
+        rule.onNodeWithTag("home_global_score").performScrollTo().assertTextEquals("★ 7/172").assertIsDisplayed()
         rule.onNodeWithTag("home_regata").revealOnScreen().assertIsNotEnabled()
         rule.onNodeWithText("Mi colección", substring = true).assertDoesNotExist()
         catalogue()

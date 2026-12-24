@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
 internal val VelaTextFits = SemanticsPropertyKey<Boolean>("VelaTextFits")
+internal val VelaTextScale = SemanticsPropertyKey<Float>("VelaTextScale")
 private var SemanticsPropertyReceiver.velaTextFits by VelaTextFits
 
 /** Actual glyph measurement, including font scale. Equal choices share the longest-label font.
@@ -35,9 +36,8 @@ private var SemanticsPropertyReceiver.velaTextFits by VelaTextFits
  */
 @Composable
 internal fun labelsFit(labels: List<String>, width: Dp, size: TextUnit,
-    weight: FontWeight? = null): Boolean {
+    weight: FontWeight? = null, base: TextStyle = LocalTextStyle.current): Boolean {
     val measurer = rememberTextMeasurer()
-    val base = LocalTextStyle.current
     val pixels = with(LocalDensity.current) { width.toPx() }
     if (!pixels.isFinite()) return true
     if (pixels <= 0f) return false
@@ -49,13 +49,12 @@ internal fun labelsFit(labels: List<String>, width: Dp, size: TextUnit,
 
 @Composable
 internal fun equalLabelFont(labels: List<String>, width: Dp, preferred: TextUnit,
-    weight: FontWeight? = null): TextUnit? {
+    weight: FontWeight? = null, base: TextStyle = LocalTextStyle.current): TextUnit? {
     val measurer = rememberTextMeasurer()
-    val base = LocalTextStyle.current
     val pixels = with(LocalDensity.current) { width.toPx() }
     if (!pixels.isFinite()) return preferred
     if (pixels <= 0f) return null
-    val minimum = minOf(preferred.value, 14f)
+    val minimum = velaReadableFloor(preferred).value
     var size = preferred.value
     while (true) {
         val style = base.merge(TextStyle(fontSize = size.sp, fontWeight = weight))
@@ -68,14 +67,18 @@ internal fun equalLabelFont(labels: List<String>, width: Dp, preferred: TextUnit
 @Composable
 internal fun VelaMeasuredText(text: String, modifier: Modifier = Modifier,
     color: Color = Color.Unspecified, fontSize: TextUnit = TextUnit.Unspecified,
-    fontWeight: FontWeight? = null, textAlign: TextAlign? = null) {
+    fontWeight: FontWeight? = null, textAlign: TextAlign? = null) = VelaGeometryScope {
     val inherited = LocalTextStyle.current.fontSize
     val actual = if (fontSize != TextUnit.Unspecified) fontSize
         else if (inherited != TextUnit.Unspecified) inherited else 16.sp
     BoxWithConstraints(modifier, contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.CenterStart) {
         val widthFits = labelsFit(listOf(text), maxWidth, actual, fontWeight)
         var fits by remember(text, actual, maxWidth, widthFits) { mutableStateOf(false) }
-        val textModifier = Modifier.semantics { velaTextFits = widthFits && fits }
+        val scale = LocalDensity.current.fontScale
+        val textModifier = Modifier.semantics {
+            velaTextFits = widthFits && fits
+            this[VelaTextScale] = scale
+        }
         if (widthFits) {
             Text(text, modifier = textModifier, color = color, fontSize = actual,
                 fontWeight = fontWeight, textAlign = textAlign, softWrap = false,
@@ -94,13 +97,13 @@ internal fun VelaMeasuredText(text: String, modifier: Modifier = Modifier,
 internal fun VelaFitText(text: String, modifier: Modifier = Modifier,
     color: Color = Color.Unspecified, fontSize: TextUnit = TextUnit.Unspecified,
     fontWeight: FontWeight? = null, textAlign: TextAlign? = null,
-    plannedLines: String? = null) {
+    plannedLines: String? = null) = VelaGeometryScope {
     val inherited = LocalTextStyle.current.fontSize
     val preferred = if (fontSize != TextUnit.Unspecified) fontSize
         else if (inherited != TextUnit.Unspecified) inherited else 16.sp
     BoxWithConstraints(modifier.semantics(mergeDescendants = true) {},
         contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.CenterStart) {
-        val minimum = minOf(preferred.value, 14f).sp
+        val minimum = velaReadableFloor(preferred)
         val usePlan = plannedLines != null && !labelsFit(listOf(text), maxWidth, minimum, fontWeight)
         val displayed = if (usePlan) requireNotNull(plannedLines) else text
         val size = equalLabelFont(listOf(displayed), maxWidth, preferred, fontWeight) ?: minimum

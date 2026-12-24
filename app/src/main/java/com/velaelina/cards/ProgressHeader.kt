@@ -59,7 +59,7 @@ private fun ProgressSymbols(count:Int, maximum:Int, isHeart:Boolean, rowDensity:
 
 
 @Composable
-internal fun ProgressHeader(progress: GameProgress, total: Int) {
+internal fun ProgressHeader(progress: GameProgress, total: Int, mission: TrainingMission<*>? = null) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         val rowDensity = maxOf(total,7)
@@ -68,6 +68,16 @@ internal fun ProgressHeader(progress: GameProgress, total: Int) {
         if (total in 2..10) {
             ProgressSymbols(progress.stars,total,false,rowDensity)
         }
-        VelaFitText(stringResource(R.string.progress_attempt_stars,progress.stars,total),color=VelaPalette.Gold,fontSize=15.sp)
+        if(mission==null) {
+            // Standalone pixel fixtures have no mission identity.
+            VelaFitText(stringResource(R.string.progress_attempt_stars,progress.stars,total),color=VelaPalette.Gold,fontSize=15.sp)
+        } else {
+            val index=MissionRegistry.missions.indexOfFirst { it.storageKey==mission.storageKey }
+            require(index>=0)
+            val number=(index+1).toString().padStart(2,'0')
+            VelaFitText("$number · ${stringResource(mission.titleRes)}",
+                modifier=Modifier.testTag("mission_header_title"),color=VelaPalette.Gold,fontSize=15.sp,
+                plannedLines=plannedMissionTitle(mission.titleRes)?.let { "$number · $it" })
+        }
     }
 }
