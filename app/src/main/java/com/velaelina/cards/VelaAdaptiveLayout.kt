@@ -1,18 +1,59 @@
 package com.velaelina.cards
 
+import android.content.res.Configuration
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+/** D050: preserve the entire proven 1.0/1.3 geometry envelope. The system
+ * configuration is never changed; use Android's font conversion at the
+ * proven ceiling, including Android 14+ nonlinear scaling. All existing
+ * exact pixel fit/group/floor rules still operate within that envelope. */
+internal const val VELA_GEOMETRY_MAX_FONT_SCALE = 1.3f
+internal fun velaGeometryFontScale(requested: Float): Float =
+    requested.coerceAtMost(VELA_GEOMETRY_MAX_FONT_SCALE)
+
+@Composable
+internal fun VelaGeometryScope(content: @Composable () -> Unit) {
+    val systemDensity = LocalDensity.current
+    val configuration = LocalConfiguration.current
+    val context = LocalContext.current
+    val scale = velaGeometryFontScale(systemDensity.fontScale)
+    if (systemDensity.fontScale <= VELA_GEOMETRY_MAX_FONT_SCALE &&
+        configuration.fontScale <= VELA_GEOMETRY_MAX_FONT_SCALE) {
+        content()
+    } else {
+        val reference = remember(context, configuration, scale, systemDensity.density) {
+            val bounded = Configuration(configuration).apply { fontScale = scale }
+            val native = Density(context.createConfigurationContext(bounded))
+            // Do not change physical dp density, even if a preview supplies a
+            // different density from the Android Context.
+            val safeDensity = if (native.density == systemDensity.density) native
+                else Density(systemDensity.density, scale)
+            bounded to safeDensity
+        }
+        CompositionLocalProvider(
+            LocalDensity provides reference.second,
+            LocalConfiguration provides reference.first,
+            content = content
+        )
+    }
+}
 
 /** D040/D049: common exact pixel budget. Reserve fixed controls and gaps before
  * equal slots; residual pixels belong to the gap, never one answer. */

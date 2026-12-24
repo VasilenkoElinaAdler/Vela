@@ -94,9 +94,11 @@ internal fun GameScreen(regataContent: (@Composable (() -> Unit) -> Unit)? = nul
     val localized = remember(original, language, configuration) { language.localizedContext(original) }
     key(language) {
         CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides localized.resources.configuration) {
-            GameScreenContent(original, language, { requested ->
-                if (AppLanguage.select(original, requested)) language = requested
-            }, regataContent)
+            VelaGeometryScope {
+                GameScreenContent(original, language, { requested ->
+                    if (AppLanguage.select(original, requested)) language = requested
+                }, regataContent)
+            }
         }
     }
 }
